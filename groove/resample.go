@@ -40,7 +40,7 @@ func Resample(ctx context.Context, project Project, trackID string) (Grab, error
 	if size.frames*4+44 > MaxSampleBytes {
 		return Grab{}, fmt.Errorf("this pattern is too long for one sample")
 	}
-	player := NewPlayer()
+	player := newOfflinePlayer()
 	player.Publish(p)
 	player.SetPlaying(true)
 	data := make([]float32, 0, size.frames*2)

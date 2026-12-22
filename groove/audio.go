@@ -61,6 +61,7 @@ type playTrack struct {
 	level               float64 // fader and trim, before panning
 	soloMuted           bool
 	effects             []preparedEffect
+	vocal               *vocalRest // nil unless the track is tagged as a vocal
 }
 type playback struct {
 	atBeat       uint64 // zero for a normal block-boundary edit
@@ -70,6 +71,7 @@ type playback struct {
 	live         []playTrack
 	banks        [PatternCount][]playTrack
 	liveRevision uint64
+	vocals       []*vocalRest
 }
 
 // Player prepares immutable projects and voices outside the callback. Atomic
@@ -107,6 +109,8 @@ type Player struct {
 	wasPlaying                                                bool
 	cache                                                     map[string]*voice // control thread only
 	fxCache                                                   map[effectKey]*effectVoice
+	vocals                                                    map[string]*vocalRest // control thread only
+	plainVocals                                               bool                  // offline: vocals take no rests
 	random                                                    uint32
 	output                                                    [BlockSize * 2]float32
 	bytes                                                     [BlockSize * 4]byte
@@ -124,6 +128,14 @@ func NewPlayer() *Player {
 	p.queuedPattern.Store(-1)
 	p.currentSection.Store(-1)
 	p.currentBar.Store(1)
+	return p
+}
+
+// newOfflinePlayer is for renders that are measured, looped or arranged
+// afterwards, where a tagged vocal plays every time.
+func newOfflinePlayer() *Player {
+	p := NewPlayer()
+	p.plainVocals = true
 	return p
 }
 func (p *Player) Publish(project Project) { p.PublishAtBar(project, 0) }
@@ -156,6 +168,7 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 	}
 	nextCache := make(map[string]*voice, len(project.Tracks))
 	nextFX := map[effectKey]*effectVoice{}
+	nextVocals := map[string]*vocalRest{}
 	for _, t := range state.project.Tracks {
 		v := p.cache[t.ID]
 		if v == nil || v.kind != t.Kind {
@@ -204,6 +217,17 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 		for i := range tracks {
 			t := &tracks[i]
 			t.soloMuted = solo && !t.track.Solo
+			if IsVocal(t.track) {
+				r := nextVocals[t.track.ID]
+				if r == nil {
+					if r = p.vocals[t.track.ID]; r == nil {
+						r = newVocalRest()
+					}
+					nextVocals[t.track.ID] = r
+					state.vocals = append(state.vocals, r)
+				}
+				t.vocal = r
+			}
 			t.effects = make([]preparedEffect, len(t.track.Effects))
 			for n, effect := range t.track.Effects {
 				key := effectKey{t.track.ID, effect.ID}
@@ -239,7 +263,7 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 		state.banks[slot] = plain
 	}
 	state.tracks = state.live
-	p.fxCache, p.cache, p.prepared = nextFX, nextCache, state
+	p.fxCache, p.cache, p.vocals, p.prepared = nextFX, nextCache, nextVocals, state
 	p.pending.Store(state)
 }
 func (p *Player) Position(id string) int {
@@ -290,7 +314,7 @@ func (v *voice) reset() {
 	v.phase, v.tick = 0, 0
 	v.position.Store(-1)
 	v.samplePlaying = false
-	v.last, v.fall, v.repeatLeft, v.frozen = stereo{}, stereo{}, 0, false
+	v.last, v.fall, v.repeatLeft, v.frozen, v.chopped = stereo{}, stereo{}, 0, false, false
 	v.live.held, v.live.waiting, v.live.tapped, v.live.guard = false, false, false, 0
 	v.live.read.Store(v.live.write.Load())
 	for _, lfo := range v.lfos() {
@@ -600,9 +624,10 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 					v.setTempo(project.BPM)
 					v.stepFrames = SampleRate * 240 / project.BPM / float64(pattern.Resolution)
 				}
+				due := t.vocal == nil || t.vocal.step(p, t, pattern, index)
 				if v.kind == Sampler && v.live.busy() {
 					// A pad has the track; its pattern comes back afterwards.
-				} else if step.Active && probability < step.Probability && (step.Every <= 1 || loop%uint64(step.Every) == 0) {
+				} else if due && step.Active && probability < step.Probability && (step.Every <= 1 || loop%uint64(step.Every) == 0) {
 					for _, f := range t.effects {
 						for _, lfo := range f.state.lfos {
 							lfo.Trigger()

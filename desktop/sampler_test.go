@@ -434,7 +434,7 @@ func TestSamplerInspectorControlsAndMacros(t *testing.T) {
 	for _, p := range groove.Parameters(groove.Sampler) {
 		name := p.Name
 		switch p.ID {
-		case "start", "end", "normalize": // shown with the waveform
+		case "start", "end", "normalize", "vocal": // tick boxes, or shown with the waveform
 			continue
 		case "reverse":
 			name = "Direction"

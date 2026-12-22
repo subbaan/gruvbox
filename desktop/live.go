@@ -198,6 +198,9 @@ func (u *UI) syncMutePads() {
 			label += " · " + t.Role
 		}
 		level := widget.MediumImportance
+		if n := u.vocalRest(t.ID); n > 0 {
+			label = fmt.Sprintf("Rests %d · %s", n, label)
+		}
 		if t.Mute {
 			label = "Muted · " + label
 			level = widget.DangerImportance

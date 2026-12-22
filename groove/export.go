@@ -194,7 +194,7 @@ func RenderWAVMode(ctx context.Context, writer io.Writer, project Project, song 
 	if err = writeWAVBytes(writer, header[:]); err != nil {
 		return err
 	}
-	player := NewPlayer()
+	player := newOfflinePlayer()
 	player.Publish(project)
 	player.SetSongMode(song)
 	player.SetPlaying(true)
@@ -331,6 +331,9 @@ func (t *playTrack) renderSample() (float32, float32) {
 	left, right := v.buffer[0], v.buffer[0]
 	if v.kind == Sampler {
 		left, right = v.sampleVoice.next()
+		if t.vocal != nil {
+			left, right = t.vocal.echo.process(left, right)
+		}
 	}
 	if volume != 0 {
 		gain := float32(max(0, min(1.5, 1+volume)))

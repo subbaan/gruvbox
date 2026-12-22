@@ -45,6 +45,9 @@ func (p *Player) AudibleBarClock(bpm float64) float64 {
 
 func (p *Player) beginTransport(song bool) {
 	p.conductor.reset()
+	for _, vocal := range p.active.vocals {
+		vocal.begin()
+	}
 	p.barsPlayed = 0
 	p.barClock.Store(0)
 	p.performance = nil

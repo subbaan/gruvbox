@@ -183,7 +183,7 @@ func (g grower) arrange(slots []int, peak, long int) []SongSection {
 	}
 	drums := func(t Track) bool { return !t.Kind.synthPart() && t.Kind != Sampler }
 	half := long / 2
-	return []SongSection{
+	return g.spareVocals([]SongSection{
 		g.sectionMix(section(growIntro, "Intro", half), kickOnly),
 		section(growIntro, "Groove in", half),
 		g.sectionMix(section(growBuild, "Build", half), mainParts),
@@ -198,7 +198,66 @@ func (g grower) arrange(slots []int, peak, long int) []SongSection {
 		section(growFill2, "Fill 2", 1),
 		g.sectionMix(section(growBuild, "Outro", half), drums),
 		g.sectionMix(section(growIntro, "Outro tail", half), kickOnly),
+	})
+}
+
+// spareVocals keeps vocals to the drops, and there to every other eight bars,
+// because nothing rests by itself in a song (see vocal.go). A drop is cut into
+// pieces for it. A vocal with nothing else to be heard under it stays.
+func (g grower) spareVocals(song []SongSection) []SongSection {
+	cycle, sings := int64(64), false // in 1/64 notes, as for loopCycle
+	for _, t := range g.p.Tracks {
+		src := t.Patterns[g.source]
+		if !audibleTrack(t, g.source, g.solo) || !hasNotes(src) {
+			continue
+		}
+		sings = sings || IsVocal(t)
+		cycle = lcm(cycle, int64(len(src.Steps)*64/src.Resolution))
 	}
+	if !sings {
+		return song
+	}
+	// Patterns start again with each piece, so a piece holds whole loops.
+	bars := int(cycle / 64)
+	phrase := (8 + bars - 1) / bars * bars
+	var result []SongSection
+	for _, s := range song {
+		if s.Name != "Drop" && s.Name != "Drop 2" {
+			result = append(result, g.hush(s))
+			continue
+		}
+		for left, hushed := s.Repeats, false; left > 0; left, hushed = left-phrase, !hushed {
+			piece := CloneSection(s)
+			if left < s.Repeats {
+				piece.ID = NewSongSection(s.Pattern).ID
+			}
+			if piece.Repeats = min(left, phrase); hushed {
+				piece = g.hush(piece)
+			}
+			result = append(result, piece)
+		}
+	}
+	return result
+}
+
+// hush mutes a section's vocals if something else can be heard in it.
+func (g grower) hush(s SongSection) SongSection {
+	mutes, others := map[string]bool{}, false
+	for id, muted := range s.Mutes {
+		mutes[id] = muted
+	}
+	for _, t := range g.p.Tracks {
+		heard := !mutes[t.ID] && audibleTrack(t, s.Pattern, g.solo) && hasNotes(t.Patterns[s.Pattern])
+		if !IsVocal(t) {
+			others = others || heard
+		} else if heard {
+			mutes[t.ID] = true
+		}
+	}
+	if others && len(mutes) > 0 {
+		s.Mutes = mutes
+	}
+	return s
 }
 
 // sectionMix applies a thinner mix when at least one retained part plays.

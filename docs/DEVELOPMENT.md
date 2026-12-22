@@ -155,6 +155,16 @@ operations belong in either render loop. Test alignment with
   thread hands Render an empty ring and gets the full one back, so neither
   thread touches a buffer the other is using. `TakeGrab` joins rings, because
   each starts empty.
+- `groove/vocal.go` gives tagged vocals their rests. A `vocalRest` hangs off
+  the `playTrack`, is nil without the tag, and outlives edits as voices do.
+  `step` runs once per step and says whether it may trigger; `vocalTurns` is
+  the order of phrases and rests. It waits at its first turn while the track
+  is muted, soloed, empty or in a song. Renders that are measured, looped or
+  exported must use `newOfflinePlayer`, or they may catch a rest.
+- The tag is the `vocal` parameter. Set it with `SetVocal`, so sounds stored in
+  pattern slots follow. `desktop/vocal.go` remembers choices by
+  `Sample.Fingerprint` in `vocal-samples.json`, beside the presets folder; an
+  answer there overrules `VocalByName`.
 - `Player.NearestStep` places recorded hits on what is audible, not on what
   has been rendered. A pad holds the pattern off for three quarters of a
   step, so a step recorded just ahead does not sound twice.

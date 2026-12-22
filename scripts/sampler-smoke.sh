@@ -82,15 +82,15 @@ xdotool mousemove --window "$window" 460 280
 for _ in 1 2 3; do xdotool click 4; sleep .05; done
 sleep .3
 shot zoomed
-click 648 401
+click 648 363
 xdotool mousemove --window "$window" 26 300 mousedown 1
 sleep .1
 for x in 60 120 180 246; do xdotool mousemove --window "$window" "$x" 300; sleep .05; done
 xdotool mouseup 1
 sleep .3
 shot trimmed
-click 334 477
-click 111 439
+click 334 439
+click 111 401
 shot cropped
 xdotool key ctrl+z
 xdotool key ctrl+z
@@ -130,7 +130,25 @@ xdotool keyup a
 same latency low-latency-pad 40 640 && fail "pads stopped after changing latency"
 heard="$(timeout 1 parec --device=smoke.monitor --format=s16le --rate=44100 --channels=2 2>/dev/null | od -An -v -td2 -w4 | awk '{v=$1<0?-$1:$1; if (v>m) m=v} END {print m+0}' || true)"
 (( heard > 500 )) || fail "no sound reached the audio server (peak $heard)"
+# A file named as a vocal is ticked by itself. Sliced into the pattern, it
+# sings for four bars and then rests.
+cp "$data/trimmed.wav" "$data/vox_somename.wav"
+same saved undone 32 515 || fail "Vocal was ticked before a vocal was loaded"
+click 166 169
+sleep .5
+xdotool key ctrl+a
+xdotool type --delay 5 -- "$data/vox_somename.wav"
+xdotool key Return
+sleep 1.5
+shot vocal
+same saved vocal 26 509 && same saved vocal 32 515 && fail "vox_somename.wav was not tagged as a vocal"
+click 308 439
+click 668 439
+sleep 1
+shot vocal-sings
+sleep 9
+shot vocal-rests
 xdotool key space
 sleep .3
 kill -0 "$gui_pid" 2>/dev/null || fail "the app stopped"
-echo "Grab, pads, mouse, gestures, recording, zoom, trim, slices, crop, undo, Save WAV and latency ran in the real app."
+echo "Grab, pads, mouse, gestures, recording, zoom, trim, slices, crop, undo, Save WAV, a vocal and latency ran in the real app."

@@ -27,6 +27,7 @@ type samplerSurface struct {
 	wave   *waveEditor
 	pads   []*pressPad
 	holds  []*pressPad
+	turn   *widget.Button // what a vocal is doing; see vocal.go
 	bank   int
 
 	snap        bool
@@ -102,7 +103,7 @@ func (u *UI) syncSampler() {
 	}
 	u.releaseSampler()
 	s.key = key.String()
-	s.wave, s.pads, s.holds = nil, nil, nil
+	s.wave, s.pads, s.holds, s.turn = nil, nil, nil, nil
 	u.building(&s.binder, func() {
 		s.root.Objects = []fyne.CanvasObject{u.samplerContent(t)}
 	})
@@ -128,6 +129,7 @@ func (u *UI) samplerTick() {
 		u.holdUp()
 	}
 	if t := u.samplerTrack(); t != nil && s.wave != nil {
+		u.drawVocal(t.ID)
 		if at := u.player.SamplePosition(t.ID); at != s.wave.playing {
 			s.wave.setPlaying(at)
 			u.drawPads()
@@ -210,7 +212,7 @@ func (u *UI) samplerContent(t *groove.Track) fyne.CanvasObject {
 
 	s.wave = newWaveEditor(u, id)
 	u.live(s.wave.sync)
-	return container.NewBorder(header, container.NewVBox(u.regionTools(), u.sliceTools(id), u.tempoTools(id), widget.NewSeparator(), u.padPanel()), nil, nil, s.wave)
+	return container.NewBorder(header, container.NewVBox(u.regionTools(), u.sliceTools(id), u.tempoTools(id), u.vocalTools(id), widget.NewSeparator(), u.padPanel()), nil, nil, s.wave)
 }
 
 func sampleInfo(t *groove.Track) string {
@@ -475,10 +477,12 @@ func (u *UI) pollGrab() {
 // muted and the loop plays in its place.
 func (u *UI) addLoop(label string, slot int, loop groove.Grab, name, replaces string) bool {
 	return u.editAtBeat(label, 0, func(p *groove.Project) error {
+		vocal := false
 		if t := p.Track(replaces); t != nil {
-			t.Mute = true
+			t.Mute, vocal = true, groove.IsVocal(*t)
 		}
 		u.selected = groove.AddLoopTrack(p, slot, loop, name, replaces != "")
+		groove.SetVocal(p.Track(u.selected), vocal)
 		return nil
 	})
 }
@@ -541,9 +545,13 @@ func (u *UI) readSample(id, path string) {
 	fileWork(func() {
 		f, err := os.Open(path)
 		var sample *groove.Sample
+		fingerprint := ""
 		if err == nil {
 			sample, err = groove.LoadSample(filepath.Base(path), f)
 			f.Close()
+		}
+		if err == nil {
+			fingerprint = sample.Fingerprint()
 		}
 		fyne.Do(func() {
 			if session != u.session || id != "" && session.Project.Track(id) == nil {
@@ -554,20 +562,25 @@ func (u *UI) readSample(id, path string) {
 				u.showError(err)
 				return
 			}
+			vocal, why := u.vocalFor(filepath.Base(path), fingerprint)
 			if id != "" {
-				u.setSample(id, sample)
+				u.loadInto(id, sample, vocal)
 			} else {
 				u.edit("Load sample", func(p *groove.Project) error {
 					t := groove.NewTrack(groove.Sampler, len(p.Tracks))
 					t.Name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 					t.Sample = sample
 					freshSample(&t, p.BPM)
+					groove.SetVocal(&t, vocal)
 					p.Tracks = append(p.Tracks, t)
 					u.selected = t.ID
 					return nil
 				})
 			}
 			u.rememberFile("samples", path)
+			if vocal {
+				u.status.SetText(fmt.Sprintf("Loaded %s, tagged as a vocal %s: it takes rests. Untick Vocal to play it every time", filepath.Base(path), why))
+			}
 		})
 	})
 }
@@ -576,7 +589,7 @@ func (u *UI) readSample(id, path string) {
 func freshSample(t *groove.Track, bpm float64) {
 	p := t.Parameters
 	p["start"], p["end"], p["loop_start"] = 0, 1, 0
-	p["gain_db"], p["normalize"], p["fade_in"], p["fade_out"] = 0, 0, 0, 0
+	p["gain_db"], p["normalize"], p["fade_in"], p["fade_out"], p["vocal"] = 0, 0, 0, 0, 0
 	if t.Sample != nil {
 		p["beats"] = float64(groove.GuessBeats(t.Sample.Frames(), t.Sample.Rate(), bpm))
 	}
@@ -645,6 +658,9 @@ func (u *UI) saveSample(id string) {
 			clip, lowered, err := groove.SampleClip(*t, filepath.Base(destination))
 			if err == nil {
 				err = groove.SaveSampleWAV(destination, clip)
+			}
+			if err == nil {
+				u.rememberSavedVocal(destination, groove.IsVocal(*t))
 			}
 			fyne.Do(func() {
 				if err != nil {

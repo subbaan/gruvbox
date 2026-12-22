@@ -56,7 +56,7 @@ type sampleVoice struct {
 	svfLow, svfBand        [2]float64
 	random                 uint32
 	hold                   SampleHold // the gesture now in force; see sample_live.go
-	frozen                 bool
+	frozen, chopped        bool
 	freezeFrom, freezeSize float64
 	freezeAt               float64
 	live                   samplePads
@@ -221,7 +221,7 @@ func (v *sampleVoice) next() (float32, float32) {
 	if v.samplePlaying {
 		out = v.play()
 	}
-	if v.hold == HoldFreeze {
+	if v.hold == HoldFreeze || v.chopped {
 		out = v.freeze(out)
 	}
 	v.last = out
@@ -397,6 +397,22 @@ func (v *sampleVoice) align(current, target float64) float64 {
 	centre := best
 	try(centre-8, centre+8, 1)
 	return target + float64(best)
+}
+
+// chop is a freeze made by a vocal's turn rather than a held pad; see vocal.go.
+func (v *sampleVoice) chop(on bool) {
+	if on == v.chopped {
+		return
+	}
+	v.chopped = on
+	if v.hold == HoldFreeze {
+		return
+	}
+	if v.samplePlaying || v.frozen {
+		v.letGo()
+		v.smooth = true
+	}
+	v.frozen = false
 }
 
 // freeze loops a sixteenth note from where the voice was when the gesture

@@ -153,7 +153,14 @@ type gridRenderer struct {
 	grid    *sequencerGrid
 	content *fyne.Container
 	heads   []playhead
+	details []trackDetail
 	column  *canvas.Rectangle // header highlight under the playing step number
+}
+
+// trackDetail is the small line under a track's name.
+type trackDetail struct {
+	trackID, plain string
+	text           *canvas.Text
 }
 
 type playhead struct {
@@ -170,6 +177,26 @@ func (g *sequencerGrid) advancePlayhead() {
 		r.advancePlayhead()
 	}
 }
+
+// drawRests has resting vocals say so under their names.
+func (g *sequencerGrid) drawRests() {
+	if g.renderer != nil {
+		g.renderer.drawRests()
+	}
+}
+func (r *gridRenderer) drawRests() {
+	for _, d := range r.details {
+		value := d.plain
+		if n := r.grid.ui.vocalRest(d.trackID); n > 0 {
+			value = fmt.Sprintf("Vocal rests %d bar%s", n, plural(n))
+		}
+		if d.text.Text != value {
+			d.text.Text = value
+			d.text.Refresh()
+		}
+	}
+}
+
 func (r *gridRenderer) advancePlayhead() {
 	u := r.grid.ui
 	place := func(marker *canvas.Rectangle, trackID string, length int, left, width, y, inset float32) bool {
@@ -282,7 +309,7 @@ func (r *gridRenderer) draw(size fyne.Size) {
 	}
 	roles := u.scheme.Roles()
 	var objects []fyne.CanvasObject
-	r.heads = nil
+	r.heads, r.details = nil, nil
 	box := func(x, y, w, h float32, fill, border string) {
 		rect := canvas.NewRectangle(colour(fill))
 		if border != "" {
@@ -293,12 +320,13 @@ func (r *gridRenderer) draw(size fyne.Size) {
 		rect.Resize(fyne.NewSize(w, h))
 		objects = append(objects, rect)
 	}
-	text := func(value string, x, y float32, c color.Color, fontSize float32) {
+	text := func(value string, x, y float32, c color.Color, fontSize float32) *canvas.Text {
 		t := canvas.NewText(value, c)
 		t.TextSize = fontSize
 		t.TextStyle.Monospace = true
 		t.Move(fyne.NewPos(x, y))
 		objects = append(objects, t)
+		return t
 	}
 	left := nameWidth
 	if g.roll {
@@ -387,7 +415,8 @@ func (r *gridRenderer) draw(size fyne.Size) {
 				}
 			}
 			text(name, 13, y+9, colour(roles.Text), 13)
-			text(fmt.Sprintf("%d steps · 1/%d", len(pattern.Steps), pattern.Resolution), 13, y+27, colour(roles.Secondary), 9)
+			plain := fmt.Sprintf("%d steps · 1/%d", len(pattern.Steps), pattern.Resolution)
+			r.details = append(r.details, trackDetail{track.ID, plain, text(plain, 13, y+27, colour(roles.Secondary), 9)})
 			// Hold/mute/solo chips sit over their hit areas (see Tapped).
 			chip := func(label string, x float32, on bool, fill string) {
 				background, foreground, border := roles.InactiveStep, roles.Secondary, roles.Border
@@ -541,6 +570,7 @@ func (r *gridRenderer) draw(size fyne.Size) {
 		r.heads = append(r.heads, playhead{trackID: track.ID, marker: marker, left: left, width: width, y: y + inset, length: len(pattern.Steps)})
 	}
 	r.content.Objects = objects
+	r.drawRests()
 	r.advancePlayhead()
 }
 

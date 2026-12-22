@@ -3,6 +3,23 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.74
+
+- **Vocals take rests.** Tick **Vocal** on a sampler track and, in Pattern
+  mode, it plays for about 4 bars, rests for 4 to 12, and comes back a little
+  different: the first half only, its last beat chopped, or its last words
+  echoing into the rest. Steps are not changed, and tracks without the tick
+  play exactly as before.
+- A button beside the tick box shows how long the vocal sings or rests, and
+  brings it in early. The Steps grid and the Perform pads show rests too.
+  Unmuting starts a fresh phrase, and Solo turns rests off.
+- **Tagged for you.** A WAV with vox, vocal, voice or acapella in its name,
+  such as `vox_somename.wav`, is ticked when you load it. Your own choice is
+  remembered for that audio, even under another file name. Samples in projects
+  you already have are not ticked.
+- Songs and exports play the vocal as arranged. Capturing a Jam to Song keeps
+  the rests as mutes, and Grow into a track saves tagged vocals for the drops.
+
 ## 3.0.0-alpha.73
 
 - **New grooves are balanced.** Each part of a new groove is measured, and one

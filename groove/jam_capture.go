@@ -30,6 +30,7 @@ type jamCell struct {
 	source    atomic.Pointer[jamSource]
 	cue       atomic.Pointer[performanceTake]
 	offset    atomic.Uint64
+	resting   atomic.Uint64
 }
 
 type jamRoll struct {
@@ -58,6 +59,7 @@ func (p *Player) jamDownbeat(start bool) {
 		cell.source.Store(r.source)
 		cell.cue.Store(r.cue)
 		cell.offset.Store(r.offset)
+		cell.resting.Store(p.restingVocals())
 		r.count.Store(n + 1)
 	}
 	launch := p.patternLaunch.Load()
@@ -86,6 +88,7 @@ type jamBar struct {
 	source    *jamSource
 	cue       *performanceTake
 	offset    uint64
+	resting   uint64
 }
 
 func (p *Player) recentBars(limit int) []jamBar {
@@ -99,7 +102,7 @@ func (p *Player) recentBars(limit int) []jamBar {
 		bars := make([]jamBar, n)
 		for i := range bars {
 			cell := &r.bars[(end-n+uint64(i))%uint64(len(r.bars))]
-			bars[i] = jamBar{cell.conductor.Load(), cell.source.Load(), cell.cue.Load(), cell.offset.Load()}
+			bars[i] = jamBar{cell.conductor.Load(), cell.source.Load(), cell.cue.Load(), cell.offset.Load(), cell.resting.Load()}
 		}
 		if r.count.Load() == end {
 			return bars
@@ -180,7 +183,7 @@ func (p *Player) AppendJam(project *Project, limit int) (string, error) {
 				return "", fmt.Errorf("track order or lineup changed during the take; try a shorter capture")
 			}
 			row[j] = b.pattern(t)
-			if t.Mute {
+			if t.Mute || b.resting>>j&1 != 0 {
 				mutes[t.ID] = true
 			}
 		}

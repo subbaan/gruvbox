@@ -162,10 +162,16 @@ func SaveFavourites(path string, list []GrooveSnapshot) error {
 	if err != nil {
 		return err
 	}
+	return writeWhole(path, data)
+}
+
+// writeWhole replaces a small settings file in one go, so a crash cannot
+// leave half of one.
+func writeWhole(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".favourites-*.json")
+	f, err := os.CreateTemp(filepath.Dir(path), ".gruvbox-*.json")
 	if err != nil {
 		return err
 	}

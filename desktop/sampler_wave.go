@@ -469,7 +469,7 @@ func (w *waveEditor) CreateRenderer() fyne.WidgetRenderer { return &waveEditorRe
 
 type waveEditorRenderer struct{ w *waveEditor }
 
-func (r *waveEditorRenderer) MinSize() fyne.Size { return fyne.NewSize(300, 150) }
+func (r *waveEditorRenderer) MinSize() fyne.Size { return fyne.NewSize(300, 145) }
 func (r *waveEditorRenderer) Destroy()           {}
 func (r *waveEditorRenderer) Objects() []fyne.CanvasObject {
 	return []fyne.CanvasObject{r.w.raster, r.w.numbers, r.w.playhead}

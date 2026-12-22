@@ -23,10 +23,12 @@ import (
 )
 
 type UI struct {
-	surface   liveSurface
-	sampler   samplerSurface
-	reroll    groove.RerollOptions
-	filePrefs *filePrefs // the file dialog's view choices and last folders, this session
+	vocals     vocalMemory
+	vocalRests string // the rests last shown by the grid and the Perform pads
+	surface    liveSurface
+	sampler    samplerSurface
+	reroll     groove.RerollOptions
+	filePrefs  *filePrefs // the file dialog's view choices and last folders, this session
 	// bind is the binder receiving sync functions while a panel is built.
 	bind                            *binder
 	inspectorBinder, songBinder     binder
@@ -150,6 +152,7 @@ func Run(themeDir string, noAudio bool) error {
 					u.muteTick()
 					u.drawLiveClock()
 					u.samplerTick()
+					u.vocalTick()
 					if u.recordingRefresh != nil {
 						u.recordingRefresh()
 					}

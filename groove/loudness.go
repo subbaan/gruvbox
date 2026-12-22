@@ -141,7 +141,7 @@ func stepsLoudness(p *Project, t *Track, steps []Step, resolution int, seconds f
 	probe.Effects, probe.EffectsBypassed = t.Effects, t.EffectsBypassed
 	probe.Level, probe.Trim = t.Level, t.Trim
 	probe.Patterns[0] = Pattern{Steps: steps, Resolution: resolution}
-	player := NewPlayer()
+	player := newOfflinePlayer()
 	player.Publish(Project{FormatVersion: FormatVersion, BPM: p.BPM, Swing: p.Swing, Key: p.Key, Tracks: []Track{probe}})
 	player.SetPlaying(true)
 	audio := make([]float32, int(seconds*SampleRate)*2)

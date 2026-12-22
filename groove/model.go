@@ -118,7 +118,8 @@ func Parameters(k Kind) []Parameter {
 			{"offset", "Start offset", 0, 1, 0, .01, true}, {"repeats", "Repeats", 1, 16, 1, 1, true}, {"decay", "Decay", 0, 1, 1, .01, true}, {"release", "Release (ms)", 0, 2000, 0, 1, true},
 			{"filter", "Filter", -1, 1, 0, .01, true}, {"resonance", "Resonance", 0, 1, 0, .01, true},
 			{"loop_start", "Loop start", 0, 1, 0, .001, false}, {"loop_fade", "Loop fade (ms)", 0, 500, 0, 1, false},
-			{"sync", "Tempo sync", 0, 2, 0, 1, false}, {"beats", "Beats", 1, 64, 4, 1, false}}
+			{"sync", "Tempo sync", 0, 2, 0, 1, false}, {"beats", "Beats", 1, 64, 4, 1, false},
+			{"vocal", "Vocal", 0, 1, 0, 1, false}} // alpha.74; see vocal.go
 	case Acid:
 		return []Parameter{{"cutoff", "Cutoff", 0, 1, .55, .01, true}, {"resonance", "Resonance", 0, 1, .65, .01, true}, {"env", "Envelope", 0, 1, .6, .01, true}, {"decay", "Decay", 0, 1, .3, .01, true}, {"accent", "Accent", 0, 1, .6, .01, true}, {"slide", "Slide time", .01, .3, .06, .005, true}, {"square", "Waveform", 0, 1, 0, 1, false}, {"tune", "Tune", -12, 12, 0, 1, true}, {"sub", "Sub level", 0, 1, .3, .01, true},
 			{"pulse", "Pulse width", .1, .9, .5, .01, true}, {"drive", "Drive", 0, 1, 0, .01, true}, {"sweep", "Accent sweep", 0, 1, 0, .01, true}, {"gate", "Gate", .05, 1, 1, .01, true},

@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.73
+Version: 3.0.0-alpha.74
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -259,6 +259,22 @@ Set the loop's length in beats (**Guess** picks the likeliest), then choose
 pitch. **Set project tempo** does the reverse and moves the groove to the
 loop's own tempo.
 
+### Give vocals a rest
+
+Words get tiresome much sooner than a beat does. Tick **Vocal** and the track
+plays for about 4 bars, rests for 4 to 12, and comes back a little different:
+sometimes only the first half, sometimes with its last beat chopped or its
+last words echoing. Your steps stay as they are; untick it for the plain loop.
+
+- The button beside it shows how long the vocal sings or rests. Press it
+  during a rest to bring the vocal in when its loop next starts.
+- Unmuting the track starts a fresh phrase. Solo turns rests off.
+- A file with vox, vocal, voice or acapella in its name, such as
+  `vox_somename.wav`, is ticked when you load it. If you change the tick, your
+  choice is remembered for that audio, even if you rename the file.
+- Rests happen in Pattern mode. In a song, each section's mutes decide. **Grow
+  into a track** keeps tagged vocals to the drops.
+
 ### Play it live
 
 Hold a pad with the mouse or the keyboard: **Q** to **I** for the top row,
@@ -485,6 +501,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.74** gives [vocals rests](#give-vocals-a-rest), so a loop with
+words does not wear out. Files such as `vox_somename.wav` are tagged for you.
 
 **3.0.0-alpha.73** balances new grooves: each part is trimmed towards its
 usual place in the mix, and toms no longer sit level with the kick.

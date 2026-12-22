@@ -109,7 +109,7 @@ func ExportStems(ctx context.Context, dir string, project Project, song bool, ta
 			return e
 		}
 	}
-	player := NewPlayer()
+	player := newOfflinePlayer()
 	player.Publish(project)
 	player.SetSongMode(song)
 	player.SetPlaying(true)

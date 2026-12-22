@@ -23,7 +23,9 @@ func (u *UI) openSampler() {
 	}
 }
 
-func (u *UI) setSample(id string, sample *groove.Sample) {
+func (u *UI) setSample(id string, sample *groove.Sample) { u.loadInto(id, sample, false) }
+
+func (u *UI) loadInto(id string, sample *groove.Sample, vocal bool) {
 	u.edit("Load sample", func(p *groove.Project) error {
 		t := p.Track(id)
 		if t == nil || t.Kind != groove.Sampler {
@@ -32,6 +34,7 @@ func (u *UI) setSample(id string, sample *groove.Sample) {
 		t.Sample = sample
 		delete(u.sampleViews, id)
 		freshSample(t, p.BPM)
+		groove.SetVocal(t, vocal)
 		return nil
 	})
 }
@@ -63,6 +66,7 @@ func (u *UI) samplePanel(t *groove.Track) fyne.CanvasObject {
 		}), small("Stop", u.player.StopAudition),
 		small("+", func() { wave.zoom(.5) }), small("−", func() { wave.zoom(2) }), small("‹", func() { wave.pan(-1) }), small("›", func() { wave.pan(1) }),
 		small("Fit", func() { wave.setView(sampleView{wave.start, wave.end}); wave.Refresh() }), small("Full", func() { wave.setView(sampleView{0, 1}); wave.Refresh() })))
+	panel.Add(u.withHelp(u.vocalCheck(id), vocalHelp))
 	section := func(title, help string, ids ...string) {
 		panel.Add(u.withHelp(widget.NewLabelWithStyle(title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), help))
 		u.samplerControls(panel, id, ids...)

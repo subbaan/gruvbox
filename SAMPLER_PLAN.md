@@ -34,22 +34,22 @@ code is; `README.md` says how to use it.
   while playing: v3.3.2 panics in its reader. `Player.Read` returns nothing
   once enough is queued instead. `scripts/sampler-smoke.sh` covers this.
 
-## Next: samples that need a rest (user's idea, 2026-12-22)
+## Vocals take rests (alpha.74; the user's idea)
 
-A vocal loop gets tiresome when it plays every time round, at 16 steps or 32
-or any length, while a drum or chord loop can run for ever. The user suggested
-a tag, set by them or automatically, that is kept for next time. Proposal, not agreed yet:
+A vocal loop gets tiresome when it plays every time round, while a drum or
+chord loop can run for ever.
 
-- A **Vocal** tag on the sampler track. Untagged samples play as now.
-- A tagged part plays for a few bars, then rests for longer, on whole phrases.
-  It is a rule on the track, not edits to its steps, so removing the tag brings
-  the plain loop back. Jam and Grow should respect it.
-- Not the same every time: sometimes only the first half, a chopped tail or an
-  echo into the rest.
-- The tag is saved with the project and with sound presets, and remembered for
-  the WAV itself (by its audio, not its file name), so loading it again tags it.
-- A name such as "vox" or "acapella" may suggest the tag. Guessing from the
-  audio alone would be wrong too often to do without asking.
+- One tag, no settings. Untagged samples are bit-identical to before.
+- A rule on the track, never edits to its steps, so unticking undoes it.
+- Turns last 4 bars, rounded up to whole loops. The cycle is 64 bars: phrases
+  at bars 1, 17, 25, 41 and 49, with short and long rests between them.
+- Pattern mode only. A song is an arrangement already, so Jam capture writes
+  rests as section mutes. Halved phrases of loops of two bars or more are kept
+  that way; chops, echoes and halved one-bar loops are not.
+- Tagged by file name when loaded, as the user asked, but never by listening:
+  that would be wrong too often. The user's own answer always wins and is kept
+  by the audio, not the name.
+- Existing projects are not tagged when opened, so they sound the same.
 
 ## Ideas not built
 
@@ -57,6 +57,7 @@ a tag, set by them or automatically, that is kept for next time. Proposal, not a
 - Choke groups between sampler tracks.
 - MIDI input for the pads, with velocity.
 - Remembering the latency choice between runs.
+- A setting for how long vocals rest, if one length does not suit everything.
 
 ## Session log
 
@@ -64,3 +65,5 @@ a tag, set by them or automatically, that is kept for next time. Proposal, not a
   gestures, recording, Grab, Resample and the Sampler tab.
 - **alpha.71:** Save WAV on the Sampler tab. The user trimmed a take and found
   no way to keep it as a file.
+- **alpha.74:** the Vocal tag. Not yet judged by ear: phrase and rest lengths,
+  and the echo's level (`echoLevel`), are the things to tune.
