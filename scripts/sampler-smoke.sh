@@ -96,6 +96,23 @@ xdotool key ctrl+z
 xdotool key ctrl+z
 sleep .3
 shot undone
+# Save the trimmed part: shorter than the two-bar grab, and it can be loaded.
+click 498 169
+sleep .5
+shot save-dialog
+xdotool key ctrl+a
+xdotool type --delay 5 -- "$data/trimmed.wav"
+xdotool key Return
+for _ in {1..50}; do [[ -s "$data/trimmed.wav" ]] && break; sleep .1; done
+sleep .3
+shot saved
+python3 - "$data/trimmed.wav" <<'SAVED' || fail "Save WAV did not write the trimmed part"
+import sys, wave
+with wave.open(sys.argv[1], 'rb') as wav:
+    seconds = wav.getnframes() / wav.getframerate()
+    assert wav.getnchannels() == 2 and 1 < seconds < 3.5, seconds
+    assert any(wav.readframes(wav.getnframes()))
+SAVED
 # The latency choice applies to the running device.
 click 718 560
 sleep .3
@@ -116,4 +133,4 @@ heard="$(timeout 1 parec --device=smoke.monitor --format=s16le --rate=44100 --ch
 xdotool key space
 sleep .3
 kill -0 "$gui_pid" 2>/dev/null || fail "the app stopped"
-echo "Grab, pads, mouse, gestures, recording, zoom, trim, slices, crop, undo and latency ran in the real app."
+echo "Grab, pads, mouse, gestures, recording, zoom, trim, slices, crop, undo, Save WAV and latency ran in the real app."

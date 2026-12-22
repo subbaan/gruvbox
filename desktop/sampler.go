@@ -177,7 +177,7 @@ func (u *UI) samplerContent(t *groove.Track) fyne.CanvasObject {
 		}
 		menuBelow(u, resample, items)
 	}
-	help := u.helpButton("Load, record or drop a WAV here, then trim it, cut it into slices and play them on the pads.\n\nGrab turns the last bars you heard into a new sampler track, sliced and ready to play, while the music carries on. Resample renders the whole pattern or one track, effects included, to a loop. A resampled track is muted and its loop plays instead.\n\nWaveform: drag Start, End or a slice marker. Double-click adds or removes a slice. Click to hear that part. Scroll to zoom, drag to move along, right-click for more.")
+	help := u.helpButton("Load, record or drop a WAV here, then trim it, cut it into slices and play them on the pads.\n\nGrab turns the last bars you heard into a new sampler track, sliced and ready to play, while the music carries on. Resample renders the whole pattern or one track, effects included, to a loop. A resampled track is muted and its loop plays instead.\n\nSave WAV writes the part between Start and End to a new file, with its direction, gain and fades. Resample the track first to include pitch, slices, filter and effects.\n\nWaveform: drag Start, End or a slice marker. Double-click adds or removes a slice. Click to hear that part. Scroll to zoom, drag to move along, right-click for more.")
 	if t == nil {
 		add := widget.NewButton("Add a sampler", func() { u.addTrackOf(groove.Sampler) })
 		add.Importance = widget.HighImportance
@@ -202,7 +202,7 @@ func (u *UI) samplerContent(t *groove.Track) fyne.CanvasObject {
 	choose.OnChanged = func(string) { u.unfocus(); u.selectTrack(ids[choose.SelectedIndex()]) }
 	info := u.boundLabel(func() string { return sampleInfo(track()) })
 	info.Truncation = fyne.TextTruncateEllipsis
-	header := container.NewBorder(nil, nil, container.NewHBox(choose, widget.NewButton("Load…", func() { u.loadSample(id) }), widget.NewButton("Record…", func() { u.recordSample(id) }), grab, resample), help, info)
+	header := container.NewBorder(nil, nil, container.NewHBox(choose, widget.NewButton("Load…", func() { u.loadSample(id) }), widget.NewButton("Record…", func() { u.recordSample(id) }), grab, resample, widget.NewButton("Save WAV…", func() { u.saveSample(id) })), help, info)
 	if t.Sample == nil {
 		text := widget.NewLabelWithStyle("This sampler is empty. Load or record a WAV, or drop one on the window.", fyne.TextAlignCenter, fyne.TextStyle{})
 		return container.NewBorder(header, nil, nil, nil, container.NewCenter(text))
@@ -614,5 +614,50 @@ func (u *UI) loadSample(id string) {
 		if session == u.session {
 			u.readSample(id, path)
 		}
+	})
+}
+
+// saveSample writes the part of a sampler track between Start and End to a
+// WAV file. The track keeps its own sample.
+func (u *UI) saveSample(id string) {
+	u.finishLiveSlider()
+	snapshot := u.session.Project.Clone()
+	t := snapshot.Track(id)
+	if t == nil || t.Sample == nil {
+		return
+	}
+	const title = "Save sample WAV"
+	stem := filepath.Base(t.Sample.Name())
+	if ext := strings.ToLower(filepath.Ext(stem)); ext == ".wav" || ext == ".wave" {
+		stem = stem[:len(stem)-len(ext)]
+	}
+	if start, end := groove.SampleRegion(*t); end-start < t.Sample.Frames() {
+		stem += "-trim"
+	}
+	dir := config.TrimmedDir
+	if u.filePrefs != nil && u.filePrefs.dirs[title] != "" {
+		dir = u.filePrefs.dirs[title] // where the dialog will open
+	} else {
+		_ = os.MkdirAll(dir, 0o755) // without it the dialog opens in the nearest folder there is
+	}
+	u.chooseFile(fileSpec{title: title, accept: "Save", mode: saveFile, kinds: []fileKind{wavFiles}, dir: dir, name: suggestedName(dir, stem, ".wav")}, func(destination string) {
+		fileWork(func() {
+			clip, lowered, err := groove.SampleClip(*t, filepath.Base(destination))
+			if err == nil {
+				err = groove.SaveSampleWAV(destination, clip)
+			}
+			fyne.Do(func() {
+				if err != nil {
+					u.showError(fmt.Errorf("could not save %s: %w", filepath.Base(destination), err))
+					return
+				}
+				u.rememberFile("samples", destination)
+				message := "Saved sample: " + destination
+				if lowered >= .05 {
+					message = fmt.Sprintf("Saved %.1f dB quieter so it does not clip: %s", lowered, destination)
+				}
+				u.status.SetText(message)
+			})
+		})
 	})
 }

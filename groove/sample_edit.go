@@ -154,6 +154,46 @@ func EditSample(t *Track, op SampleEdit) error {
 	return nil
 }
 
+// SampleClip is a sampler track's trimmed region as a sample of its own, with
+// the direction, level and fades it plays with, for saving to a WAV. Pitch,
+// slices, filter and effects are left out; Resample renders those. A clip
+// that would pass full scale is turned down instead of clipping, by lowered dB.
+func SampleClip(t Track, name string) (clip *Sample, lowered float64, err error) {
+	if t.Kind != Sampler || t.Sample == nil {
+		return nil, 0, fmt.Errorf("load a sample first")
+	}
+	s := t.Sample
+	start, end := SampleRegion(t)
+	// The voice's own level and fades, so the file matches what plays.
+	v := sampleVoice{sample: s, start: start, end: end, speed: 1}
+	for _, id := range []string{"gain_db", "normalize", "fade_in", "fade_out"} {
+		v.parameter(id, t.Parameters[id])
+	}
+	from, step := start, 1
+	if t.Parameters["reverse"] >= .5 {
+		v.speed, from, step = -1, end-1, -1
+	}
+	ch, level, peak := s.channels, v.sampleLevel(), 0.
+	mixed := make([]float64, 0, (end-start)*ch)
+	for n, f := 0, from; n < end-start; n, f = n+1, f+step {
+		gain := level * v.fadeEnvelope(float64(f))
+		for _, value := range s.data[f*ch : (f+1)*ch] {
+			mixed = append(mixed, float64(value)*gain)
+			peak = max(peak, math.Abs(float64(value)*gain))
+		}
+	}
+	scale := 1.
+	if peak > 1 {
+		scale, lowered = 1/peak, 20*math.Log10(peak)
+	}
+	data := make([]float32, len(mixed))
+	for i, value := range mixed {
+		data[i] = float32(value * scale)
+	}
+	clip, err = newSample(name, data, s.rate, ch, s.format, s.bits)
+	return clip, lowered, err
+}
+
 // frameFraction is the trim fraction that region reads back as frame. The
 // half frame keeps rounding from landing on the frame before.
 func frameFraction(frame, frames int) float64 {

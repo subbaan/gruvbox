@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.70
+Version: 3.0.0-alpha.71
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -229,6 +229,14 @@ silence, so cuts do not click.
 - The **Region** row halves, doubles or moves the part between the markers.
 - The **Edit** row works on that part: crop, cut, silence, double, reverse,
   normalise, fade in or out, and mono.
+
+### Save it
+
+Your trim and edits are saved with the project. To keep the sound as a file,
+click **Save WAV…**: it writes the part between Start and End, with its
+direction, gain and fades, and suggests a new name in `samples/trimmed`. Pitch,
+slices, filter and effects are left out; **Resample** the track first to
+include them.
 
 ### Slice it
 
@@ -474,6 +482,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.71** adds **Save WAV…** to the Sampler tab, to keep a trimmed
+or edited sample as a file.
 
 **3.0.0-alpha.70** builds out [the sampler](#using-the-sampler): a new tab
 with a sample editor, slicing, tempo sync, live pads, and Grab to turn what

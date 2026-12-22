@@ -16,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+	"github.com/subbaan/gruvbox/config"
 	"github.com/subbaan/gruvbox/groove"
 )
 
@@ -472,5 +473,50 @@ func TestSamplerTabFitsTheWindow(t *testing.T) {
 	scroll := u.editorTabs.Selected().Content.(*container.Scroll)
 	if need := scroll.Content.MinSize(); need.Width > scroll.Size().Width || need.Height > scroll.Size().Height {
 		t.Errorf("the tab needs %v but has %v at the default window size", need, scroll.Size())
+	}
+}
+
+func TestSaveWAVWritesTheTrimmedPart(t *testing.T) {
+	u, _, id := samplerUI(t)
+	track := func() *groove.Track { return u.session.Project.Track(id) }
+	u.editSampler("Trim", func(track *groove.Track) error {
+		groove.SetSampleRegion(track, 11025, 33075)
+		track.Parameters["fade_out"] = 100
+		return nil
+	})
+	before := track().Sample
+	if err := os.Remove(config.TrimmedDir); err != nil { // as on a first run; empty and temporary
+		t.Fatal(err)
+	}
+	test.Tap(button(t, u.sampler.root, "Save WAV…"))
+	d := openDialog(t, u, "Save sample WAV")
+	if d.b.dir != config.TrimmedDir || d.name.Text != "loop-trim.wav" {
+		t.Fatalf("starts in %s with %q", d.b.dir, d.name.Text)
+	}
+	path := filepath.Join(t.TempDir(), "hit.wav")
+	typeName(d, path)
+	waitFor(t, "the save", func() bool { return strings.Contains(u.status.Text, path) })
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	saved, err := groove.LoadSample("hit.wav", f)
+	if err != nil || saved.Frames() != 22050 {
+		t.Fatalf("saved %v frames, %v", saved.Frames(), err)
+	}
+	if track().Sample != before {
+		t.Fatal("saving changed the track's sample")
+	}
+	if list := loadRecent(u.recentFilesFile(), "samples"); len(list) == 0 || list[0].Path != path {
+		t.Fatalf("Load does not list the new file: %v", list)
+	}
+	// Next time it opens there and suggests a name that is free.
+	if err := groove.SaveSampleWAV(filepath.Join(filepath.Dir(path), "loop-trim.wav"), before); err != nil {
+		t.Fatal(err)
+	}
+	u.saveSample(id)
+	if d = openDialog(t, u, "Save sample WAV"); d.name.Text != "loop-trim-2.wav" {
+		t.Fatalf("suggests %q", d.name.Text)
 	}
 }

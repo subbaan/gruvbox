@@ -308,3 +308,71 @@ func TestUndoForgetsAudioBeforeMemoryRunsOut(t *testing.T) {
 		t.Fatalf("small samples should not cost undo steps: %d", len(s.undo))
 	}
 }
+
+func TestSampleClipIsWhatPlays(t *testing.T) {
+	loop := drumLoop(t, 4, 6000)
+	stereoData := make([]float32, 0, loop.Frames()*2)
+	for i, v := range loop.data {
+		stereoData = append(stereoData, v*.5, float32(math.Sin(float64(i)*.03))*.4)
+	}
+	wide, err := newSample("wide.wav", stereoData, SampleRate, 2, 1, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*Sample{loop, wide} {
+		for _, reverse := range []float64{0, 1} {
+			track := samplerTrack(s)
+			SetSampleRegion(&track, 3000, 17001)
+			for id, v := range map[string]float64{"gain_db": -3, "normalize": 1, "fade_in": 20, "fade_out": 90, "reverse": reverse} {
+				track.Parameters[id] = v
+			}
+			clip, lowered, err := SampleClip(track, "clip.wav")
+			if err != nil || lowered != 0 {
+				t.Fatal(lowered, err)
+			}
+			if clip.Frames() != 14001 || clip.channels != s.channels || clip.bits != s.bits || clip.rate != s.rate || clip.name != "clip.wav" {
+				t.Fatalf("clip is %d frames, %d channels, %d bits", clip.Frames(), clip.channels, clip.bits)
+			}
+			voice := sampleVoice{sample: s}
+			for id, v := range track.Parameters {
+				voice.parameter(id, v)
+			}
+			step := DefaultStep()
+			step.Note, step.Velocity = SliceRoot, 1
+			voice.trigger(track, step)
+			for f := 0; f < clip.Frames()-1; f++ {
+				left, right := voice.next()
+				if math.Abs(float64(left-clip.data[f*clip.channels])) > 1e-4 || math.Abs(float64(right-clip.data[f*clip.channels+clip.channels-1])) > 1e-4 {
+					t.Fatalf("reverse %v: frame %d is %v, plays as %v", reverse, f, clip.data[f*clip.channels], left)
+				}
+			}
+			if track.Sample != s || s.Frames() == clip.Frames() {
+				t.Fatal("saving changed the track's sample")
+			}
+		}
+	}
+}
+
+func TestSampleClipTurnsDownInsteadOfClipping(t *testing.T) {
+	track := samplerTrack(drumLoop(t, 2, 4000))
+	track.Parameters["gain_db"], track.Parameters["normalize"] = 12, 1
+	clip, lowered, err := SampleClip(track, "loud.wav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 12 + 20*math.Log10(.95); math.Abs(lowered-want) > .01 || clip.peak < .999 {
+		t.Fatalf("lowered %.2f dB (want %.2f), peak %v", lowered, want, clip.peak)
+	}
+	loudest := 0
+	for _, v := range clip.data {
+		if v > .999 || v < -.999 {
+			loudest++
+		}
+	}
+	if loudest > 2 {
+		t.Fatalf("%d samples sit at full scale", loudest)
+	}
+	if _, _, err := SampleClip(NewTrack(Sampler, 0), "x.wav"); err == nil {
+		t.Fatal("saved an empty sampler")
+	}
+}

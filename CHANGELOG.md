@@ -3,6 +3,12 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.71
+
+- **Save WAV…** on the Sampler tab writes the part between Start and End to a
+  new file, with its direction, gain and fades. It keeps the sample's rate and
+  bit depth, and turns the file down if the gain would make it clip.
+
 ## 3.0.0-alpha.70
 
 - New **Sampler** tab: a zoomable waveform editor above 16 pads.

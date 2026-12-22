@@ -25,6 +25,10 @@ code is; `README.md` says how to use it.
 - **Grabs do not play by themselves.** The groove is still running, so a loop
   of it would double everything. They arrive sliced on the pads. Resampling a
   track does play, because the original is muted.
+- **Save WAV writes the clip, not the performance.** `SampleClip` uses the
+  voice's own level and fades, so the file matches what plays at the original
+  pitch. Everything beyond that is what Resample is for. A clip that would
+  pass full scale is turned down, because WAV loading clamps.
 - **Lower latency is a choice.** The 100 ms buffer protects against drop-outs
   on slow machines, so it stays the default. Never call oto's `SetBufferSize`
   while playing: v3.3.2 panics in its reader. `Player.Read` returns nothing
@@ -41,3 +45,5 @@ code is; `README.md` says how to use it.
 
 - **alpha.70:** sample editor, slices, tempo sync, filter and envelope, pads,
   gestures, recording, Grab, Resample and the Sampler tab.
+- **alpha.71:** Save WAV on the Sampler tab. The user trimmed a take and found
+  no way to keep it as a file.
