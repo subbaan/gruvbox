@@ -39,6 +39,41 @@ func (p *Player) audibleFrame() int64 {
 	return consumedFrame(p.readBytes.Load(), p.device.BufferedSize())
 }
 
+// NearestStep is the pattern slot and step a live hit belongs to: the step now
+// being heard, or the next one once more than half of it has gone by. ok is
+// false while nothing has been heard yet.
+func (p *Player) NearestStep(id string) (slot, step int, ok bool) {
+	if p.prepared == nil || !p.Playing() {
+		return 0, 0, false
+	}
+	var frame int64
+	if p.device != nil {
+		frame = p.audibleFrame()
+	} else { // no audio thread: whoever renders also asks
+		frame = int64(p.renderedFrames) - 1
+	}
+	project := &p.prepared.project
+	t, v := project.Track(id), p.cache[id]
+	if t == nil || v == nil || frame < 0 {
+		return 0, 0, false
+	}
+	seq := v.positionSequence.Load()
+	for n := uint64(0); n < min(seq, positionHistorySize); n++ {
+		packed := v.positionHistory[(seq-1-n)%positionHistorySize].Load()
+		began := int64(packed>>positionBits) - 1
+		if packed == 0 || began > frame {
+			continue
+		}
+		slot, step = int(packed>>6&63), int(packed&63)
+		pattern := &t.Patterns[slot]
+		if length := SampleRate * 240 / project.BPM / float64(pattern.Resolution); float64(frame-began) >= length/2 {
+			step++
+		}
+		return slot, step % len(pattern.Steps), true
+	}
+	return 0, 0, false
+}
+
 func (v *voice) patternAt(frame int64) int {
 	if frame < 0 {
 		return -1

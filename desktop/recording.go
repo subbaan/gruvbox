@@ -334,8 +334,8 @@ func (u *UI) useRecordedSample(session *groove.Session, id string, sample *groov
 			return fmt.Errorf("record a take first")
 		}
 		t.Sample = sample
+		freshSample(t, p.BPM)
 		t.Parameters["start"], t.Parameters["end"] = start, end
-		t.Parameters["gain_db"], t.Parameters["normalize"], t.Parameters["fade_in"], t.Parameters["fade_out"] = 0, 0, 0, 0
 		return nil
 	}); err != nil {
 		return err

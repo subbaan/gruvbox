@@ -291,7 +291,7 @@ func (p *Player) endExportNotes() {
 		if v.mono != nil {
 			v.mono.NoteOff()
 		}
-		v.samplePlaying = false
+		v.samplePlaying, v.repeatLeft = false, 0
 	}
 }
 func (p *Player) renderTail(output []float32) {

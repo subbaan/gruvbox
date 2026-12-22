@@ -14,13 +14,16 @@ const WaveformBins = 256
 
 // Sample is immutable after decoding. Projects and undo history can safely share
 // decoded audio and peaks; the original WAV is embedded when saving a project.
+// Edits and slice changes make a new Sample (sample_edit.go, sample_slices.go).
 type Sample struct {
 	peak           float32
 	name           string
 	wav            []byte
 	data           []float32
 	rate, channels int
+	format, bits   int // of the WAV: 1 PCM or 3 float
 	peaks          [WaveformBins][2]float32
+	slices         []int // ascending frames where slices begin; see sample_slices.go
 }
 
 func (s *Sample) Name() string { return s.name }
@@ -36,14 +39,16 @@ func (s *Sample) Peaks() [WaveformBins][2]float32 { return s.peaks }
 
 func (s *Sample) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Name string `json:"name"`
-		WAV  []byte `json:"wav"`
-	}{s.name, s.wav})
+		Name   string `json:"name"`
+		WAV    []byte `json:"wav"`
+		Slices []int  `json:"slices,omitempty"`
+	}{s.name, s.wav, s.slices})
 }
 func (s *Sample) UnmarshalJSON(data []byte) error {
 	var asset struct {
-		Name string `json:"name"`
-		WAV  []byte `json:"wav"`
+		Name   string `json:"name"`
+		WAV    []byte `json:"wav"`
+		Slices []int  `json:"slices"`
 	}
 	if err := json.Unmarshal(data, &asset); err != nil {
 		return err
@@ -52,7 +57,7 @@ func (s *Sample) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	*s = *decoded
+	*s = *decoded.WithSlices(asset.Slices)
 	return nil
 }
 
@@ -117,7 +122,7 @@ func LoadSample(name string, reader io.Reader) (*Sample, error) {
 	if align != channels*width || len(audio) == 0 || len(audio)%align != 0 {
 		return nil, fmt.Errorf("invalid or empty WAV audio frames")
 	}
-	s := &Sample{name: name, wav: wav, rate: rate, channels: channels, data: make([]float32, len(audio)/width)}
+	s := &Sample{name: name, wav: wav, rate: rate, channels: channels, format: format, bits: bits, data: make([]float32, len(audio)/width)}
 	for i := range s.data {
 		b := audio[i*width:]
 		var value float32
@@ -141,20 +146,55 @@ func LoadSample(name string, reader io.Reader) (*Sample, error) {
 			return nil, fmt.Errorf("WAV contains non-finite audio")
 		}
 		s.data[i] = max(-1, min(1, value))
-		s.peak = max(s.peak, float32(math.Abs(float64(s.data[i]))))
 	}
-	for bin := range s.peaks {
-		start := bin * s.Frames() / WaveformBins
-		stop := min(s.Frames(), max(start+1, (bin+1)*s.Frames()/WaveformBins))
-		for frame := start; frame < stop; frame++ {
-			for ch := 0; ch < channels; ch++ {
-				v := s.data[frame*channels+ch]
-				s.peaks[bin][0] = min(s.peaks[bin][0], v)
-				s.peaks[bin][1] = max(s.peaks[bin][1], v)
-			}
+	s.analyse()
+	return s, nil
+}
+
+// analyse caches the peak level and the whole-file overview.
+func (s *Sample) analyse() {
+	s.peak = 0
+	for _, v := range s.data {
+		s.peak = max(s.peak, v, -v)
+	}
+	s.Envelope(0, s.Frames(), s.peaks[:])
+}
+
+// sameAudio reports whether two samples share their audio, so a change of
+// slice markers alone need not interrupt a sounding voice.
+func sameAudio(a, b *Sample) bool {
+	return a == b || a != nil && b != nil && len(a.data) == len(b.data) && len(a.data) > 0 && &a.data[0] == &b.data[0]
+}
+
+// maxUndoAudio bounds the sample audio kept alive by undo history: every
+// destructive edit makes a new copy, and 64 steps of long takes add up.
+const maxUndoAudio = 512 << 20
+
+// boundUndoAudio forgets the oldest steps once the history holds more than
+// maxUndoAudio of distinct audio. The latest step always stays.
+func (s *Session) boundUndoAudio() {
+	seen := map[*float32]bool{}
+	total := 0
+	count := func(a *Sample) {
+		if a != nil && len(a.data) > 0 && !seen[&a.data[0]] {
+			seen[&a.data[0]] = true
+			total += len(a.data)*4 + len(a.wav)
 		}
 	}
-	return s, nil
+	for i := len(s.undo) - 1; i >= 0; i-- {
+		for _, t := range s.undo[i].Tracks {
+			count(t.Sample)
+			for _, pattern := range t.Patterns {
+				if pattern.State != nil {
+					count(pattern.State.Sample)
+				}
+			}
+		}
+		if total > maxUndoAudio && i < len(s.undo)-1 {
+			s.undo = append([]Project(nil), s.undo[i+1:]...)
+			return
+		}
+	}
 }
 
 // NormalizationGain uses a peak cached during decoding. Silence stays silent.
@@ -169,18 +209,22 @@ func (s *Sample) NormalizationGain() float64 {
 // PeaksRange analyzes a viewport on the UI/control thread, never in Render.
 func (s *Sample) PeaksRange(start, end float64) [WaveformBins][2]float32 {
 	var peaks [WaveformBins][2]float32
-	first := max(0, min(s.Frames()-1, int(start*float64(s.Frames()))))
-	last := max(first+1, min(s.Frames(), int(end*float64(s.Frames()))))
-	for bin := range peaks {
-		from := first + bin*(last-first)/WaveformBins
-		to := min(last, max(from+1, first+(bin+1)*(last-first)/WaveformBins))
-		for frame := from; frame < to; frame++ {
-			for ch := 0; ch < s.channels; ch++ {
-				v := s.data[frame*s.channels+ch]
-				peaks[bin][0] = min(peaks[bin][0], v)
-				peaks[bin][1] = max(peaks[bin][1], v)
-			}
-		}
-	}
+	s.Envelope(int(start*float64(s.Frames())), int(end*float64(s.Frames())), peaks[:])
 	return peaks
+}
+
+// Envelope fills bins with the lowest and highest value in equal parts of
+// frames [start, end). It runs on the control thread, never in Render.
+func (s *Sample) Envelope(start, end int, bins [][2]float32) {
+	first := max(0, min(s.Frames()-1, start))
+	last := max(first+1, min(s.Frames(), end))
+	for bin := range bins {
+		from := first + bin*(last-first)/len(bins)
+		to := min(last, max(from+1, first+(bin+1)*(last-first)/len(bins)))
+		low, high := float32(0), float32(0)
+		for _, v := range s.data[from*s.channels : to*s.channels] {
+			low, high = min(low, v), max(high, v)
+		}
+		bins[bin] = [2]float32{low, high}
+	}
 }

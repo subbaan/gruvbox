@@ -215,3 +215,4 @@ possible follow-ups. Other ideas:
 - **2026-12-19 (alpha.64)** Added live macros, downbeat cues, rolling capture and a compact style and key strip. Updated the Perform screenshot fixture.
 - **2026-12-20 (alpha.65)** Perform expands the split, keeps the global pads and restores the inspector on exit. TestScreenshots covers jam and map-macro.
 - **2026-12-20 (alpha.66)** Conductor sits above the mute pads in Perform. Randomise lineup takes the primary toolbar position. The WAV menu offers stem batches for patterns and songs.
+- **2026-12-22 (alpha.70):** Sampler tab, sixth in the editor tabs (`desktop/sampler*.go`, reasons in `SAMPLER_PLAN.md`). It keeps the inspector beside it and must fit the default window (`TestSamplerTabFitsTheWindow`). `pressPad` never takes keyboard focus, unlike Fyne's selects and sliders, so controls on the tab call `u.unfocus()` after use to keep the pad keys working. `TestScreenshots` writes `sampler` and `sampler-empty`.

@@ -36,9 +36,9 @@ func (u *UI) performancePanel() fyne.CanvasObject {
 	u.performanceActions = []*widget.Button{fill, track, all}
 	u.performanceCancel = widget.NewButton("Cancel queued cue", func() { u.player.CancelPerformance(); u.updatePlaybackLabel() })
 	u.performanceKeep = widget.NewButton("Keep last take → empty pattern", u.keepPerformance)
-	help := u.helpButton("Cues launch at the next 4/4 bar, play for one bar, then return. A new cue replaces the queued one. Song sections keep advancing underneath. Pattern cycles restart on launch and return; effects keep their tails.\n\nFills embellish the final beat of the drum parts. Variations mutate rhythm and melodic notes. Performance does not change saved patterns until you keep a take; keeping supports undo.")
+	help := u.helpButton("Cues launch at the next 4/4 bar, play for one bar, then return. A new cue replaces the queued one. Song sections keep advancing underneath. Pattern cycles restart on launch and return; effects keep their tails.\n\nFills embellish the final beat of the drum parts. Variations mutate rhythm and melodic notes. Performance does not change saved patterns until you keep a take; keeping supports undo.\n\nGrab bars (Ctrl+Shift+G) records the last two bars you heard, live effects included, to a new sampler track, sliced and ready on the Sampler tab's pads.")
 	u.updatePerformanceControls()
-	cues := container.NewVBox(container.NewBorder(nil, nil, nil, help, u.performanceLabel), container.NewGridWithColumns(3, fill, track, all), container.NewGridWithColumns(2, u.performanceCancel, u.performanceKeep))
+	cues := container.NewVBox(container.NewBorder(nil, nil, nil, container.NewHBox(widget.NewButton("Grab bars", func() { u.grab(u.sampler.grabBars) }), help), u.performanceLabel), container.NewGridWithColumns(3, fill, track, all), container.NewGridWithColumns(2, u.performanceCancel, u.performanceKeep))
 	return container.NewPadded(container.NewVBox(u.liveHeader(), widget.NewSeparator(), u.conductorControls(), widget.NewSeparator(), u.mutePanel(), widget.NewSeparator(), u.effectPanel(), widget.NewSeparator(), u.macroPanel(), widget.NewSeparator(), container.NewGridWithColumns(2, u.jamPanel(), cues)))
 }
 func setButtonEnabled(button *widget.Button, on bool) {

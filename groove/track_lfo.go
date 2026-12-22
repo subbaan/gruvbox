@@ -37,6 +37,13 @@ var trackDestinations = func() map[Kind][]trackDestination {
 		default:
 			add("Volume", "volume")
 		}
+		if kind == Sampler {
+			add("Filter", "filter")
+			add("Pitch", "bend")
+			add("Start offset", "offset")
+			add("Decay", "decay")
+			add("Resonance", "resonance")
+		}
 		if kind.synthPart() {
 			add("Accent amount", "accent")
 			add("Noise level", "noise")
@@ -69,6 +76,7 @@ func (v *voice) routeLFOs(t Track) [2]LFO {
 	lfos := v.lfos()
 	v.routed = false
 	v.controlFrame = 0
+	bent := v.bend != 0
 	for i, c := range native {
 		old := v.routes[i]
 		v.routes[i] = trackRoute{}
@@ -82,10 +90,14 @@ func (v *voice) routeLFOs(t Track) [2]LFO {
 		id := targets[c.Target].id
 		v.routes[i] = trackRoute{lfos[i], id, t.Parameters[id], c.Depth}
 		v.routed = true
+		bent = bent && id != "bend"
 		if old.lfo == nil {
 			lfos[i].SetPhaseReset(float32(c.Phase))
 			lfos[i].Reset()
 		}
+	}
+	if bent {
+		v.setParameter("bend", 0) // the LFO that was bending it has gone
 	}
 	return native
 }
@@ -128,6 +140,12 @@ func (v *voice) trackModulation() (pan, volume float64) {
 			// scale by ratio, just like the logarithmic sound panel sliders.
 			if v.controlFrame == 0 && (r.depth > 0 || v.routes[1].id == r.id && v.routes[1].depth > 0) {
 				value := max(0, min(1, r.base+values[i]*.5))
+				switch r.id {
+				case "filter":
+					value = max(-1, min(1, r.base+values[i]))
+				case "bend": // an octave each way at full depth
+					value = values[i] * 12
+				}
 				if TimeParameter(v.kind, r.id) {
 					value = r.base * math.Exp2(3*values[i])
 				}

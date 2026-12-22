@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.69
+Version: 3.0.0-alpha.70
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -113,8 +113,9 @@ around them, and the one in the top bar lists every shortcut.
 - **Drums**: analog-modelled kick, snare, clap, rimshot, closed and open hat,
   tom and crash, each with five to eight built-in sounds. Toms can play
   pitched notes, down to a bassline.
-- **Sampler**: load a WAV (or record one from an input or the system output),
-  trim it, play it pitched, reversed, one-shot, gated or looped.
+- **Sampler**: load, drop or record a WAV, or grab the last bars you heard.
+  Edit it, cut it into slices, keep it in time with the groove and play it on
+  pads. See [Using the sampler](#using-the-sampler).
 
 Every track has two LFOs. For a gentle stereo sweep, open **LFO**, enable
 LFO 1 and choose **Pan**, **Sine**, **Tempo division**, **2 bars** and a
@@ -130,6 +131,7 @@ repeating bassline with the cutoff turned down.
 | Synth | More LFO destinations |
 |---|---|
 | 303 | Decay, Drive, Accent amount, Noise level |
+| Sampler | Filter, Pitch, Start offset, Decay, Resonance |
 | Dual | Attack, decay and release for amp and filter separately, Accent amount, Noise level |
 | SH-101 | Attack, Decay, Release, Accent amount, Noise level |
 
@@ -199,6 +201,78 @@ the part each plays.
   playing land on the next bar. **Ctrl+Shift+P** stores a pattern's whole
   sound and mix, so switching patterns can change the sound too.
 - **Mixer** tab: level, pan, mute and solo for every track side by side.
+
+## Using the sampler
+
+![The Sampler tab: a sliced loop above the pads](docs/screenshots/sampler.png)
+
+The **Sampler** tab is a sample editor above 16 pads. Projects embed their
+samples, so edits never change your WAV files, and **Ctrl+Z** undoes them.
+
+### Get a sound in
+
+- **Load…** picks a WAV (up to 16 MiB). You can also drop one on the window.
+- **Record…** records an input or whatever the computer is playing.
+- **Grab** takes the last 1, 2 or 4 bars you heard, live effects included,
+  and puts them on a new sampler track, sliced and ready for the pads. The
+  music carries on. **Ctrl+Shift+G** does it from any tab.
+- **Resample** renders one track, or the whole pattern, to a loop. When you
+  resample a track, the loop plays and the original is muted.
+
+### Edit it
+
+Drag **Start** and **End** on the waveform. Scroll to zoom, drag the
+background to move along, click to hear that part, and right-click for more.
+**Snap** puts markers at zero crossings, where the wave passes through
+silence, so cuts do not click.
+
+- The **Region** row halves, doubles or moves the part between the markers.
+- The **Edit** row works on that part: crop, cut, silence, double, reverse,
+  normalise, fade in or out, and mono.
+
+### Slice it
+
+**Slice at hits** finds where each sound begins; the slider sets how soft a
+hit can be and still count. **4** to **64** cut equal parts. Double-click the
+waveform to add or remove a slice, and drag a marker to move it.
+
+- Each slice gets a pad and a note, from C2 upwards.
+- **To pattern** writes the slices as steps in their original order, so you
+  can move, mute and lock each one.
+- **Chop** rearranges them. Downbeats stay put, so it still sounds like a
+  beat. Press it again for another version.
+
+### Keep it in time
+
+Set the loop's length in beats (**Guess** picks the likeliest), then choose
+**Sync**. **Repitch** speeds it up like a record. **Stretch** keeps the
+pitch. **Set project tempo** does the reverse and moves the groove to the
+loop's own tempo.
+
+### Play it live
+
+Hold a pad with the mouse or the keyboard: **Q** to **I** for the top row,
+**A** to **K** for the bottom. A held pad takes over from the track's
+pattern, which comes back when you let go.
+
+- **Quantise** starts pads on the grid. **Roll** repeats a pad while you hold
+  it, triplets included.
+- **Rec** (**L**) writes what you play into the pattern. One take is one undo.
+- Hold **Z** to reverse the track, **X** for half speed, **C** to freeze the
+  last sixteenth and **V** to scramble the slices.
+- **Latency** is the delay before you hear a pad. Lower it for playing, and
+  go back to **Safe** if the sound breaks up.
+
+These keys replace the usual shortcuts only while the Sampler tab is open. If
+they stop answering, click a pad.
+
+### Shape it
+
+The inspector's **Sound** tab has the rest: a filter that turns left for
+low-pass and right for high-pass, decay, start offset, repeats, slice shift,
+scramble, loop start and loop fade. Most of them can be locked per step, and
+the filter, resonance, offset, scramble and decay can be mapped to the macros
+in Perform.
 
 ## Arranging and performing
 
@@ -386,6 +460,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | D, B, N | Thin out, build up, make one Jam change |
 | U, I, O, P, X in Perform | Strip, Build, Rise, Break, Drop |
 | Hold Q, W, E, T, Y in Perform | Stutter, beat repeat, dub echo, filter sweep, tape stop |
+| Hold Q–I, A–K in Sampler | Pads 1–8 and 9–16 of the bank shown |
+| Hold Z, X, C, V in Sampler | Reverse, half speed, freeze, scramble |
+| L in Sampler | Record pads into the pattern |
+| Ctrl+Shift+G | Grab the last bars you heard as a sampler track |
 | F | Queue a drum fill (while playing) |
 | Ctrl+C / Ctrl+V | Copy / paste a step (Ctrl+Shift for the whole pattern) |
 | Ctrl+D | Duplicate the groove to an empty slot |
@@ -396,6 +474,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.70** builds out [the sampler](#using-the-sampler): a new tab
+with a sample editor, slicing, tempo sync, live pads, and Grab to turn what
+you just heard into a playable loop.
 
 **3.0.0-alpha.69** adds Pan on every track, Volume on drums and sampler,
 and more synth LFO destinations.

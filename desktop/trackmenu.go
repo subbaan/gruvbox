@@ -58,7 +58,7 @@ func (u *UI) showTrackMenu(id string, at fyne.Position) {
 		colours,
 		fyne.NewMenuItemSeparator(), up, down,
 		fyne.NewMenuItemSeparator(), hold, mute, solo,
-		fyne.NewMenuItemSeparator(), render,
+		fyne.NewMenuItemSeparator(), render, fyne.NewMenuItem("Resample to a sampler loop", func() { u.resample(id) }),
 		fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Remove track", u.removeTrack),
 	)
 	widget.NewPopUpMenu(menu, u.window.Canvas()).ShowAtPosition(at)

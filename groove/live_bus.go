@@ -39,7 +39,8 @@ type liveBus struct {
 }
 
 // EnableLiveBus is called before opening the audio device.
-func (p *Player) EnableLiveBus() { p.bus = &liveBus{} }
+// It also starts recording for grabs (sample_live.go).
+func (p *Player) EnableLiveBus() { p.bus, p.grabbing = &liveBus{}, newGrabRing() }
 func (p *Player) HoldEffect(fx LiveEffect) {
 	if p.bus != nil && fx <= TapeStop {
 		p.bus.request.Store(uint32(fx))

@@ -12,7 +12,12 @@ type sampleAudition struct {
 
 // Audition prepares a private one-shot voice on the control thread. It neither
 // advances the sequencer nor changes its voices, effects or project history.
-func (p *Player) Audition(track Track) error {
+func (p *Player) Audition(track Track) error { return p.auditionNote(track, SliceRoot, false) }
+
+// AuditionPad previews one note of a sampler track, as its pads would play it.
+func (p *Player) AuditionPad(track Track, note int) error { return p.auditionNote(track, note, true) }
+
+func (p *Player) auditionNote(track Track, note int, sliced bool) error {
 	if track.Kind != Sampler || track.Sample == nil {
 		return fmt.Errorf("load a sample to audition")
 	}
@@ -21,13 +26,20 @@ func (p *Player) Audition(track Track) error {
 	for id, value := range track.Parameters {
 		t.Parameters[id] = value
 	}
-	t.Parameters["mode"] = 0
+	t.Parameters["mode"], t.Parameters["scramble"] = 0, 0
+	if !sliced {
+		t.Parameters["slicing"], t.Parameters["offset"], t.Parameters["repeats"] = SlicingOff, 0, 1
+	}
 	a := &sampleAudition{voice: sampleVoice{sample: t.Sample}}
 	for id, value := range t.Parameters {
 		a.voice.parameter(id, value)
 	}
+	if p.prepared != nil {
+		a.voice.setTempo(p.prepared.project.BPM)
+		a.voice.stepFrames = SampleRate * 15 / p.prepared.project.BPM
+	}
 	step := DefaultStep()
-	step.Velocity = 1
+	step.Note, step.Velocity = note, 1
 	a.voice.trigger(t, step)
 	a.left = float32(.35 * t.Level * math.Sqrt((1-t.Pan)/2))
 	a.right = float32(.35 * t.Level * math.Sqrt((1+t.Pan)/2))

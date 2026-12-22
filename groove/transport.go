@@ -124,10 +124,16 @@ func (p *Player) configureTracks(resetVoice, resetFX bool) {
 	for i := range p.active.tracks {
 		t := &p.active.tracks[i]
 		if t.voice.sample != t.track.Sample {
-			t.voice.sample, t.voice.samplePlaying = t.track.Sample, false
+			if !sameAudio(t.voice.sample, t.track.Sample) {
+				t.voice.samplePlaying, t.voice.frozen, t.voice.repeatLeft = false, false, 0
+			}
+			t.voice.sample = t.track.Sample
 		}
 		if resetVoice {
 			t.voice.reset()
+		}
+		if t.voice.kind == Sampler {
+			t.voice.setTempo(p.active.project.BPM)
 		}
 		for id, value := range t.track.Parameters {
 			t.voice.parameter(id, p.conductor.parameter(t, id, value))

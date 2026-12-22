@@ -20,6 +20,7 @@
 - [ ] Chord-aware piano roll and Dual synth polyphony
 - [x] Dynamic sampler tracks, embedded WAVs, waveform trim, pitched/stereo playback, reverse and one-shot/gate/loop modes
 - [x] Non-destructive sample gain, stereo normalization and trim-aware fades, saved with undo
+- [x] Sampler tab: destructive edits on an embedded copy, slices, tempo sync, filter, live pads with recording, held gestures, Grab and Resample
 - [x] Independent sample audition and waveform zoom/pan with accurate trim markers
 - [x] Linux sample recording from system-output monitors or inputs, mono/stereo, level/clipping meters, bounded takes, trim preview, audition, undoable load and atomic original WAV save
 - [x] Ordered stereo effect chains, bypass, saved settings, randomisation and step locks

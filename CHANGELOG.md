@@ -3,6 +3,30 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.70
+
+- New **Sampler** tab: a zoomable waveform editor above 16 pads.
+- **Editing**: crop, cut, silence, double, reverse, normalise, fades and mono
+  on the part between Start and End, with zero-crossing snap. Halve, double
+  or move the region. Every edit undoes and leaves the WAV on disk alone.
+- **Slices**: cut at hits or into 4 to 64 equal parts, then drag, add or
+  remove markers. Each slice has a pad and a note. **To pattern** writes them
+  as steps and **Chop** (also a generator) rearranges them.
+- **Tempo sync**: loops follow the groove by repitching or by stretching at
+  the same pitch. The groove can also take the loop's tempo.
+- **Live**: pads on the mouse or keyboard with quantise, roll and recording;
+  held reverse, half speed, freeze and scramble; a lower-latency setting.
+- **Grab** turns the last 1, 2 or 4 bars you heard into a sliced sampler
+  track (Ctrl+Shift+G). **Resample** renders a track or the pattern to a loop.
+- New sampler controls: filter, resonance, decay, release, start offset,
+  repeats, slice shift, scramble, gated loop, loop start and loop fade. Most
+  can be locked per step, including reverse. The sampler gains five LFO
+  destinations and five macro targets. All are off by default, so existing
+  projects sound the same.
+- WAV files can be dropped on the window.
+- The oldest undo steps are now dropped once the sample audio they hold passes
+  512 MiB.
+
 ## 3.0.0-alpha.69
 
 - Both LFOs can pan any track after effects. Drums and the sampler gain

@@ -112,7 +112,13 @@ func Parameters(k Kind) []Parameter {
 		}
 		return params
 	case Sampler:
-		return []Parameter{{"pitch", "Pitch (semitones)", -24, 24, 0, 1, true}, {"start", "Trim start", 0, 1, 0, .001, false}, {"end", "Trim end", 0, 1, 1, .001, false}, {"reverse", "Reverse", 0, 1, 0, 1, false}, {"mode", "Playback mode", 0, 2, 0, 1, false}, {"gain_db", "Sample gain (dB)", -24, 12, 0, .1, true}, {"normalize", "Normalize", 0, 1, 0, 1, false}, {"fade_in", "Fade in (ms)", 0, 2000, 0, 1, false}, {"fade_out", "Fade out (ms)", 0, 2000, 0, 1, false}}
+		return []Parameter{{"pitch", "Pitch (semitones)", -24, 24, 0, 1, true}, {"start", "Trim start", 0, 1, 0, .001, false}, {"end", "Trim end", 0, 1, 1, .001, false}, {"reverse", "Reverse", 0, 1, 0, 1, true}, {"mode", "Playback", 0, 3, 0, 1, false}, {"gain_db", "Sample gain (dB)", -24, 12, 0, .1, true}, {"normalize", "Normalize", 0, 1, 0, 1, false}, {"fade_in", "Fade in (ms)", 0, 2000, 0, 1, false}, {"fade_out", "Fade out (ms)", 0, 2000, 0, 1, false},
+			// Added in alpha.70. Every default is "off"; see sample_voice.go.
+			{"slicing", "Notes play", 0, 2, 0, 1, false}, {"slice_shift", "Slice shift", 0, MaxSlices - 1, 0, 1, true}, {"scramble", "Scramble", 0, 1, 0, .01, true},
+			{"offset", "Start offset", 0, 1, 0, .01, true}, {"repeats", "Repeats", 1, 16, 1, 1, true}, {"decay", "Decay", 0, 1, 1, .01, true}, {"release", "Release (ms)", 0, 2000, 0, 1, true},
+			{"filter", "Filter", -1, 1, 0, .01, true}, {"resonance", "Resonance", 0, 1, 0, .01, true},
+			{"loop_start", "Loop start", 0, 1, 0, .001, false}, {"loop_fade", "Loop fade (ms)", 0, 500, 0, 1, false},
+			{"sync", "Tempo sync", 0, 2, 0, 1, false}, {"beats", "Beats", 1, 64, 4, 1, false}}
 	case Acid:
 		return []Parameter{{"cutoff", "Cutoff", 0, 1, .55, .01, true}, {"resonance", "Resonance", 0, 1, .65, .01, true}, {"env", "Envelope", 0, 1, .6, .01, true}, {"decay", "Decay", 0, 1, .3, .01, true}, {"accent", "Accent", 0, 1, .6, .01, true}, {"slide", "Slide time", .01, .3, .06, .005, true}, {"square", "Waveform", 0, 1, 0, 1, false}, {"tune", "Tune", -12, 12, 0, 1, true}, {"sub", "Sub level", 0, 1, .3, .01, true},
 			{"pulse", "Pulse width", .1, .9, .5, .01, true}, {"drive", "Drive", 0, 1, 0, .01, true}, {"sweep", "Accent sweep", 0, 1, 0, .01, true}, {"gate", "Gate", .05, 1, 1, .01, true},
@@ -389,6 +395,7 @@ type Session struct {
 	saved      Project
 	LastAction string
 	gesture    *Project
+	merge      string // see DoMerged
 }
 
 func NewSession(p Project) *Session { return &Session{Project: p.Clone(), saved: p.Clone()} }
@@ -403,7 +410,16 @@ func (s *Session) FollowPattern(slot int) error {
 	return SelectPattern(&s.saved, slot)
 }
 
-func (s *Session) Do(label string, edit func(*Project) error) error {
+func (s *Session) Do(label string, edit func(*Project) error) error { return s.do(label, "", edit) }
+
+// DoMerged is Do for one edit of a longer take, such as a recorded pad hit.
+// Edits in a row with the same key share one undo step; any other edit, undo
+// or redo in between starts a new one.
+func (s *Session) DoMerged(label, key string, edit func(*Project) error) error {
+	return s.do(label, key, edit)
+}
+
+func (s *Session) do(label, key string, edit func(*Project) error) error {
 	next := s.Project.Clone()
 	if err := edit(&next); err != nil {
 		return err
@@ -419,18 +435,20 @@ func (s *Session) Do(label string, edit func(*Project) error) error {
 	if reflect.DeepEqual(next, s.Project) {
 		return nil
 	}
-	if s.gesture == nil {
+	if s.gesture == nil && (key == "" || key != s.merge) {
 		s.pushUndo(s.Project)
 	}
-	s.redo = nil
+	s.redo, s.merge = nil, key
 	s.Project, s.LastAction = next, label
 	return nil
 }
+
 func (s *Session) pushUndo(p Project) {
 	s.undo = append(s.undo, p)
 	if len(s.undo) > 64 {
 		s.undo = s.undo[1:]
 	}
+	s.boundUndoAudio()
 }
 
 // Live gestures publish each validated edit immediately, while keeping a single
@@ -456,6 +474,7 @@ func (s *Session) Undo() bool {
 	if len(s.undo) == 0 {
 		return false
 	}
+	s.merge = ""
 	s.redo = append(s.redo, s.Project)
 	s.Project = s.undo[len(s.undo)-1]
 	s.undo = s.undo[:len(s.undo)-1]
@@ -467,6 +486,7 @@ func (s *Session) Redo() bool {
 	if len(s.redo) == 0 {
 		return false
 	}
+	s.merge = ""
 	s.undo = append(s.undo, s.Project)
 	s.Project = s.redo[len(s.redo)-1]
 	s.redo = s.redo[:len(s.redo)-1]
@@ -485,6 +505,9 @@ func ParameterChoices(kind Kind, id string) []string {
 	}
 	if kind == Dual {
 		return synth.DualChoices[id]
+	}
+	if kind == Sampler {
+		return samplerChoices[id]
 	}
 	if kind != Acid {
 		return nil

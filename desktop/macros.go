@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -63,6 +64,10 @@ func (m *macroFader) add(t groove.Track, id string, depth float64) {
 			return
 		}
 		target.value = v
+		if id == "filter" { // the sampler's runs both ways from the middle
+			target.lower = -1
+			target.span *= 2
+		}
 	}
 	m.targets = append(m.targets, target)
 }
@@ -70,14 +75,19 @@ func (m *macroFader) add(t groove.Track, id string, depth float64) {
 func assignable(kind groove.Kind, id string) bool {
 	switch id {
 	case "cutoff", "resonance":
-		return kind == groove.Acid || kind == groove.Dual || kind == groove.SH101
+		if kind == groove.Acid || kind == groove.Dual || kind == groove.SH101 {
+			return true
+		}
 	case "drive":
 		return kind == groove.Acid || kind == groove.Dual || kind == groove.Kick
 	case "accent", "env", "sweep":
 		return kind == groove.Acid
 	}
-	return false
+	return kind == groove.Sampler && slices.Contains(samplerMacros, id)
 }
+
+// samplerMacros are the sampler's continuous controls.
+var samplerMacros = []string{"filter", "resonance", "offset", "scramble", "decay"}
 
 func (m *macroFader) sync(p groove.Project) {
 	m.targets = m.targets[:0]

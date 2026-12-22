@@ -15,7 +15,7 @@ func kindActions(kind Kind) []string {
 	case SH101:
 		return []string{"Bassline", "Arp", "Sequence", "Sparse", "Busy", "Mutate", "Variation", "Random", "Clear"}
 	case Sampler:
-		return []string{"4 Floor", "8ths", "Offbeat", "Sparse", "Busy", "Mutate", "Variation", "Random", "Clear"}
+		return []string{"4 Floor", "8ths", "Offbeat", "Chop", "Sparse", "Busy", "Mutate", "Variation", "Random", "Clear"}
 	case Kick:
 		return []string{"4 Floor", "Broken", "Sparse", "Mutate", "Variation", "Random", "Clear"}
 	case Snare, Clap:
@@ -145,6 +145,10 @@ func generate(t *Track, slot int, action string, key *Key, r *rand.Rand) {
 				return
 			}
 		}
+	}
+	if action == "Chop" && t.Kind == Sampler {
+		chopSteps(t, pattern, r)
+		return
 	}
 	if action == "Random" && t.Kind != Sampler && !melodic(t.Kind, action) {
 		// Drum "Random" picks a musical family rather than uniform noise.

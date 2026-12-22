@@ -69,6 +69,7 @@ reasons behind each area. Read the relevant one before changing that area:
   SH-101 work.
 - `TRACK_BUILDER_PLAN.md`: Hold, Grow, Jam and groove history.
 - `PATTERN_BANKS_PLAN.md`: the 64 pattern slots and the file format.
+- `SAMPLER_PLAN.md`: sample editing, slicing, stretch, pads and Grab.
 - `GRUVBOX3_PRODUCT_DESIGN.md`: the overall product design.
 
 ## Offline export
@@ -122,6 +123,35 @@ operations belong in either render loop. Test alignment with
 - When a session edit increases embedded audio, `checkSampleBudget`
   counts base64 bytes and measures the remaining JSON using empty WAVs.
 
+## Sampler
+
+`SAMPLER_PLAN.md` has the reasons behind these.
+
+- `groove/sample.go` holds the immutable `Sample`. An edit
+  (`sample_edit.go`) or a marker change (`sample_slices.go`) makes a new one,
+  so undo, stored patterns and the audio thread can share the old. Marker
+  changes share the audio, and `sameAudio` lets a voice play on through them.
+- `groove/sample_voice.go` is the voice. With every new control off it reads
+  frames exactly as it did before alpha.70 (`TestDefaultsPlayAsBefore`). Put
+  anything new behind a parameter whose default is off, and use `smooth` for
+  clean-up that changes the sound.
+- Tempo stretch is WSOLA: two overlapping grains, each new one moved up to
+  10 ms to line up with what is sounding. `advance` is how fast the cursor
+  moves through the sample and `speed` how fast grains read.
+- `groove/sample_live.go` is the boundary with the UI. Pads go through a
+  queue with one writer and one reader; gestures are one atomic value. Grab
+  records the mix after the live effects and before the master. The control
+  thread hands Render an empty ring and gets the full one back, so neither
+  thread touches a buffer the other is using. `TakeGrab` joins rings, because
+  each starts empty.
+- `Player.NearestStep` places recorded hits on what is audible, not on what
+  has been rendered. A pad holds the pattern off for three quarters of a
+  step, so a step recorded just ahead does not sound twice.
+- `desktop/sampler.go` builds the tab, `sampler_wave.go` the editor and
+  `sampler_pads.go` the pads. `effectKeyUp` in `live.go` is the window's only
+  key-up handler; route new held keys through it. `releaseSampler` must run
+  wherever a key-up could be missed.
+
 ## Real-time audio rules
 
 Code that runs on the audio thread (`Player.Render` and everything it calls:
@@ -163,6 +193,10 @@ ImageMagick and write captures to `artifacts/` (not checked in):
 ```bash
 xvfb-run -a -s '-screen 0 1440x1000x24' bash scripts/gui-smoke.sh
 ```
+
+`sampler-smoke.sh` also runs a private PulseAudio server with a null sink, so
+it exercises the audio device without making a sound. It is the only check of
+pad keys, mouse holds and latency changes in the real window.
 
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other

@@ -41,10 +41,8 @@ func (u *UI) mapMacro(slot int) {
 	track.OnChanged = func(string) {
 		t := p.Tracks[track.SelectedIndex()]
 		options := []string{"level", "pan", "space"}
-		if t.Kind != groove.Sampler {
-			options = append(options, "movement")
-		}
-		for _, id := range []string{"cutoff", "resonance", "drive", "accent", "env", "sweep"} {
+		options = append(options, "movement")
+		for _, id := range []string{"cutoff", "resonance", "drive", "accent", "env", "sweep", "filter", "offset", "scramble", "decay"} {
 			if assignable(t.Kind, id) {
 				options = append(options, id)
 			}

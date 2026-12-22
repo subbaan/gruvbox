@@ -24,6 +24,7 @@ import (
 
 type UI struct {
 	surface   liveSurface
+	sampler   samplerSurface
 	reroll    groove.RerollOptions
 	filePrefs *filePrefs // the file dialog's view choices and last folders, this session
 	// bind is the binder receiving sync functions while a panel is built.
@@ -114,7 +115,7 @@ func Run(themeDir string, noAudio bool) error {
 	w := a.NewWindow("Gruvbox 3")
 	w.SetMaster()
 	u := newUI(a, w, theme.Library{Dir: themeDir})
-	a.Lifecycle().SetOnExitedForeground(func() { fyne.Do(u.releaseEffect) })
+	a.Lifecycle().SetOnExitedForeground(func() { fyne.Do(func() { u.releaseEffect(); u.releaseSampler() }) })
 	if !noAudio {
 		u.audioError = u.player.Open()
 	}
@@ -148,6 +149,7 @@ func Run(themeDir string, noAudio bool) error {
 					u.jamTick()
 					u.muteTick()
 					u.drawLiveClock()
+					u.samplerTick()
 					if u.recordingRefresh != nil {
 						u.recordingRefresh()
 					}
@@ -184,10 +186,19 @@ func (u *UI) edit(label string, fn func(*groove.Project) error) {
 	u.editAtBeat(label, 0, fn)
 }
 func (u *UI) editAtBeat(label string, beat uint64, fn func(*groove.Project) error) bool {
+	return u.commitEdit(label, "", beat, fn)
+}
+
+// editMerged is one edit of a longer take: edits in a row with the same key
+// undo together.
+func (u *UI) editMerged(label, key string, fn func(*groove.Project) error) bool {
+	return u.commitEdit(label, key, 0, fn)
+}
+func (u *UI) commitEdit(label, key string, beat uint64, fn func(*groove.Project) error) bool {
 	if !u.liveEdit {
 		u.finishLiveSlider()
 	}
-	if err := u.session.Do(label, fn); err != nil {
+	if err := u.session.DoMerged(label, key, fn); err != nil {
 		u.showError(err)
 		return false
 	}
@@ -274,8 +285,15 @@ func (u *UI) content() fyne.CanvasObject {
 	editorTabs.Append(container.NewTabItem("Song", container.NewBorder(container.NewVBox(container.NewHScroll(u.songTimeline), widget.NewSeparator()), nil, nil, nil, u.songScroll)))
 	editorTabs.Append(container.NewTabItem("Mixer", container.NewScroll(u.mixer)))
 	editorTabs.Append(container.NewTabItem("Perform", container.NewVScroll(u.performancePanel())))
+	editorTabs.Append(container.NewTabItem(samplerTab, u.samplerPanel()))
 	u.editorTabs = editorTabs
-	editorTabs.OnSelected = func(*container.TabItem) { u.followRoll(); u.layoutPerformance(); u.drawLiveClock() }
+	editorTabs.OnSelected = func(*container.TabItem) {
+		u.releaseSampler()
+		u.followRoll()
+		u.layoutPerformance()
+		u.drawLiveClock()
+		u.syncSampler()
+	}
 	u.inspector = container.NewVBox()
 	u.sidePane = container.NewVScroll(u.inspector)
 	u.drawerHost = container.NewStack()
@@ -286,6 +304,7 @@ func (u *UI) content() fyne.CanvasObject {
 	u.status = widget.NewLabel("")
 	u.status.Truncation = fyne.TextTruncateEllipsis
 	foot := container.NewVBox(u.errorToast(), widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(u.projectLabel, u.playbackLabel), nil, u.status))
+	u.window.SetOnDropped(u.dropped)
 	u.window.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { u.key(e.Name) })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyZ, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { u.undo() })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyZ, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, func(fyne.Shortcut) { u.redo() })
@@ -305,6 +324,7 @@ func (u *UI) content() fyne.CanvasObject {
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { u.randomiseGroove() })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, func(fyne.Shortcut) { u.randomiseParts(groove.DrumParts) })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyG, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { u.growTrack() })
+	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyG, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, func(fyne.Shortcut) { u.grab(u.sampler.grabBars) })
 	for bank := 0; bank < groove.BankCount; bank++ {
 		bank := bank
 		u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyName(strconv.Itoa(bank + 1)), Modifier: fyne.KeyModifierAlt}, func(fyne.Shortcut) { u.showBank(bank) })
@@ -404,6 +424,7 @@ func (u *UI) refresh() {
 	u.refreshMixer()
 	u.syncMutePads()
 	u.drawLiveClock()
+	u.syncSampler()
 	for _, m := range u.jam.macros {
 		if u.liveSlider != m.slider {
 			m.sync(*p)
@@ -483,6 +504,7 @@ func (u *UI) togglePlay() {
 		u.player.ResetJamCapture()
 	}
 	u.releaseEffect()
+	u.releaseSampler()
 	clear(u.surface.pending)
 	u.player.SetPlaying(!u.player.Playing())
 	u.jam.next, u.jam.cue = 0, ""
@@ -637,6 +659,11 @@ func (u *UI) key(key fyne.KeyName) {
 				return
 			}
 		}
+	}
+	if key == fyne.KeyEscape {
+		u.releaseSampler()
+	} else if u.samplerKey(key) {
+		return
 	}
 	t := u.selectedTrack()
 	switch key {
@@ -1029,6 +1056,8 @@ Ctrl+H  Groove history: recent randomised grooves and favourites
 F  Queue drum fill (while playing)
 Perform   U Strip   I Build   O Rise   P Break   X Drop
 Hold Q W E T Y for live effects in Perform
+Sampler   Q–I, A–K Pads   hold Z X C V Reverse, half speed, freeze, scramble   L Record
+Ctrl+Shift+G  Grab the last bars you heard as a sampler track
 M  Mute     S  Solo
 Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y)  Undo / redo
 Ctrl+Tab / Ctrl+Shift+Tab  Next / previous editor tab

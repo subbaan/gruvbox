@@ -76,6 +76,10 @@ type playback struct {
 type Player struct {
 	conductor                                                 conductor
 	bus                                                       *liveBus
+	grabbing                                                  *grabRing // audio thread only; nil offline
+	grabNext, grabDone                                        atomic.Pointer[grabRing]
+	readAhead                                                 atomic.Int64 // bytes to keep queued; see SetLatency
+	grabbed                                                   []float32    // control thread only: what TakeGrab has read so far
 	roll                                                      atomic.Pointer[jamRoll]
 	performanceGeneration                                     atomic.Uint64
 	performancePending                                        atomic.Pointer[performanceTake]
@@ -285,6 +289,9 @@ func (v *voice) reset() {
 	v.phase, v.tick = 0, 0
 	v.position.Store(-1)
 	v.samplePlaying = false
+	v.last, v.fall, v.repeatLeft, v.frozen = stereo{}, stereo{}, 0, false
+	v.live.held, v.live.waiting, v.live.tapped, v.live.guard = false, false, false, 0
+	v.live.read.Store(v.live.write.Load())
 	for _, lfo := range v.lfos() {
 		if lfo != nil {
 			lfo.Reset()
@@ -445,6 +452,17 @@ func (p *Player) Render(output []float32) {
 	if p.bus != nil && p.wasPlaying && p.active != nil {
 		p.bus.process(output, p.active.project.BPM)
 	}
+	if p.grabbing != nil {
+		if p.wasPlaying && p.active != nil {
+			p.grabbing.record(output, p.active.project.BPM, p.barPhase)
+		}
+		if next := p.grabNext.Swap(nil); next != nil {
+			next.bpm, next.joined = p.grabbing.bpm, true
+			next.since = p.grabbing.since
+			p.grabDone.Store(p.grabbing)
+			p.grabbing = next
+		}
+	}
 	p.master.process(output)
 	if p.bus != nil && p.wasPlaying {
 		p.bus.measure(output)
@@ -508,8 +526,16 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 	}
 	if !p.wasPlaying || restart {
 		p.jamDownbeat(true)
+		if p.grabbing != nil {
+			p.grabbing.restart()
+		}
 	}
 	p.wasPlaying = true
+	for i := range p.active.tracks {
+		if v := p.active.tracks[i].voice; v.kind == Sampler {
+			v.beginLive()
+		}
+	}
 	project := &p.active.project
 	// Check the atomic queue at beat edges, including edges inside a block.
 	edge := int(p.barPhase) + 1
@@ -534,6 +560,9 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 			t := &p.active.tracks[i]
 			v := t.voice
 			pattern := p.performancePattern(t)
+			if v.kind == Sampler && (v.live.held || v.live.waiting || v.live.guard > 0) {
+				p.playPads(t, project)
+			}
 			if v.phase <= 0 {
 				v.gateRemaining--
 				for _, lfo := range v.lfos() {
@@ -566,7 +595,13 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 				p.random = p.random*1664525 + 1013904223
 				probability := float64(p.random) / float64(math.MaxUint32)
 				loop := v.tick / uint64(len(pattern.Steps))
-				if step.Active && probability < step.Probability && (step.Every <= 1 || loop%uint64(step.Every) == 0) {
+				if v.kind == Sampler {
+					v.setTempo(project.BPM)
+					v.stepFrames = SampleRate * 240 / project.BPM / float64(pattern.Resolution)
+				}
+				if v.kind == Sampler && v.live.busy() {
+					// A pad has the track; its pattern comes back afterwards.
+				} else if step.Active && probability < step.Probability && (step.Every <= 1 || loop%uint64(step.Every) == 0) {
 					for _, f := range t.effects {
 						for _, lfo := range f.state.lfos {
 							lfo.Trigger()
@@ -593,14 +628,15 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 						}
 						v.drum.Trigger(velocity)
 					} else if v.kind == Sampler {
+						v.live.tapped = false
 						v.sampleVoice.trigger(t.track, *step)
 					}
 				} else if v.acid != nil && v.gateRemaining <= 0 {
 					v.acid.NoteOff()
 				} else if v.mono != nil && v.gateRemaining <= 0 {
 					v.mono.NoteOff()
-				} else if v.kind == Sampler && t.track.Parameters["mode"] == 1 && v.gateRemaining <= 0 {
-					v.samplePlaying = false
+				} else if mode := t.track.Parameters["mode"]; v.kind == Sampler && (mode == 1 || mode == 3 || v.live.tapped) && v.gateRemaining <= 0 {
+					v.noteOff()
 				}
 				duration := float64(SampleRate) * 60 / project.BPM * 4 / float64(pattern.Resolution)
 				if v.tick%2 == 0 {
@@ -621,13 +657,22 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 		}
 		p.barPhase += project.BPM / (60 * SampleRate)
 	}
+	for i := range p.active.tracks {
+		if v := p.active.tracks[i].voice; v.kind == Sampler {
+			v.endLive(firstFrame)
+		}
+	}
 	p.barClock.Store(p.barsPlayed<<16 | uint64(min(65535, p.barPhase/4*65536)))
 	p.renderAudition(output)
 }
 func (p *Player) Read(out []byte) (int, error) {
 	// Keep the source reservoir large, but refill it in DSP-sized pieces. Oto
 	// accepts short reads and keeps filling; this avoids 100 ms render bursts and
-	// lets live parameter snapshots be adopted between blocks.
+	// lets live parameter snapshots be adopted between blocks. Reading nothing
+	// makes it ask again in a millisecond.
+	if p.device != nil && p.farEnough(p.device.BufferedSize()) {
+		return 0, nil
+	}
 	out = out[:min(len(out), len(p.bytes))]
 	for n := 0; n < len(out); {
 		if p.offset >= len(p.bytes) {

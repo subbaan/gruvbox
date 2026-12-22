@@ -344,7 +344,9 @@ func (u *UI) releaseEffect() {
 	}
 }
 
+// effectKeyUp is the window's one key-up handler: held effects and pads.
 func (u *UI) effectKeyUp(ev *fyne.KeyEvent) {
+	u.samplerKeyUp(ev.Name)
 	if pad := u.surface.held; pad != nil && u.surface.keyboard && ev.Name == pad.key {
 		u.releaseEffect()
 	}
