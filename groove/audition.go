@@ -41,8 +41,8 @@ func (p *Player) auditionNote(track Track, note int, sliced bool) error {
 	step := DefaultStep()
 	step.Note, step.Velocity = note, 1
 	a.voice.trigger(t, step)
-	a.left = float32(.35 * t.Level * math.Sqrt((1-t.Pan)/2))
-	a.right = float32(.35 * t.Level * math.Sqrt((1+t.Pan)/2))
+	a.left = float32(.35 * t.mixLevel() * math.Sqrt((1-t.Pan)/2))
+	a.right = float32(.35 * t.mixLevel() * math.Sqrt((1+t.Pan)/2))
 	p.auditionRequest.Store(a)
 	return nil
 }

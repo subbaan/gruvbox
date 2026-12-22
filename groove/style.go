@@ -1071,6 +1071,7 @@ func freshSound(t *Track) {
 		RemoveEffect(t, t.Effects[0].ID)
 	}
 	t.EffectsBypassed = false
+	t.Trim = 0
 	t.LFOs = DefaultLFOs()
 	t.Parameters = map[string]float64{}
 	for _, param := range Parameters(t.Kind) {

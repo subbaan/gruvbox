@@ -341,7 +341,7 @@ func (t *playTrack) renderSample() (float32, float32) {
 	}
 	if pan != 0 && (t.left != 0 || t.right != 0) {
 		position := max(-1, min(1, t.track.Pan+pan))
-		level := t.track.Level * .45
+		level := t.level
 		return left * float32(level*math.Sqrt((1-position)/2)), right * float32(level*math.Sqrt((1+position)/2))
 	}
 	return left * t.left, right * t.right

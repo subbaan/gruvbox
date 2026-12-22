@@ -102,6 +102,19 @@ func randomiseKeeps(kind Kind) []string {
 // RandomiseSound gives the track a new sound; see RandomiseSoundFrom.
 func RandomiseSound(t *Track) string { return RandomiseSoundFrom(t, newRand()) }
 
+// RandomiseSoundInMix gives a track a new sound that is as loud as its old
+// one, so it keeps its place in the mix.
+func RandomiseSoundInMix(p *Project, id string, r *rand.Rand) string {
+	t := p.Track(id)
+	if t == nil {
+		return ""
+	}
+	was := soundLoudness(p, t, p.Pattern)
+	name := RandomiseSoundFrom(t, r)
+	matchLoudness(p, t, p.Pattern, was)
+	return name
+}
+
 // RandomiseSoundFrom usually picks an archetype from the kind's sound bank
 // (its factory sounds) and varies it, so related settings stay together and
 // results range across the whole bank instead of averaging to the middle of
@@ -109,6 +122,7 @@ func RandomiseSound(t *Track) string { return RandomiseSoundFrom(t, newRand()) }
 // or clears it for an independent draw. FX bypass stays unchanged.
 // It returns the archetype's name, or "" for an independent draw.
 func RandomiseSoundFrom(t *Track, r *rand.Rand) string {
+	t.Trim = 0 // it belonged to the old sound
 	bank := FactorySounds(t.Kind)
 	if len(bank) >= 2 && r.Float64() < archetypeChance(t.Kind) {
 		patch := bank[r.IntN(len(bank))]
@@ -287,6 +301,7 @@ func TomBassTone(t *Track) error {
 	if t == nil || t.Kind != Tom {
 		return fmt.Errorf("select a Tom track for bass tone")
 	}
+	t.Trim = 0
 	t.Parameters["pitch"] = 65.40639132514966
 	t.Parameters["tune"] = 0
 	t.Parameters["pitch_decay"] = 0

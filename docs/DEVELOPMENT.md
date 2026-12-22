@@ -99,6 +99,13 @@ operations belong in either render loop. Test alignment with
   `Player.PublishAtBeat` use absolute quarter-note counts from Play.
   Keep long waits on the UI side. When an edit is prepared for a beat,
   subsequent snapshots inherit its deadline until Render takes it.
+- `groove/loudness.go` measures how loud a part sounds (BS.1770 momentary
+  loudness, LUFS) by rendering it alone offline, on the control thread.
+  `matchLoudness` stores the difference in `Track.Trim`, in dB behind the
+  fader. The trim belongs to the sound: copy it wherever a track's sound is
+  copied, and clear it where a sound is replaced without matching. Jam
+  measures on the UI ticker just before a downbeat, so keep it cheap: drum
+  sounds are judged on one hit, synths on one bar.
 - `groove/live_bus.go` is enabled before opening the desktop device.
   Render processes the stereo mix before limiting and meters it after.
   The UI sends atomic effect requests. Delay buffers and repeat slices

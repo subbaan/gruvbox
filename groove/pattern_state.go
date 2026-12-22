@@ -13,6 +13,7 @@ type TrackState struct {
 	Mute            bool               `json:"mute"`
 	Solo            bool               `json:"solo"`
 	Level           float64            `json:"level"`
+	Trim            float64            `json:"trim_db,omitempty"`
 	Pan             float64            `json:"pan"`
 	Parameters      map[string]float64 `json:"parameters"`
 	LFOs            [2]LFO             `json:"lfos"`
@@ -22,7 +23,7 @@ type TrackState struct {
 }
 
 func CaptureTrackState(t Track) *TrackState {
-	return cloneTrackState(&TrackState{Mute: t.Mute, Solo: t.Solo, Level: t.Level, Pan: t.Pan,
+	return cloneTrackState(&TrackState{Mute: t.Mute, Solo: t.Solo, Level: t.Level, Trim: t.Trim, Pan: t.Pan,
 		Parameters: t.Parameters, LFOs: t.LFOs, Effects: t.Effects, EffectsBypassed: t.EffectsBypassed, Sample: t.Sample})
 }
 
@@ -51,7 +52,7 @@ func cloneEffects(effects []Effect) []Effect {
 // thread. Editable recall passes it a deep copy instead.
 func withTrackState(t Track, state *TrackState) Track {
 	if state != nil {
-		t.Mute, t.Solo, t.Level, t.Pan = state.Mute, state.Solo, state.Level, state.Pan
+		t.Mute, t.Solo, t.Level, t.Trim, t.Pan = state.Mute, state.Solo, state.Level, state.Trim, state.Pan
 		t.Parameters, t.LFOs, t.Effects, t.EffectsBypassed, t.Sample = state.Parameters, state.LFOs, state.Effects, state.EffectsBypassed, state.Sample
 	}
 	return t
@@ -136,7 +137,7 @@ func PatternStateStatus(p Project, slot int) (stored, edited int) {
 }
 
 func sameLiveControls(a, b Track) bool {
-	return a.ID == b.ID && a.Kind == b.Kind && a.Mute == b.Mute && a.Solo == b.Solo && a.Level == b.Level && a.Pan == b.Pan && a.LFOs == b.LFOs && a.EffectsBypassed == b.EffectsBypassed && a.Sample == b.Sample && reflect.DeepEqual(a.Parameters, b.Parameters) && reflect.DeepEqual(a.Effects, b.Effects)
+	return a.ID == b.ID && a.Kind == b.Kind && a.Mute == b.Mute && a.Solo == b.Solo && a.Level == b.Level && a.Trim == b.Trim && a.Pan == b.Pan && a.LFOs == b.LFOs && a.EffectsBypassed == b.EffectsBypassed && a.Sample == b.Sample && reflect.DeepEqual(a.Parameters, b.Parameters) && reflect.DeepEqual(a.Effects, b.Effects)
 }
 
 func prunePatternFXLocks(pattern *Pattern, effects []Effect) {
@@ -167,7 +168,7 @@ func validateTrackControls(t Track) error {
 	if t.Sample != nil && (t.Kind != Sampler || t.Sample.Frames() == 0) {
 		return fmt.Errorf("invalid sample on %s", t.Name)
 	}
-	if !inRange(t.Level, 0, 1) || !inRange(t.Pan, -1, 1) {
+	if !inRange(t.Level, 0, 1) || !inRange(t.Trim, -maxTrim, maxTrim) || !inRange(t.Pan, -1, 1) {
 		return fmt.Errorf("invalid mixer controls on %s", t.Name)
 	}
 	for _, param := range Parameters(t.Kind) {

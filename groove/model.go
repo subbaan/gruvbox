@@ -183,6 +183,7 @@ type Track struct {
 	// "pad", "counter", "stab", "layer"); "" until a groove or Fit gives it one.
 	Role            string             `json:"role,omitempty"`
 	Level           float64            `json:"level"`
+	Trim            float64            `json:"trim_db,omitempty"` // set by loudness matching, behind the fader; see loudness.go
 	Pan             float64            `json:"pan"`
 	Parameters      map[string]float64 `json:"parameters"`
 	Patterns        []Pattern          `json:"patterns"`

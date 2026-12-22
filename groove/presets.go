@@ -59,7 +59,7 @@ func ApplySound(t *Track, p SoundPreset, includeFX bool) error {
 	if t == nil || t.Kind != p.Kind {
 		return fmt.Errorf("select a %s track for this preset", p.Kind.Name())
 	}
-	t.Parameters, t.LFOs, t.Sample = cloneMap(p.Parameters), p.LFOs, p.Sample
+	t.Parameters, t.LFOs, t.Sample, t.Trim = cloneMap(p.Parameters), p.LFOs, p.Sample, 0
 	if includeFX {
 		replaceSoundEffects(t, p.Effects)
 		t.EffectsBypassed = p.FXBypassed

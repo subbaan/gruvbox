@@ -12,6 +12,7 @@ import (
 )
 
 func TestJamMakesSmallValidChangesAndLeavesHeldTracks(t *testing.T) {
+	t.Parallel()
 	p, _ := RandomGroove(rand.New(rand.NewPCG(4, 4)))
 	p.Tracks[2].Hold = true // the kick
 	held := p.Tracks[2]
@@ -65,6 +66,7 @@ func TestJamMakesSmallValidChangesAndLeavesHeldTracks(t *testing.T) {
 }
 
 func TestJamOnlyReturnsWhatItDropped(t *testing.T) {
+	t.Parallel()
 	p, _ := RandomGroove(rand.New(rand.NewPCG(5, 5)))
 	p.Tracks[3].Mute = true // muted by hand
 	state := &JamState{}
@@ -101,78 +103,92 @@ func TestNeighbourNoteStaysInKeyAndClose(t *testing.T) {
 }
 
 func TestJamEvolvingAndWildMakeBiggerChanges(t *testing.T) {
-	changedSteps := map[JamAmount]int{}
-	for _, amount := range []JamAmount{JamGentle, JamEvolving, JamWild} {
-		p, _ := RandomGroove(rand.New(rand.NewPCG(8, 9)))
-		p.Tracks[2].Hold = true
-		held := p.Tracks[2]
-		start := p.Clone()
-		r := rand.New(rand.NewPCG(uint64(amount)+1, 7))
-		state := &JamState{Amount: amount}
-		seen := map[string]int{}
-		for n := 0; n < 300; n++ {
-			before := p.Clone()
-			info := Jam(&p, r, state)
-			if info == "" {
-				t.Fatal("no move")
-			}
-			if err := p.Validate(); err != nil {
-				t.Fatalf("%s: %v", info, err)
-			}
-			if !reflect.DeepEqual(p.Tracks[2], held) {
-				t.Fatalf("%s changed a held track", info)
-			}
-			changed := 0
-			for i := range p.Tracks {
-				if !reflect.DeepEqual(p.Tracks[i], before.Tracks[i]) {
-					changed++
-				}
-			}
-			if limit := []int{1, 2, 3}[amount]; changed > limit || len(strings.Split(info, " · ")) > limit {
-				t.Fatalf("%s: %d tracks changed by %q", JamAmounts[amount], changed, info)
-			}
-			if len(state.Dropped) > state.maxDropped() {
-				t.Fatalf("%d parts dropped", len(state.Dropped))
-			}
-			hits := 0
-			if crash := trackOf(p, Crash); crash != nil {
-				hits = hitCount(crash.Patterns[p.Pattern].Steps)
-			}
-			if hits > 1 {
-				t.Fatalf("%s: crash hits %d times a loop", info, hits)
-			}
-			for _, move := range []string{"→", "new ", "brought in", "sound →", " mix ", "dropped", "brought back", "varied"} {
-				if strings.Contains(info, move) {
-					seen[move]++
-				}
-			}
-			if n == 23 {
-				// How far the groove has travelled after 24 changes.
-				for i := range p.Tracks {
-					for j, s := range p.Tracks[i].Patterns[p.Pattern].Steps {
-						if was := start.Tracks[i].Patterns[p.Pattern].Steps[j]; s.Active != was.Active || s.Active && s.Note != was.Note {
-							changedSteps[amount]++
-						}
-					}
-				}
-			}
+	t.Parallel()
+	var changedSteps [3]int
+	t.Run("amounts", func(t *testing.T) {
+		for _, amount := range []JamAmount{JamGentle, JamEvolving, JamWild} {
+			t.Run(JamAmounts[amount], func(t *testing.T) {
+				t.Parallel()
+				changedSteps[amount] = jamThreeHundred(t, amount)
+			})
 		}
-		if amount != JamGentle {
-			for _, move := range []string{"→", "new ", "brought in", "sound →", " mix ", "dropped", "brought back", "varied"} {
-				if seen[move] == 0 {
-					t.Errorf("%s never made a %q move: %v", JamAmounts[amount], move, seen)
-				}
-			}
-		} else if seen["→"]+seen["new "]+seen["brought in"] > 0 {
-			t.Errorf("Gentle made big moves: %v", seen)
-		}
-	}
+	})
 	if !(changedSteps[JamGentle] < changedSteps[JamEvolving] && changedSteps[JamEvolving] < changedSteps[JamWild]) {
 		t.Fatalf("steps changed after 24 changes: %v", changedSteps)
 	}
 }
 
+// jamThreeHundred makes 300 changes, checking each, and returns how many
+// steps differ after 24.
+func jamThreeHundred(t *testing.T, amount JamAmount) (changedSteps int) {
+	p, _ := RandomGroove(rand.New(rand.NewPCG(8, 9)))
+	p.Tracks[2].Hold = true
+	held := p.Tracks[2]
+	start := p.Clone()
+	r := rand.New(rand.NewPCG(uint64(amount)+1, 7))
+	state := &JamState{Amount: amount}
+	seen := map[string]int{}
+	for n := 0; n < 300; n++ {
+		before := p.Clone()
+		info := Jam(&p, r, state)
+		if info == "" {
+			t.Fatal("no move")
+		}
+		if err := p.Validate(); err != nil {
+			t.Fatalf("%s: %v", info, err)
+		}
+		if !reflect.DeepEqual(p.Tracks[2], held) {
+			t.Fatalf("%s changed a held track", info)
+		}
+		changed := 0
+		for i := range p.Tracks {
+			if !reflect.DeepEqual(p.Tracks[i], before.Tracks[i]) {
+				changed++
+			}
+		}
+		if limit := []int{1, 2, 3}[amount]; changed > limit || len(strings.Split(info, " · ")) > limit {
+			t.Fatalf("%s: %d tracks changed by %q", JamAmounts[amount], changed, info)
+		}
+		if len(state.Dropped) > state.maxDropped() {
+			t.Fatalf("%d parts dropped", len(state.Dropped))
+		}
+		hits := 0
+		if crash := trackOf(p, Crash); crash != nil {
+			hits = hitCount(crash.Patterns[p.Pattern].Steps)
+		}
+		if hits > 1 {
+			t.Fatalf("%s: crash hits %d times a loop", info, hits)
+		}
+		for _, move := range []string{"→", "new ", "brought in", "sound →", " mix ", "dropped", "brought back", "varied"} {
+			if strings.Contains(info, move) {
+				seen[move]++
+			}
+		}
+		if n == 23 {
+			// How far the groove has travelled after 24 changes.
+			for i := range p.Tracks {
+				for j, s := range p.Tracks[i].Patterns[p.Pattern].Steps {
+					if was := start.Tracks[i].Patterns[p.Pattern].Steps[j]; s.Active != was.Active || s.Active && s.Note != was.Note {
+						changedSteps++
+					}
+				}
+			}
+		}
+	}
+	if amount != JamGentle {
+		for _, move := range []string{"→", "new ", "brought in", "sound →", " mix ", "dropped", "brought back", "varied"} {
+			if seen[move] == 0 {
+				t.Errorf("%s never made a %q move: %v", JamAmounts[amount], move, seen)
+			}
+		}
+	} else if seen["→"]+seen["new "]+seen["brought in"] > 0 {
+		t.Errorf("Gentle made big moves: %v", seen)
+	}
+	return changedSteps
+}
+
 func TestJamBuildsThenReleases(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(10, 10))
 	drops := map[bool]int{}
 	for run := 0; run < 20; run++ {

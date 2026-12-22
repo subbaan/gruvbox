@@ -1,9 +1,12 @@
 package groove
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -31,6 +34,7 @@ type JamState struct {
 	Amount  JamAmount
 	Moves   int
 	touched map[string]bool // tracks changed by this change's moves
+	was     Track           // the last track picked, as it was before its move
 }
 
 // Clone copies the state so a change can be worked out on the side.
@@ -40,7 +44,7 @@ func (s JamState) Clone() JamState {
 	for id := range s.Dropped {
 		c.Dropped[id] = true
 	}
-	c.touched = nil
+	c.touched, c.was = nil, Track{}
 	return c
 }
 
@@ -72,16 +76,17 @@ var jamRanges = map[string]span{
 type jamMove struct {
 	move    func(*Project, *rand.Rand, *JamState) string
 	weights [3]float64 // by JamAmount
+	steady  bool       // the part must stay about as loud; see jamJump
 }
 
 var jamMoves = []jamMove{
-	{jamVary, [3]float64{.35, .18, .14}},
-	{jamDropOrReturn, [3]float64{.25, .17, .16}},
-	{jamNudge, [3]float64{.4, .17, .15}},
-	{jamRewrite, [3]float64{0, .15, .16}},
-	{jamRephrase, [3]float64{0, .13, .15}},
-	{jamBringIn, [3]float64{0, .12, .12}},
-	{jamSwapSound, [3]float64{0, .08, .12}},
+	{jamVary, [3]float64{.35, .18, .14}, true},
+	{jamDropOrReturn, [3]float64{.25, .17, .16}, false},
+	{jamNudge, [3]float64{.4, .17, .15}, true},
+	{jamRewrite, [3]float64{0, .15, .16}, true},
+	{jamRephrase, [3]float64{0, .13, .15}, true},
+	{jamBringIn, [3]float64{0, .12, .12}, false},
+	{jamSwapSound, [3]float64{0, .08, .12}, false},
 }
 
 // Jam makes one change to the selected pattern or the tracks' sounds and
@@ -108,7 +113,7 @@ func Jam(p *Project, r *rand.Rand, state *JamState) string {
 		count = 2 + r.IntN(2)
 	}
 	state.touched = map[string]bool{}
-	defer func() { state.touched = nil }()
+	defer func() { state.touched, state.was = nil, Track{} }()
 	infos := []string{}
 	for n := 0; n < count; n++ {
 		if info := jamOne(p, r, state); info != "" {
@@ -122,23 +127,69 @@ func Jam(p *Project, r *rand.Rand, state *JamState) string {
 	return strings.Join(infos, " · ")
 }
 
+// jamSteadyDB is how much louder a part may get when its notes or controls
+// change: an opened filter or a busier line may lift it a little, but a
+// resonant squeal or a run of accents that jumps out of the mix is not a small
+// change.
+const jamSteadyDB = 2.
+
+// jamJump is how loud the part a move just changed was and is, over the first
+// bar that changed.
+func jamJump(p *Project, state *JamState) (was, now float64) {
+	slot, old := p.Pattern, state.was
+	t := p.Track(old.ID)
+	if t == nil || len(old.Patterns) == 0 {
+		return silentLoudness, silentLoudness
+	}
+	before, after := old.Patterns[slot], t.Patterns[slot]
+	measure, bar := soundLoudness, 0
+	for i := range min(len(before.Steps), len(after.Steps)) {
+		if !reflect.DeepEqual(before.Steps[i], after.Steps[i]) {
+			bar = i / after.Resolution
+			measure = func(p *Project, t *Track, slot int) float64 { return partLoudness(p, t, slot, bar) }
+			break
+		}
+	}
+	// Side by side, as the beat is near.
+	done := make(chan float64)
+	go func() { done <- measure(p, &old, slot) }()
+	now = measure(p, t, slot)
+	return <-done, now
+}
+
 // jamOne makes one move, chosen by weight, falling back to any move that can
-// happen.
+// happen. A move that makes its part jump out of the mix is taken back and
+// another tried.
 func jamOne(p *Project, r *rand.Rand, state *JamState) string {
 	amount := min(int(state.Amount), 2)
 	total := 0.
 	for _, m := range jamMoves {
 		total += m.weights[amount]
 	}
+	retried := false
 	for attempt := 0; attempt < 6; attempt++ {
 		x, n := r.Float64()*total, 0
 		for n < len(jamMoves)-1 && (jamMoves[n].weights[amount] == 0 || x > jamMoves[n].weights[amount]) {
 			x -= jamMoves[n].weights[amount]
 			n++
 		}
-		if info := jamMoves[n].move(p, r, state); info != "" {
-			return info
+		info := jamMoves[n].move(p, r, state)
+		if info == "" {
+			continue
 		}
+		if jamMoves[n].steady {
+			t := p.Track(state.was.ID)
+			switch was, now := jamJump(p, state); {
+			case now > was+jamSteadyDB && !retried: // once, as measuring takes time
+				*t, retried = state.was, true
+				continue
+			case now > was+jamSteadyDB:
+				trimBy(t, was+jamSteadyDB, now)
+			case now < was && t.Trim < 0: // give back what an earlier move took
+				trimBy(t, min(was, now-t.Trim), now)
+			}
+		}
+		return info
 	}
 	for _, m := range jamMoves {
 		if m.weights[amount] == 0 {
@@ -169,6 +220,7 @@ func jamPick(p *Project, r *rand.Rand, state *JamState, ok func(Track) bool) *Tr
 		return nil
 	}
 	t := &p.Tracks[list[r.IntN(len(list))]]
+	state.was = Project{Tracks: []Track{*t}}.Clone().Tracks[0]
 	if state.touched != nil {
 		state.touched[t.ID] = true
 	}
@@ -601,17 +653,52 @@ func jamBringIn(p *Project, r *rand.Rand, state *JamState) string {
 		// Its own part (Fit groove's), so a pad comes in as a pad and a
 		// second line above the bass.
 		fitSynth(p, t, slot, r)
+		jamSeat(p, t)
 		return "brought in " + t.Name
 	}
 	families := DrumFamilies(t.Kind)
 	family := families[r.IntN(len(families))]
 	DrumPattern(t.Patterns[slot].Steps, t.Kind, family, r)
 	shapeDrumPart(t, slot, p.Key)
+	jamSeat(p, t)
 	return "brought in " + t.Name + " (" + family + ")"
 }
 
-// jamSwapSound gives one playing drum another sound from the bank, keeping a
-// tom's tuning so its notes stay in key.
+// jamSeatDB is how far under the loudest anchor a new part comes in.
+const jamSeatDB = 6.
+
+// jamSeat turns a part that was just brought in down, if need be, so it joins
+// the groove instead of standing on top of it: at least jamSeatDB under the
+// kick, or under the loudest synth when no kick plays. A kick may match it.
+func jamSeat(p *Project, t *Track) {
+	slot, anchor := p.Pattern, silentLoudness
+	for _, kick := range []bool{true, false} {
+		for i := range p.Tracks {
+			other := &p.Tracks[i]
+			if other.ID == t.ID || other.Mute || !hasNotes(other.Patterns[slot]) || kick != (other.Kind == Kick) || !kick && !other.Kind.synthPart() {
+				continue
+			}
+			anchor = max(anchor, soundLoudness(p, other, slot))
+		}
+		if anchor > silentLoudness {
+			break
+		}
+	}
+	if t.Kind != Kick {
+		anchor -= jamSeatDB
+	}
+	if now := partLoudness(p, t, slot, 0); now > anchor {
+		trimBy(t, anchor, now)
+	}
+}
+
+// jamMorph is how far a sound swap goes towards the sound it picked.
+const jamMorph = .5
+
+// jamSwapSound moves one playing drum towards another sound from the bank,
+// one of the half most like its own, and keeps it as loud as it was. Evolving
+// goes part of the way and keeps the effects; Wild takes the whole sound with
+// its effects. A tom keeps its pitch, so it never leaps out of its register.
 func jamSwapSound(p *Project, r *rand.Rand, state *JamState) string {
 	slot := p.Pattern
 	t := jamPick(p, r, state, func(t Track) bool {
@@ -620,17 +707,63 @@ func jamSwapSound(p *Project, r *rand.Rand, state *JamState) string {
 	if t == nil {
 		return ""
 	}
-	bank := FactorySounds(t.Kind)
-	preset := bank[r.IntN(len(bank))]
-	tune := t.Parameters["tune"]
-	if ApplySound(t, preset, true) != nil {
-		return ""
+	near := similarSounds(*t)
+	preset := near[r.IntN((len(near)+1)/2)]
+	was := soundLoudness(p, t, slot)
+	info := t.Name + " sound → " + preset.Name
+	pitch, tune := t.Parameters["pitch"], t.Parameters["tune"]
+	if state.Amount == JamWild {
+		if ApplySound(t, preset, true) != nil {
+			return ""
+		}
+		jitterSound(t, r)
+	} else {
+		morphSound(t, preset.Parameters, jamMorph)
+		info += " (part way)"
 	}
-	jitterSound(t, r)
 	if t.Kind == Tom {
-		t.Parameters["tune"] = tune
+		t.Parameters["pitch"], t.Parameters["tune"] = pitch, tune
 	}
-	return t.Name + " sound → " + preset.Name
+	matchLoudness(p, t, slot, was)
+	return info
+}
+
+// similarSounds lists the bank sounds of a track's kind from the most to the
+// least like its own, leaving out one it already is.
+func similarSounds(t Track) []SoundPreset {
+	bank := FactorySounds(t.Kind)
+	distance := map[string]float64{}
+	for _, s := range bank {
+		sum, n := 0., 0.
+		for _, param := range Parameters(t.Kind) {
+			if t.Kind == Tom && (param.ID == "pitch" || param.ID == "tune") {
+				continue // a swap keeps these
+			}
+			sum += math.Abs(s.Parameters[param.ID]-t.Parameters[param.ID]) / (param.Max - param.Min)
+			n++
+		}
+		distance[s.Name] = sum / max(n, 1)
+	}
+	slices.SortStableFunc(bank, func(a, b SoundPreset) int { return cmp.Compare(distance[a.Name], distance[b.Name]) })
+	if len(bank) > 1 && distance[bank[0].Name] < .04 { // jitterSound moves it about .03
+		bank = bank[1:]
+	}
+	return bank
+}
+
+// morphSound moves the track's controls share of the way to other settings.
+func morphSound(t *Track, to map[string]float64, share float64) {
+	for _, param := range Parameters(t.Kind) {
+		target, ok := to[param.ID]
+		if !ok {
+			continue
+		}
+		value := t.Parameters[param.ID] + (target-t.Parameters[param.ID])*share
+		if param.Increment >= 1 {
+			value = math.Round(value)
+		}
+		t.Parameters[param.ID] = max(param.Min, min(param.Max, value))
+	}
 }
 
 func parameterName(kind Kind, id string) string {
@@ -648,6 +781,7 @@ func JamLayer(p *Project, r *rand.Rand, state *JamState, add bool) string {
 	if state.Dropped == nil {
 		state.Dropped = map[string]bool{}
 	}
+	defer func() { state.was = Track{} }()
 	slot := p.Pattern
 	solo := false
 	for _, t := range p.Tracks {

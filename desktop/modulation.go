@@ -15,16 +15,15 @@ import (
 func (u *UI) randomiseSound() {
 	if t := u.selectedTrack(); t != nil {
 		id := t.ID
-		// Preview with a seed to name the archetype, then make the same
-		// change as one undoable edit.
-		seed1, seed2 := rand.Uint64(), rand.Uint64()
+		// Preview to name the archetype, then make the same change as one
+		// undoable edit.
 		preview := u.session.Project.Clone()
 		label := "Randomise sound"
-		if name := groove.RandomiseSoundFrom(preview.Track(id), rand.New(rand.NewPCG(seed1, seed2))); name != "" {
+		if name := groove.RandomiseSoundInMix(&preview, id, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); name != "" {
 			label += " · " + name
 		}
 		u.edit(label, func(p *groove.Project) error {
-			groove.RandomiseSoundFrom(p.Track(id), rand.New(rand.NewPCG(seed1, seed2)))
+			*p.Track(id) = *preview.Track(id)
 			return nil
 		})
 	}

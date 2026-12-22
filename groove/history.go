@@ -44,6 +44,7 @@ type SnapshotPart struct {
 	LFOs            [2]LFO             `json:"lfos"`
 	Effects         []Effect           `json:"effects,omitempty"`
 	EffectsBypassed bool               `json:"effects_bypassed,omitempty"`
+	Trim            float64            `json:"trim_db,omitempty"`
 }
 
 // CaptureGroove snapshots the selected pattern.
@@ -59,7 +60,7 @@ func CaptureGroove(p Project, label string) GrooveSnapshot {
 		pattern := clonePattern(t.Patterns[p.Pattern])
 		pattern.State = nil
 		s.Parts = append(s.Parts, SnapshotPart{Mix: &SnapshotMix{t.Level, t.Pan, t.Mute, t.Solo, t.Colour}, Kind: t.Kind, Name: t.Name, Role: t.Role, Pattern: pattern,
-			Parameters: cloneMap(sound.Parameters), LFOs: sound.LFOs, Effects: cloneEffects(sound.Effects), EffectsBypassed: sound.EffectsBypassed})
+			Parameters: cloneMap(sound.Parameters), LFOs: sound.LFOs, Effects: cloneEffects(sound.Effects), EffectsBypassed: sound.EffectsBypassed, Trim: sound.Trim})
 	}
 	return s
 }
@@ -107,7 +108,7 @@ func RestoreGroove(p *Project, s GrooveSnapshot) (matched int, err error) {
 			if t.Kind != Sampler {
 				t.Parameters = cloneMap(part.Parameters)
 				fillParameterDefaults(t.Kind, t.Parameters)
-				t.LFOs, t.Effects, t.EffectsBypassed = part.LFOs, cloneEffects(part.Effects), part.EffectsBypassed
+				t.LFOs, t.Effects, t.EffectsBypassed, t.Trim = part.LFOs, cloneEffects(part.Effects), part.EffectsBypassed, part.Trim
 			}
 			prunePatternFXLocks(&t.Patterns[slot], t.Effects)
 			break

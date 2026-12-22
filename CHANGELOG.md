@@ -3,6 +3,20 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.72
+
+- **Jam changes keep their place in the mix.** A new drum sound is now matched
+  to the loudness of the one it replaces; before, it could be up to 16 dB
+  louder. New phrases, patterns and control nudges that would make a part jump
+  out are redone or turned down, and a part that comes in stays under the kick.
+- **Jam drum sounds fit better.** They come from the sounds most like the
+  current one. **Evolving** moves part of the way there and keeps the effects;
+  **Wild** takes the whole sound. Toms keep their pitch, which could leap by
+  two octaves before.
+- **Randomise sound** also keeps the track as loud as it was.
+- The matching is a trim behind the fader, so your faders stay where you put
+  them. It is saved with the project, and a preset clears it.
+
 ## 3.0.0-alpha.71
 
 - **Save WAV…** on the Sampler tab writes the part between Start and End to a

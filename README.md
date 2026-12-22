@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.71
+Version: 3.0.0-alpha.72
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -140,7 +140,8 @@ using **Decay** on one LFO and **Drive** on the other.
 
 **Randomise sound** (**R**) usually
 starts from one of the track's built-in sounds and varies it, so settings
-that belong together stay together. On every track, each press replaces
+that belong together stay together. The new sound is as loud as the old one,
+without moving the fader. On every track, each press replaces
 the FX chain with the new sound’s pedals. Sounds without pedals and fully
 random rolls start dry. FX bypass stays as you set it. Undo restores the
 sound, pedals and their step locks together. **Sound → Presets…** opens the sound
@@ -295,8 +296,9 @@ in Perform.
 - **Jam** (**J**, Perform tab): every 4, 8 or 16 bars it makes a change, from
   **Gentle** (a nudge) to **Wild** (new lines and patterns). In between it
   builds up and breaks down: parts come in and filters open, then parts drop
-  out and it gets wetter. Each change can be undone, and held tracks are left
-  alone.
+  out and it gets wetter. New sounds are matched to the loudness of the old
+  ones, so changes keep their place in the mix and your faders do not move.
+  Each change can be undone, and held tracks are left alone.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
 
@@ -482,6 +484,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.72** makes Jam smoother: new sounds match the loudness of the
+old ones, stay closer to them, and no longer throw toms into another register.
+**Randomise sound** matches loudness too.
 
 **3.0.0-alpha.71** adds **Save WAV…** to the Sampler tab, to keep a trimmed
 or edited sample as a file.

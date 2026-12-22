@@ -58,6 +58,7 @@ type playTrack struct {
 	voice               *voice
 	left, right         float32
 	baseLeft, baseRight float32
+	level               float64 // fader and trim, before panning
 	soloMuted           bool
 	effects             []preparedEffect
 }
@@ -196,8 +197,8 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 			if stored {
 				track = withTrackState(track, track.Patterns[slot].State)
 			}
-			level := track.Level * .45
-			tracks[i] = playTrack{track: track, voice: nextCache[track.ID], baseLeft: float32(level * math.Sqrt((1-track.Pan)/2)), baseRight: float32(level * math.Sqrt((1+track.Pan)/2))}
+			level := track.mixLevel() * .45
+			tracks[i] = playTrack{track: track, voice: nextCache[track.ID], level: level, baseLeft: float32(level * math.Sqrt((1-track.Pan)/2)), baseRight: float32(level * math.Sqrt((1+track.Pan)/2))}
 			solo = solo || track.Solo
 		}
 		for i := range tracks {

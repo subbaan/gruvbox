@@ -179,3 +179,7 @@ restores it as an undoable edit.
 - **2026-12-19 (alpha.64)** Manual layer changes, downbeat publication, generation preferences and full lineup recall. See the development guide for the new Jam controls.
 - **2026-12-20 (alpha.65)** Live mutes use beat deadlines. Drop returns only unheld Jam mutes. See docs/DEVELOPMENT.md for routing and capture boundaries.
 - **2026-12-20 (alpha.66)** Conductor gestures run on downbeats and pause automatic Jam. Keep last records the bar transforms. Manual Jam and mute edits remain undoable.
+- **2026-12-22 (alpha.72)** User: Jam changes were jarring, mostly loud (toms went high and stood above everything, a minimal kick became a tight loud one). Measured over 40 grooves: a sound swap was 6 dB or more louder one time in ten and 16 dB at worst; nudges and new phrases reached +12. Causes: `jamSwapSound` drew from the whole bank at the same fader, and kept a tom's `tune` but not its `pitch`.
+  - Swaps now pick from the nearer half of the bank (`similarSounds`), go half way when Evolving (`morphSound`), and are loudness-matched. Steady moves (vary, nudge, rewrite, rephrase) are redone once, then trimmed, past `jamSteadyDB` (2 dB). `jamSeat` keeps a new part 6 dB under the kick.
+  - New grooves are not measured: they use recipe sounds at hand-set levels. Toms came out close to the kick (median 2.4 dB under the loudest part, snares 13 dB), so matching there is a possible next step.
+  - Tests: `groove/loudness_test.go`.
