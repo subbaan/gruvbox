@@ -102,6 +102,9 @@ func TestGeneratedGroovesComeOutAtANormalLevel(t *testing.T) {
 	for _, style := range GrooveStyles {
 		for seed := uint64(1); seed <= 2; seed++ {
 			p := NewGrooveInStyle(style, rand.New(rand.NewPCG(seed, 7)))
+			if seed == 2 { // as the app plays it
+				Balance(&p, func(Track) bool { return true })
+			}
 			player := NewPlayer()
 			player.Publish(p)
 			player.SetPlaying(true)

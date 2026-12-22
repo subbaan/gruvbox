@@ -18,6 +18,7 @@ func TestGrooveStylesRenderAudibly(t *testing.T) {
 		var worstPeak, quietest float64 = 0, math.Inf(1)
 		for n := 0; n < 6; n++ {
 			p := NewGrooveInStyle(style, r)
+			Balance(&p, func(Track) bool { return true })
 			player := NewPlayer()
 			player.Publish(p)
 			player.SetPlaying(true)
@@ -55,6 +56,7 @@ func TestWriteStyleSamples(t *testing.T) {
 	for _, style := range GrooveStyles {
 		for n := 1; n <= 2; n++ {
 			p := NewGrooveInStyle(style, r)
+			Balance(&p, func(Track) bool { return true })
 			// Eight bars, as a one-section song, so a four-bar pattern plays twice.
 			section := NewSongSection(0)
 			section.Repeats = 8

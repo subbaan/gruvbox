@@ -106,6 +106,10 @@ operations belong in either render loop. Test alignment with
   copied, and clear it where a sound is replaced without matching. Jam
   measures on the UI ticker just before a downbeat, so keep it cheap: drum
   sounds are judged on one hit, synths on one bar.
+  `Balance` seats the parts of a new groove within a few dB of `mixPlaces` and
+  `rolePlaces`. The desktop calls it after generating; the generators stay
+  pure and quick. A new kind or role needs a place there
+  (`TestBalancePutsNewPartsInTheirPlace` fails without one).
 - `groove/live_bus.go` is enabled before opening the desktop device.
   Render processes the stereo mix before limiting and meters it after.
   The UI sends atomic effect requests. Delay buffers and repeat slices

@@ -15,7 +15,9 @@ import (
 // (Ctrl+N), with a line for the status bar. Tests replace it (see TestMain) with
 // the fixed classic layout so they do not depend on random sounds or FX.
 var startupProject = func() (groove.Project, string) {
-	return groove.RandomGroove(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	p, info := groove.RandomGroove(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	groove.Balance(&p, func(groove.Track) bool { return true })
+	return p, info
 }
 
 // newGrooveItem is the ≡ menu's "start again" entry: a fresh random groove,
@@ -91,7 +93,7 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 
 // randomiseGroove turns the selected pattern into a fresh groove, as if the
 // app had just started, keeping the project's tracks, other patterns, mixer
-// and song. It is one undoable edit; a seeded preview names it first.
+// and song. It is one undoable edit; a preview names it first.
 func (u *UI) randomiseGroove() { u.randomiseParts(groove.AllParts) }
 
 var partLabels = map[groove.GroovePart]string{groove.AllParts: "Randomise all", groove.DrumParts: "Randomise drums", groove.SynthParts: "Randomise synths"}
@@ -108,11 +110,11 @@ func (u *UI) randomiseParts(part groove.GroovePart) {
 		u.status.SetText(msg)
 		return
 	}
-	seed1, seed2 := rand.Uint64(), rand.Uint64()
 	preview := u.session.Project.Clone()
-	info := u.reroll.Parts(&preview, rand.New(rand.NewPCG(seed1, seed2)), part)
+	info := u.reroll.Parts(&preview, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), part)
+	groove.Balance(&preview, part.Rerolled)
 	u.edit(partLabels[part]+" · "+info, func(p *groove.Project) error {
-		u.reroll.Parts(p, rand.New(rand.NewPCG(seed1, seed2)), part)
+		*p = preview
 		return nil
 	})
 	u.regenerated = true
@@ -126,6 +128,7 @@ func (u *UI) randomiseLineup() {
 	u.finishLiveSlider()
 	preview := u.session.Project.Clone()
 	info := u.reroll.Lineup(&preview, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	groove.Balance(&preview, func(t groove.Track) bool { return u.session.Project.Track(t.ID) == nil })
 	label := "Randomise lineup · " + info
 	u.edit(label, func(p *groove.Project) error {
 		*p = preview
@@ -180,12 +183,12 @@ func (u *UI) fitPart() {
 // styled groove the style's sound for the part.
 func (u *UI) addTrackOf(kind groove.Kind) {
 	u.finishLiveSlider()
-	seed1, seed2 := rand.Uint64(), rand.Uint64()
 	preview := u.session.Project.Clone()
-	_, info := groove.AddTrack(&preview, kind, rand.New(rand.NewPCG(seed1, seed2)))
+	i, info := groove.AddTrack(&preview, kind, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	id := preview.Tracks[i].ID
+	groove.Balance(&preview, func(t groove.Track) bool { return t.ID == id })
 	u.edit(info, func(p *groove.Project) error {
-		i, _ := groove.AddTrack(p, kind, rand.New(rand.NewPCG(seed1, seed2)))
-		u.selected = p.Tracks[i].ID
+		*p, u.selected = preview, id
 		return nil
 	})
 }

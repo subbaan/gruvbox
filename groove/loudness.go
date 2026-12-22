@@ -1,6 +1,10 @@
 package groove
 
-import "math"
+import (
+	"math"
+	"runtime"
+	"sync"
+)
 
 // Loudness matching: how loud a part sounds, measured offline, so a change of
 // sound can keep the part where it sits in the mix.
@@ -169,4 +173,74 @@ func trimBy(t *Track, want, now float64) {
 	if want > silentLoudness && now > silentLoudness {
 		t.Trim = math.Round(max(-maxTrim, min(maxTrim, t.Trim+want-now))*10) / 10
 	}
+}
+
+// mixPlaces is where each part of a generated groove sits, in LUFS before the
+// master bus, measured by partLoudness at the level its style gives it. They
+// are the middle of what the styles' own recipes make (160 grooves, alpha.73),
+// except for toms, which used to come out as loud as the kick. Dual and SH-101
+// parts go by role.
+var mixPlaces = map[Kind]float64{Kick: -27.5, Snare: -40, Clap: -40, ClosedHat: -47, OpenHat: -41, Rimshot: -38, Tom: -36, Crash: -38}
+
+var rolePlaces = map[string]float64{"lead": -33, "bass": -33, "second": -35, "melody": -36, "pad": -38, "layer": -38, "counter": -39, "stab": -41, "arp": -41, "sequence": -41}
+
+const (
+	mixRoomDB  = 3.  // how far from its place a part may sit, so grooves still differ
+	kickRoomDB = 1.5 // everything else is heard against the kick
+	maxLiftDB  = 10. // a very short or dark sound is quiet by nature
+)
+
+// Balance trims newly generated parts that came out much louder or quieter
+// than such a part usually is. It leaves faders alone and works from the level
+// a style gives the part, so a fader you moved still counts. Tracks that chosen
+// rejects, samplers and synths with no notes yet stay as they are.
+func Balance(p *Project, chosen func(Track) bool) {
+	var wait sync.WaitGroup
+	// Half the processors, as this can run while a groove plays.
+	slots := make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
+	for i := range p.Tracks {
+		t := &p.Tracks[i]
+		place, ok := mixPlaces[t.Kind]
+		if t.Kind.synthPart() {
+			place, ok = rolePlaces[t.Role]
+			ok = ok && hasNotes(t.Patterns[p.Pattern])
+		}
+		if !ok || !chosen(*t) {
+			continue
+		}
+		wait.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots; wait.Done() }()
+			room := mixRoomDB
+			if t.Kind == Kick {
+				room = kickRoomDB
+			}
+			probe := *t
+			probe.Level, probe.Trim = styleLevel(p.Style, *t), 0
+			now := partLoudness(p, &probe, p.Pattern, 0)
+			t.Trim = 0
+			if want := max(place-room, min(place+room, now)); want != now {
+				trimBy(t, min(want, now+maxLiftDB), now)
+			}
+		}()
+	}
+	wait.Wait()
+}
+
+// styleLevel is the fader level a new groove gives a part.
+func styleLevel(name string, t Track) float64 {
+	if style, ok := StyleNamed(name); ok {
+		if x, ok := style.extra(t.Kind); ok {
+			return x.level
+		}
+	}
+	if t.Kind == Dual || t.Kind == SH101 {
+		for _, recipe := range []partRecipe{dualCounter, dualStab, dualPad, dualLayer, dualMelody, sh101Arp, sh101Sequence} {
+			if recipe.role == t.Role && recipe.level > 0 {
+				return recipe.level
+			}
+		}
+	}
+	return .7
 }

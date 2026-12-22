@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.72
+Version: 3.0.0-alpha.73
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -174,7 +174,8 @@ the part each plays.
 - **Styles**: a new groove's style picks the tempo, swing, key, length (one,
   two or four bars), track layout, drum patterns, sounds and effects. It also
   leaves one or two tracks silent with a sound ready, for you or Jam to bring
-  in.
+  in. A part that comes out much louder or quieter than usual is balanced
+  behind its fader.
 - **Fit groove** (**G**) writes a part that suits the groove: the style's
   drum pattern, or for a synth a line in its role (bass, counter line, pad,
   stabs, melody, arpeggio…) in the groove's key. Parts above the bass stay an
@@ -484,6 +485,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.73** balances new grooves: each part is trimmed towards its
+usual place in the mix, and toms no longer sit level with the kick.
 
 **3.0.0-alpha.72** makes Jam smoother: new sounds match the loudness of the
 old ones, stay closer to them, and no longer throw toms into another register.

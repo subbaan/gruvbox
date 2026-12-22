@@ -34,6 +34,23 @@ code is; `README.md` says how to use it.
   while playing: v3.3.2 panics in its reader. `Player.Read` returns nothing
   once enough is queued instead. `scripts/sampler-smoke.sh` covers this.
 
+## Next: samples that need a rest (user's idea, 2026-12-22)
+
+A vocal loop gets tiresome when it plays every time round, at 16 steps or 32
+or any length, while a drum or chord loop can run for ever. The user suggested
+a tag, set by them or automatically, that is kept for next time. Proposal, not agreed yet:
+
+- A **Vocal** tag on the sampler track. Untagged samples play as now.
+- A tagged part plays for a few bars, then rests for longer, on whole phrases.
+  It is a rule on the track, not edits to its steps, so removing the tag brings
+  the plain loop back. Jam and Grow should respect it.
+- Not the same every time: sometimes only the first half, a chopped tail or an
+  echo into the rest.
+- The tag is saved with the project and with sound presets, and remembered for
+  the WAV itself (by its audio, not its file name), so loading it again tags it.
+- A name such as "vox" or "acapella" may suggest the tag. Guessing from the
+  audio alone would be wrong too often to do without asking.
+
 ## Ideas not built
 
 - Polyphonic playback, so pads can ring over each other.

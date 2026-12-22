@@ -3,6 +3,16 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.73
+
+- **New grooves are balanced.** Each part of a new groove is measured, and one
+  that comes out much louder or quieter than such a part usually is gets
+  trimmed towards its usual place. The same kind of part could differ by 20 dB
+  or more between grooves. Toms now sit under the kick instead of level with it.
+- This covers New groove, the groove at launch, Randomise all, drums, synths
+  and lineup, and **+ Track**. Faders do not move, and one you have moved still
+  counts. Held tracks are left alone.
+
 ## 3.0.0-alpha.72
 
 - **Jam changes keep their place in the mix.** A new drum sound is now matched

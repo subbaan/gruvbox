@@ -167,3 +167,77 @@ func TestTrimIsKeptWithTheSound(t *testing.T) {
 		t.Fatal("accepted an impossible trim")
 	}
 }
+
+func TestBalancePutsNewPartsInTheirPlace(t *testing.T) {
+	t.Parallel()
+	all := func(Track) bool { return true }
+	trimmed, parts := 0, 0
+	for seed := uint64(0); seed < 24; seed++ {
+		p := NewGrooveInStyle(GrooveStyles[int(seed)%len(GrooveStyles)], rand.New(rand.NewPCG(seed, 21)))
+		before := p.Clone()
+		Balance(&p, all)
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		for i := range p.Tracks {
+			track := &p.Tracks[i]
+			if !hasNotes(track.Patterns[p.Pattern]) {
+				continue
+			}
+			parts++
+			if track.Trim != 0 {
+				trimmed++
+			}
+			place, room := mixPlaces[track.Kind], mixRoomDB
+			if track.Kind.synthPart() {
+				place = rolePlaces[track.Role]
+			}
+			if track.Kind == Kick {
+				room = kickRoomDB
+			}
+			if place == 0 {
+				t.Fatalf("%s (%q) has no place in the mix", track.Name, track.Role)
+			}
+			if track.Kind == Clap {
+				room += 1.4 // the only backbeat gets a higher fader on purpose
+			}
+			loud := partLoudness(&p, track, p.Pattern, 0)
+			if loud > place+room+.2 || loud < place-room-.2 && track.Trim < maxLiftDB-.1 {
+				t.Errorf("seed %d: %s %q sits at %.1f LUFS, its place is %.1f", seed, track.Name, track.Role, loud, place)
+			}
+			// Only the trim changes.
+			track.Trim = 0
+			if !reflect.DeepEqual(*track, before.Tracks[i]) {
+				t.Fatalf("balancing changed more than %s's trim", track.Name)
+			}
+		}
+	}
+	if trimmed == 0 || trimmed == parts {
+		t.Fatalf("%d of %d parts trimmed: some should be, but not all", trimmed, parts)
+	}
+}
+
+func TestBalanceRespectsFadersAndChoice(t *testing.T) {
+	p := NewGrooveInStyle(GrooveStyles[0], rand.New(rand.NewPCG(3, 21)))
+	Balance(&p, func(Track) bool { return true })
+	quiet := p.Clone()
+	for i := range quiet.Tracks {
+		quiet.Tracks[i].Level *= .5
+	}
+	Balance(&quiet, func(Track) bool { return true })
+	for i := range p.Tracks {
+		if quiet.Tracks[i].Trim != p.Tracks[i].Trim {
+			t.Fatalf("balancing undid a lowered fader on %s", p.Tracks[i].Name)
+		}
+	}
+	kept := p.Clone()
+	for i := range kept.Tracks {
+		kept.Tracks[i].Trim = 5
+	}
+	Balance(&kept, func(t Track) bool { return t.Kind == Kick })
+	for _, track := range kept.Tracks {
+		if (track.Trim == 5) == (track.Kind == Kick) {
+			t.Fatalf("balanced the wrong tracks: %s has %.1f dB", track.Name, track.Trim)
+		}
+	}
+}
