@@ -141,6 +141,25 @@ operations belong in either render loop. Test alignment with
   writing a whole new groove or group of parts, call `u.renewTheme`.
   `JamTheme` decides when a return is due, and `Theme.Return` keeps each part
   within `jamSteadyDB` of what it replaces.
+- `groove/mix.go` moves a jam to another groove. `PickMix` or `NewMixGroove`
+  chooses it, `PlanMix` prepares it (slow, so off the UI thread) and `Mix.Step`
+  makes the changes, one of `mixStages` at a time. New parts are new tracks with
+  fresh IDs. An old track first loses its notes, so that its echoes ring out,
+  and is removed a stage later unless another pattern or a song section needs
+  it. No stage may leave synths of both grooves playing.
+- `desktop/mix.go` schedules it. `u.mix.run` is the mix under way: Jam and Auto
+  Conductor wait for it, and `u.heard` lays its gliding tempo over the project.
+  The stages share one undo step through `Session.DoJam`'s merge key.
+  `Session.Mix` remembers what the last one brought in, for the line above the
+  tabs. Call `u.endMix` before switching the pattern or the transport, and
+  `u.dropMix` when the groove is replaced; `u.renewTheme(AllParts)` does that.
+- `desktop/mix_files.go` reads saved projects in the background and keeps only
+  their snapshots. Recent files outside the projects folder may be on a slow
+  drive, so no mix waits for them.
+- `Player.joinVoices` puts tracks added during playback in step, counting from
+  `phraseStart`, the bar on which every voice last began its pattern. Set that
+  wherever all voices are reset.
+- `Delay.SetDelayTime` jumps. Use `FadeDelayTime` while echoes may be ringing.
 - `jam.json`, beside the favourites, holds the Jam settings (`jamSettings`).
 - `groove/macros.go` lists what each fader moves (`MacroTargets`) and
   `desktop/macros.go` binds relative sliders to it by ID.
@@ -227,7 +246,7 @@ names a directory:
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
 | `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
-| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace |
+| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace, and `GRUVBOX_JAM_MIX=1` writes 224 bars with three mixes instead |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and
@@ -242,7 +261,7 @@ it exercises the audio device without making a sound. It is the only check of
 pad keys, mouse holds and latency changes in the real window.
 
 `jam-smoke.sh` leaves the app jamming with both Auto buttons on, in the same
-silent setup.
+silent setup, then mixes into another groove and keeps it. It takes two minutes.
 
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other

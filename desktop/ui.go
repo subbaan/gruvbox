@@ -69,6 +69,7 @@ type UI struct {
 	performanceCancel, performanceKeep *widget.Button
 	jam                                jamMode
 	auto                               autoMode
+	mix                                mixMode
 	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
@@ -282,7 +283,7 @@ func (u *UI) content() fyne.CanvasObject {
 	u.jam.indicator = widget.NewLabel("")
 	u.jam.indicator.Truncation = fyne.TextTruncateEllipsis
 	u.jam.indicator.Importance = widget.HighImportance
-	u.trackActions = container.NewBorder(nil, nil, container.NewHBox(u.addTrackButton, patternTools), pages, u.jam.indicator)
+	u.trackActions = container.NewBorder(nil, nil, container.NewHBox(u.addTrackButton, patternTools), pages, container.NewBorder(nil, nil, nil, u.mixButtons(), u.jam.indicator))
 	u.songPanel = container.NewVBox()
 	u.mixer = container.NewHBox()
 	u.rollScroll = container.NewVScroll(u.roll)
@@ -374,6 +375,9 @@ func (u *UI) setSongMode(on bool) {
 	}
 	if !on && u.player.SongMode() && u.player.Playing() {
 		u.player.ResetJamCapture()
+	}
+	if on {
+		u.endMix()
 	}
 	u.player.SetSongMode(on)
 	u.syncMutePads()
@@ -518,12 +522,17 @@ func (u *UI) togglePlay() {
 	u.player.SetPlaying(!u.player.Playing())
 	u.jam.next, u.jam.cue = 0, ""
 	u.stopConducting()
+	u.endMix()
 	u.updateJam()
 	u.refresh()
 }
 func (u *UI) undo() {
 	u.finishLiveSlider()
+	run, stage := u.mix.run, strings.HasPrefix(u.session.LastAction, mixAction)
 	if u.session.Undo() {
+		if run != nil && (stage || u.session.Mix != run) {
+			u.dropMix()
+		}
 		clear(u.surface.pending)
 		u.publish(0)
 		u.refresh()
@@ -929,6 +938,7 @@ func (u *UI) writeProject(destination string) {
 				u.path = destination
 				u.regenerated = false
 				u.session.MarkSavedProject(snapshot)
+				u.mixSaved(destination)
 				u.refresh()
 				u.rememberFile("projects", destination)
 				u.status.SetText("Saved " + destination)
@@ -944,6 +954,7 @@ func (u *UI) selectPattern(slot int) {
 		return
 	}
 	clear(u.surface.pending)
+	u.endMix()
 	u.player.CancelPerformance()
 	u.player.SetSongMode(false)
 	u.selectedStep, u.page = 0, 0

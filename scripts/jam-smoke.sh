@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Leaves the real app jamming with both Auto buttons on and checks that the
-# faders move, that a drag takes one over, and that the settings are saved.
+# faders move, that a drag takes one over, that Mix now brings in a new groove
+# which can be kept, and that the settings are saved.
 # Sound goes to a private PulseAudio server with a null sink, so nothing is
 # heard. Run it under Xvfb, like the other smoke scripts.
 set -euo pipefail
@@ -97,6 +98,26 @@ xdotool key Down Down Return
 sleep .5
 shot chosen
 grep -q '"theme_every_changes": ' "$data/jam.json" || fail "the theme setting was not saved"
+# Mix from both sources (the last of four), then mix now. It starts within
+# four bars and takes sixteen; the new groove can be kept from its third bar.
+click 95 $((738 + row))
+xdotool key Down Down Down Down Return
+sleep .5
+shot mix-chosen
+grep -q '"mix_from": "both"' "$data/jam.json" || fail "the mix setting was not saved"
+click 383 $((738 + row))
+favourites="$data/favourite-grooves.json"
+for _ in {1..30}; do
+    sleep 1
+    shot mixing
+    click 933 86 # Keep, once it is there
+    [[ -s "$favourites" ]] && break
+done
+[[ -s "$favourites" ]] || fail "no new groove to keep after 30 seconds"
+sleep 12
+shot mix-late
+sleep 28
+shot mixed
 xdotool key space
 sleep .5
 kill -0 "$gui_pid" 2>/dev/null || fail "the app stopped"

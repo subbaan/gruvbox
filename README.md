@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.77
+Version: 3.0.0-alpha.78
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -11,8 +11,8 @@ worth keeping. Each launch writes a fresh groove in one of six styles (acid,
 minimal, electro, dub, hypnotic or broken): in key, with a matching kit,
 sounds and effects. Hold the parts you like and re-roll the rest. **Grow into
 a track** turns the loop into a full arrangement in a few seconds. Switch on
-**Jam** and it keeps evolving while you listen. When it lands on something
-good, keep it and export it to WAV.
+**Jam** and it keeps evolving while you listen, and even mixes into your other
+grooves. When it lands on something good, keep it and export it to WAV.
 
 | | |
 |---|---|
@@ -317,7 +317,8 @@ in Perform.
   ones, so changes keep their place in the mix and your faders do not move.
   Each change can be undone, and held tracks are left alone.
   [Auto](#let-the-faders-move) adds slow fader movement and builds and drops.
-  [Theme](#return-to-the-theme) brings the original tune back now and then.
+  [Theme](#return-to-the-theme) brings the original tune back now and then, and
+  [Mix](#mix-into-other-grooves) moves on to another groove, like a DJ.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
 
@@ -350,8 +351,8 @@ in Perform.
 Capture takes a snapshot on each downbeat, including fills, variations,
 notes, sounds and mix. Song playback uses the project tempo and swing.
 Probability runs again, and notes or effects across section boundaries can
-sound different. Movements within a bar are not recorded. After a lineup
-change, let the new lineup play for the chosen length or capture fewer bars.
+sound different. Movements within a bar are not recorded. When tracks are
+added or removed, as a mix does, capture starts again from there.
 
 ### Conduct a build and drop
 
@@ -405,6 +406,43 @@ Notes you edit while Jam runs become part of the theme, and undoing the edit
 takes them out again. Randomising, restoring a groove or choosing another
 pattern pad starts a new theme. The theme is not saved with the project.
 
+### Mix into other grooves
+
+Leave Jam on and it can go from one groove to the next. In the **Mix** row of
+the Jam panel, choose where they come from:
+
+- **saved**: the projects you saved (in the projects folder, plus those you used
+  lately) and your ★ favourite grooves. A project gives the pattern that was
+  selected when you saved it.
+- **new**: grooves made on the spot.
+- **both**: takes turns, and makes a new one when nothing saved fits.
+
+Then choose how often: every **64**, **128** or **256 bars**, which is about 2,
+4 or 8 minutes. **similar** stays in the same style, **any style** does not.
+Either way the next groove is within 10% of the tempo, and related keys are
+preferred. Mix starts at **off**, and your choices are remembered.
+
+A mix takes 16 bars. The hats change first, then the snare or clap. After a
+drum fill the kick, bass and key change together, so two keys never clash, and
+the other synths come in last. The tempo glides across, and the new groove is
+matched to the loudness of the old one. Then it becomes Jam's theme.
+
+The line above the tabs says what is playing. A groove that is saved nowhere is
+marked **NEW**, for example *NEW · Acid · A minor · 128 BPM*:
+
+- **☆ Keep** adds it to your favourites, as it was when it came in.
+- **Save as…** saves the project as it is now.
+
+**Mix now** starts one at the next group of four bars, with Jam off too. Press
+it again to cancel. One **Ctrl+Z** takes back a whole mix, and both grooves are
+in Groove history.
+
+Tracks you hold with **H** play on. A held synth keeps the key and any held
+track keeps the tempo and swing. Your other pattern pads are not touched.
+Sampler tracks are muted when the bass changes, and samples inside saved
+projects are not brought in. A mix waits while the Conductor is making a move
+or a card is open.
+
 ### Let the faders move
 
 For music that keeps changing while you do something else, switch Jam on
@@ -432,8 +470,8 @@ alone for 16 bars. To keep Auto off a fader for good, click its name and clear
 yourself ends an automatic one.
 
 Switching Auto or Jam off eases the faders back over two bars. Song mode
-plays without them. Gruvbox remembers both buttons, their paces, the amount and how often
-Jam changes, but always starts with Jam off.
+plays without them. Gruvbox remembers both buttons, their paces, the amount and
+how often Jam changes, but always starts with Jam off.
 
 ### Play the mute pads
 
@@ -554,6 +592,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.78** lets Jam [mix into other grooves](#mix-into-other-grooves):
+your saved projects, your favourites, or new ones it marks so you can keep them.
 
 **3.0.0-alpha.77** gives each [Auto](#let-the-faders-move) a pace from ×1 to
 ×4, for anything from a slow drift to a restless groove.

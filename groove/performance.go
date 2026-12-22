@@ -207,6 +207,7 @@ func (p *Player) advancePerformance() {
 		p.performanceLast.Store(p.performance)
 	}
 	if previous != nil || p.performance != nil {
+		p.phraseStart = p.barsPlayed
 		for i := range p.active.tracks {
 			t := &p.active.tracks[i]
 			t.voice.reset()

@@ -123,18 +123,6 @@ func TestMacroOverlayLeavesTheProjectAndHeldTracksAlone(t *testing.T) {
 	}
 }
 
-// mixLoudness is the loudest moment of the whole groove, before the master.
-func mixLoudness(p Project) float64 {
-	player := newOfflinePlayer()
-	player.Publish(p)
-	player.SetPlaying(true)
-	audio := make([]float32, int(2*240/p.BPM*SampleRate)*2)
-	for done := 0; done < len(audio); done += BlockSize * 2 {
-		player.renderTracks(audio[done:min(len(audio), done+BlockSize*2)], nil)
-	}
-	return loudestMoment(audio)
-}
-
 // TestAutoFadersKeepTheMixSteady puts every fader as far as Auto ever takes
 // it, in its loud direction, all at once. With -v it also measures how much
 // single parts come up, which takes much longer.
@@ -152,7 +140,7 @@ func TestAutoFadersKeepTheMixSteady(t *testing.T) {
 			defer func() { <-slots; wait.Done() }()
 			p, _ := RandomGroove(rand.New(rand.NewPCG(uint64(n), 75)))
 			Balance(&p, func(Track) bool { return true })
-			was := mixLoudness(p)
+			was := grooveLoudness(p)
 			for amount, travel := range travels {
 				var values MacroValues
 				for i, f := range driftFaders {
@@ -161,7 +149,7 @@ func TestAutoFadersKeepTheMixSteady(t *testing.T) {
 					}
 				}
 				heard := values.Over(p)
-				l := lift{mix: mixLoudness(heard) - was}
+				l := lift{mix: grooveLoudness(heard) - was}
 				for i := range p.Tracks {
 					if testing.Verbose() && hasNotes(p.Tracks[i].Patterns[0]) {
 						l.part = max(l.part, partLoudness(&heard, &heard.Tracks[i], 0, 0)-partLoudness(&p, &p.Tracks[i], 0, 0))

@@ -3,6 +3,25 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.78
+
+- **Jam can mix into other grooves.** The new **Mix** row in the Jam panel moves
+  on to another groove every 64, 128 or 256 bars: one you saved, a ★ favourite,
+  a new one, or saved and new in turn. It keeps to a similar style, tempo and
+  loudness, or any style if you like. It is off to begin with.
+- A mix takes 16 bars. Hats change first, then the snare or clap. After a drum
+  fill the kick, bass and key change together, and the other synths come last.
+  The tempo glides across. One undo takes it all back.
+- **New grooves are marked NEW** in the line above the tabs, with **☆ Keep** and
+  **Save as…** beside them.
+- **Mix now** starts one within four bars, also with Jam off.
+- Held tracks and your other pattern pads stay as they are.
+- Tracks added while a pattern plays now start in step with the others. They
+  used to start from their first step at once, off the beat.
+- Echoes in time with the tempo no longer click when the tempo changes.
+- **Keep last** works after tracks were added or removed. It offers the bars
+  since then, where it used to refuse.
+
 ## 3.0.0-alpha.77
 
 - **Auto has a pace, from ×1 to ×4**, in a menu beside each Auto button. On

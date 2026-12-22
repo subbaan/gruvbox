@@ -26,6 +26,7 @@ type effectVoice struct {
 	enabled    bool
 	mix        float32
 	delayTime  float64
+	delayBPM   float64 // the tempo delayTime was worked out at
 }
 
 func newEffectVoice(kind EffectKind) *effectVoice {
@@ -82,6 +83,7 @@ func (v *effectVoice) reset() {
 	}
 	v.mix = 0
 	v.modFrame = 0
+	v.delayBPM = 0
 	for _, lfo := range v.lfos {
 		lfo.Reset()
 	}
@@ -234,6 +236,8 @@ func (v *effectVoice) updateTempo(bpm float64) {
 	if !v.kind.TempoSynced() {
 		return
 	}
+	moved := v.delayBPM != 0 && v.delayBPM != bpm
+	v.delayBPM = bpm
 	limit := 6.
 	if v.kind == TapeEcho {
 		limit = 2
@@ -250,7 +254,11 @@ func (v *effectVoice) updateTempo(bpm float64) {
 	for _, p := range v.processors {
 		switch d := p.(type) {
 		case *effects.Delay:
-			d.SetDelayTime(float32(time))
+			if moved {
+				d.FadeDelayTime(float32(time))
+			} else {
+				d.SetDelayTime(float32(time))
+			}
 		case *effects.TapeEcho:
 			d.SetDelayTime(float32(time))
 		}

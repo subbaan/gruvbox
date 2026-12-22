@@ -41,8 +41,14 @@ type autoMode struct {
 const driftSteps = 8
 
 // heard is the project as it sounds: the session's, with the faders where
-// Auto has them.
-func (u *UI) heard() groove.Project { return u.auto.values.Over(u.session.Project) }
+// Auto has them and the tempo a mix has reached.
+func (u *UI) heard() groove.Project {
+	p := u.auto.values.Over(u.session.Project)
+	if u.gliding() {
+		p.BPM = u.mix.bpm
+	}
+	return p
+}
 
 // publish sends what is heard to the player, at a beat (see PublishAtBeat).
 // Session changes go through it so that they never lose the faders' movement.
@@ -141,7 +147,7 @@ func (u *UI) conductTick() {
 		}
 		return
 	}
-	if !on || u.conducting() { // off, or the user is conducting
+	if !on || u.conducting() || u.mix.run != nil { // off, or the user is conducting
 		a.next = 0
 		return
 	}
@@ -160,7 +166,7 @@ func (u *UI) conductTick() {
 		return
 	}
 	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != ""
-	if a.turn == u.jam.tries {
+	if a.turn == u.jam.tries || u.mix.next > 0 && u.mix.next < a.next+mixPrepare+groove.GesturePhrase {
 		a.next += groove.GesturePhrase
 		return
 	}
@@ -288,6 +294,9 @@ type jamSettings struct {
 	ConductorPace int    `json:"auto_conductor_pace,omitempty"`
 	StillMacros   []int  `json:"still_macros,omitempty"`
 	ThemeEvery    int    `json:"theme_every_changes,omitempty"` // 0 = never
+	MixFrom       string `json:"mix_from,omitempty"`            // "" = off
+	MixEvery      int    `json:"mix_every_bars,omitempty"`
+	MixAnyStyle   bool   `json:"mix_any_style,omitempty"`
 }
 
 func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.json") }
@@ -296,6 +305,7 @@ func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.
 func (u *UI) loadJamSettings() {
 	u.auto.step, u.auto.pace, u.auto.cues = -1, 1, 1
 	u.jam.every, u.jam.state.Amount = 8, groove.JamEvolving
+	u.mix.every, u.mix.fresh = mixChoices[0], true
 	data, err := os.ReadFile(u.jamSettingsFile())
 	if os.IsNotExist(err) {
 		return
@@ -317,6 +327,10 @@ func (u *UI) loadJamSettings() {
 	if slices.Contains(themeChoices, s.ThemeEvery) {
 		u.jam.state.Return = s.ThemeEvery
 	}
+	if slices.Contains(mixChoices, s.MixEvery) {
+		u.mix.every = s.MixEvery
+	}
+	u.mix.from, u.mix.any = mixFrom(max(0, slices.Index(mixFroms, s.MixFrom))), s.MixAnyStyle
 	u.auto.faders, u.auto.conduct = s.AutoMacros, s.AutoConductor
 	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
 	for _, slot := range s.StillMacros {
@@ -331,7 +345,10 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, ThemeEvery: u.jam.state.Return}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
+	if u.mix.from != mixOff {
+		s.MixFrom = mixFroms[u.mix.from]
+	}
 	for slot, still := range u.auto.still {
 		if still {
 			s.StillMacros = append(s.StillMacros, slot)

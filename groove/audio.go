@@ -118,6 +118,7 @@ type Player struct {
 	device                                                    *oto.Player
 	renderedFrames                                            uint64 // audio thread only
 	barsPlayed                                                uint64 // audio thread only; since Play
+	phraseStart                                               uint64 // audio thread only; barsPlayed when every voice last began its pattern
 	barClock                                                  atomic.Uint64
 	readBytes                                                 atomic.Uint64
 	master                                                    masterBus // audio thread only
@@ -504,6 +505,37 @@ func (p *Player) adoptPlayback(next *playback, restart bool) {
 	}
 	p.adoptTransport(reset)
 	p.configureTracks(reset, reset)
+	if !reset && p.wasPlaying {
+		p.joinVoices(previous)
+	}
+}
+
+// joinVoices puts tracks that were just added in step with the others, which
+// have been playing since phraseStart. The step under way is left out.
+func (p *Player) joinVoices(previous *playback) {
+	for i := range p.active.tracks {
+		t := &p.active.tracks[i]
+		known := false
+		for j := range previous.live {
+			known = known || previous.live[j].voice == t.voice
+		}
+		if known {
+			continue
+		}
+		resolution, swing := float64(p.performancePattern(t).Resolution), p.active.project.Swing
+		stepFrames := SampleRate * 240 / p.active.project.BPM / resolution
+		steps := (float64(p.barsPlayed-p.phraseStart)*4 + p.barPhase) * resolution / 4
+		pair := math.Floor((steps*stepFrames + 1.5) / (2 * stepFrames)) // swing moves every other step
+		into := max(0, steps-2*pair)
+		switch {
+		case into*stepFrames < 1.5: // now, give or take the frame a beat can be late
+			t.voice.tick, t.voice.phase = uint64(2*pair), 0
+		case into < 1+swing:
+			t.voice.tick, t.voice.phase = uint64(2*pair)+1, (1+swing-into)*stepFrames
+		default:
+			t.voice.tick, t.voice.phase = uint64(2*pair)+2, (2-into)*stepFrames
+		}
+	}
 }
 
 // renderMix sums the tracks and any audition before the master bus.

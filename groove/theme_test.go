@@ -140,7 +140,7 @@ func TestEditsBecomePartOfTheTheme(t *testing.T) {
 		s := NewSession(p)
 		s.Theme = NewTheme(p)
 		// The jam moves the first track's hit on step 4 to step 5.
-		if err := s.DoJam("Jam", func(p *Project) error {
+		if err := s.DoJam("Jam", "", func(p *Project) error {
 			steps := p.Tracks[0].Patterns[0].Steps
 			steps[4].Active, steps[5].Active = false, true
 			return nil
@@ -223,7 +223,7 @@ func TestEditsBecomePartOfTheTheme(t *testing.T) {
 	}
 	// Generated drums are new; the melody is still the theme's.
 	s, _ = fresh()
-	_ = s.DoJam("Jam", func(p *Project) error { trackOf(*p, Kick).Patterns[0].Steps[1].Active = true; return nil })
+	_ = s.DoJam("Jam", "", func(p *Project) error { trackOf(*p, Kick).Patterns[0].Steps[1].Active = true; return nil })
 	th := s.Theme.Renew(s.Project, DrumParts)
 	if part := th.parts[trackOf(s.Project, Kick).ID]; !part.Steps[1].Active || !th.parts[s.Project.Tracks[0].ID].Steps[4].Active {
 		t.Fatal("randomised drums")
@@ -250,7 +250,7 @@ func TestReturnTakesOutWhatTheJamAdded(t *testing.T) {
 		id := clap.ID
 		s := NewSession(p)
 		s.Theme = NewTheme(p)
-		_ = s.DoJam("Jam", func(p *Project) error {
+		_ = s.DoJam("Jam", "", func(p *Project) error {
 			for _, i := range []int{4, 12} {
 				p.Track(id).Patterns[0].Steps[i].Active = true
 			}
@@ -260,7 +260,7 @@ func TestReturnTakesOutWhatTheJamAdded(t *testing.T) {
 			_ = s.Do("Edit", func(p *Project) error { p.Track(id).Patterns[0].Steps[14].Active = true; return nil })
 		}
 		info := ""
-		_ = s.DoJam("Jam", func(p *Project) error { info = s.Theme.Return(p, &JamState{}, AllParts); return nil })
+		_ = s.DoJam("Jam", "", func(p *Project) error { info = s.Theme.Return(p, &JamState{}, AllParts); return nil })
 		if hits := hitCount(s.Project.Track(id).Patterns[0].Steps); adopted != (hits == 3) || !adopted && (hits != 0 || !strings.Contains(info, "without")) {
 			t.Fatalf("adopted %v: %d hits, %q", adopted, hits, info)
 		}

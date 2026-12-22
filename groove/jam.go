@@ -658,9 +658,16 @@ func jamBringIn(p *Project, r *rand.Rand, state *JamState) string {
 		return ""
 	}
 	slot := p.Pattern
+	// Tracks kept for another pattern can double one that plays here.
+	playing := map[Kind]bool{}
+	for _, t := range p.Tracks {
+		if !t.Mute && hasNotes(t.Patterns[slot]) {
+			playing[t.Kind] = true
+		}
+	}
 	t := jamPick(p, r, state, func(t Track) bool {
 		n := len(t.Patterns[slot].Steps)
-		return !t.Mute && !hasNotes(t.Patterns[slot]) && (jamDrum(t) && (t.Kind != Crash || n >= 32) || t.Kind.synthPart() && p.Key != nil && n%16 == 0)
+		return !t.Mute && !hasNotes(t.Patterns[slot]) && (jamDrum(t) && !playing[t.Kind] && (t.Kind != Crash || n >= 32) || t.Kind.synthPart() && p.Key != nil && n%16 == 0)
 	})
 	if t == nil {
 		return ""

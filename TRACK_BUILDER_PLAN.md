@@ -192,3 +192,10 @@ restores it as an undoable edit.
   - The theme lives in the undo history. Undoing a hand edit takes it out of the theme, and undoing a jam change leaves the theme alone.
   - Measured in three 160-bar jams: the mix moved 1 dB or less at each of the 9 returns. A return takes 20 to 90 ms to prepare, against 250 ms available at 120 BPM.
 - **2026-12-22 (alpha.77)** User liked alpha.75 and .76 ("this is awesome so far") and asked for a more aggressive Auto, perhaps ×2 to ×4. Each Auto got a pace. It multiplies speed, not depth: travel is already 70% on Wild, so a multiplied depth would pin the faders at their ends. Furthest travel lifts the mix 2.4 dB at most (40 grooves). At ×4 the Conductor first starved Jam of its turns, so it now waits for a Jam change between moves.
+- **2026-12-22 (alpha.78)** Auto-mix (`groove/mix.go`, `desktop/mix.go`, `desktop/mix_files.go`). User's choice: a mix of well-liked saved grooves (Save as projects and favourites) and new ones, with the new ones marked so they can be kept.
+  - Old and new parts are separate tracks, so nothing is morphed and other pads cannot be harmed. Bass, kick, toms and key change on one downbeat; before that only untuned drums change.
+  - Loudness: the whole new groove is shifted to within 1.5 dB of the old one, by trims. A groove keeps that much of its own level, or a chain of mixes would freeze at the first one's.
+  - Measured bar by bar over 16 mixes: never more than 0.5 dB above the louder groove or 1.9 dB below the quieter one (`TestMixStaysLevelThroughout`).
+  - `recent` puts off grooves played lately, and the one playing is never picked. New grooves sit at their style's usual tempo where the 10% allows, which pulls a long run back to normal tempos.
+  - Found on the way: tracks added during playback started off the beat, synced echoes clicked on a tempo change, and Keep last refused after a lineup change. All fixed.
+  - Follow-ups: bring in samplers from saved projects; mix from a chosen folder.

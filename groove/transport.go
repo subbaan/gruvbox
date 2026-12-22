@@ -70,6 +70,7 @@ func (p *Player) beginTransport(song bool) {
 }
 func (p *Player) switchPattern(pattern int) {
 	previous := p.active.tracks
+	p.phraseStart = p.barsPlayed
 	p.renderPattern = pattern
 	p.currentPattern.Store(int32(pattern))
 	p.patternLaunch.Add(1)

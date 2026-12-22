@@ -3,6 +3,7 @@ package groove
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sync/atomic"
 )
 
@@ -110,6 +111,25 @@ func (p *Player) recentBars(limit int) []jamBar {
 	}
 }
 
+// sameLineup reports whether a bar was played by the project's tracks.
+func (b jamBar) sameLineup(project Project) bool {
+	return b.source != nil && slices.EqualFunc(*b.source, project.Tracks, func(a, b Track) bool { return a.ID == b.ID })
+}
+
+// lineupBars are the most recent bars since the tracks last changed. Earlier
+// ones cannot join them in a song.
+func (p *Player) lineupBars(project Project, limit int) []jamBar {
+	bars := p.recentBars(limit)
+	first := len(bars)
+	for first > 0 && bars[first-1].sameLineup(project) {
+		first--
+	}
+	return bars[first:]
+}
+
+// JamBarsOf is how many of the last bars AppendJam can use.
+func (p *Player) JamBarsOf(project Project) int { return len(p.lineupBars(project, JamWindow)) }
+
 // Slice a bar at the correct phase, including non-bar-length sequences.
 // Resolve every-N conditions before the song section resets the step clock.
 func (b jamBar) pattern(t Track) Pattern {
@@ -144,7 +164,10 @@ func (b jamBar) pattern(t Track) Pattern {
 // AppendJam adds a phrase to a session edit. Reuse identical bars even
 // when mutes differ, and reserve every slot the existing song references.
 func (p *Player) AppendJam(project *Project, limit int) (string, error) {
-	bars := p.recentBars(limit)
+	bars := p.lineupBars(*project, limit)
+	if len(bars) == 0 && p.JamBars() > 0 {
+		return "", fmt.Errorf("the tracks have just changed; play a complete bar with them first")
+	}
 	if len(bars) == 0 {
 		return "", fmt.Errorf("play a complete bar in Pattern mode first")
 	}
@@ -175,13 +198,7 @@ func (p *Player) AppendJam(project *Project, limit int) (string, error) {
 	for i, b := range bars {
 		row := make([]Pattern, len(project.Tracks))
 		mutes := map[string]bool{}
-		if len(row) == 0 || len(*b.source) != len(row) {
-			return "", fmt.Errorf("lineup changed during the take; try a shorter capture")
-		}
 		for j, t := range *b.source {
-			if t.ID != project.Tracks[j].ID {
-				return "", fmt.Errorf("track order or lineup changed during the take; try a shorter capture")
-			}
 			row[j] = b.pattern(t)
 			if t.Mute || b.resting>>j&1 != 0 {
 				mutes[t.ID] = true

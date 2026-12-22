@@ -25,7 +25,12 @@ type Delay struct {
 	sampleRate   float32
 	delaySamples int
 	wetBuffer    []float32
+	fadeFrom     int // the previous delaySamples, while fade is above 0
+	fade         int // samples left of a crossfade; see FadeDelayTime
 }
+
+// delayFadeSeconds is long enough to hide a change of delay time.
+const delayFadeSeconds = .02
 
 // NewDelay creates a new delay effect
 // maxDelayTime is the maximum delay time in seconds (e.g., 1.0 for 1 second max)
@@ -57,6 +62,16 @@ func (d *Delay) SetDelayTime(time float32) {
 	maxTime := float32(d.bufferSize) / d.sampleRate
 	d.delayTime = util.Clamp(time, 0.001, maxTime)
 	d.updateDelaySamples()
+}
+
+// FadeDelayTime is SetDelayTime while echoes are ringing and the tempo moves:
+// it crossfades from the old time to the new one, as a jump would click.
+func (d *Delay) FadeDelayTime(time float32) {
+	was := d.delaySamples
+	d.SetDelayTime(time)
+	if d.delaySamples != was && d.fade == 0 {
+		d.fadeFrom, d.fade = was, int(delayFadeSeconds*d.sampleRate)
+	}
 }
 
 // SetFeedback sets the feedback amount (0.0 to 0.95)
@@ -91,6 +106,15 @@ func (d *Delay) Process(buffer []float32) {
 
 		// Read delayed sample
 		delayedSample := d.buffer[readPos]
+		if d.fade > 0 {
+			from := d.writePos - d.fadeFrom
+			if from < 0 {
+				from += d.bufferSize
+			}
+			share := float32(d.fade) / (delayFadeSeconds * d.sampleRate)
+			delayedSample += (d.buffer[from] - delayedSample) * share
+			d.fade--
+		}
 
 		// Apply feedback filter
 		filteredFeedback := d.feedbackFilter.Process(delayedSample)
@@ -118,6 +142,7 @@ func (d *Delay) Reset() {
 		d.buffer[i] = 0.0
 	}
 	d.writePos = 0
+	d.fade = 0
 	d.feedbackFilter.Reset()
 }
 

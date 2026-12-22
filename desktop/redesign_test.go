@@ -271,6 +271,21 @@ func TestScreenshots(t *testing.T) {
 	shot("map-macro")
 	u.modals["Map Brightness"].Close()
 	u.auto.faders = false
+	u.cue(groove.Drop, 1)
+	u.mix.source.SetSelected("new")
+	u.window.Resize(fyne.NewSize(1320, 960)) // room for the whole tab
+	playBars(u, 2, nil)
+	u.mixNow()
+	playBars(u, 12, nil)
+	u.updatePlaybackLabel()
+	u.drawLiveClock()
+	u.syncConductor()
+	for _, o := range test.LaidOutObjects(u.window.Content()) { // the real driver does this
+		o.Refresh()
+	}
+	u.layoutPerformance()
+	shot("mix")
+	u.window.Resize(fyne.NewSize(1320, 780))
 	u.setJam(false)
 	u.togglePlay()
 	u.openSampler()

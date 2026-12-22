@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -171,6 +172,9 @@ func (u *UI) syncMutePads() {
 		return
 	}
 	tracks := u.session.Project.Tracks
+	if run := u.mix.run; run != nil {
+		tracks = slices.DeleteFunc(slices.Clone(tracks), func(t groove.Track) bool { return run.Leaving(t.ID) })
+	}
 	rebuild := len(l.grid.Objects) != len(tracks)
 	if !rebuild {
 		for i, t := range tracks {

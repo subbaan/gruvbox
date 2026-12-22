@@ -63,5 +63,7 @@ func (u *UI) renewTheme(part groove.GroovePart) {
 	u.session.Theme = u.session.Theme.Renew(u.session.Project, part)
 	if part == groove.AllParts {
 		u.jam.state.Restart()
+		u.session.Mix = nil // another groove than the one it brought
+		u.dropMix()
 	}
 }

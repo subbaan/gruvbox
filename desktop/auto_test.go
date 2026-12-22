@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+	"github.com/subbaan/gruvbox/config"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 )
@@ -347,6 +349,15 @@ func TestWriteAutoJams(t *testing.T) {
 			u.replaceProject(p, info)
 			u.auto.faders, u.auto.conduct = true, true
 			u.jam.state.Amount, u.jam.state.Return = groove.JamAmount(i), 6
+			bars, prefix := 160, "auto-jam-"
+			if os.Getenv("GRUVBOX_JAM_MIX") != "" { // three mixes, from made-up projects and new grooves
+				bars, prefix = 224, "mix-jam-"
+				u.mix.from = mixBoth
+				config.ProjectsDir = t.TempDir()
+				for n := range 4 {
+					saveGroove(t, u, config.ProjectsDir, fmt.Sprintf("saved %d", n+1), math.Round(p.BPM)+float64(3*n-4), uint64(n+10*i))
+				}
+			}
 			if pace, err := strconv.Atoi(os.Getenv("GRUVBOX_JAM_PACE")); err == nil {
 				u.auto.pace, u.auto.cues = pace, pace
 			}
@@ -359,7 +370,8 @@ func TestWriteAutoJams(t *testing.T) {
 			var pcm []byte
 			block := make([]float32, groove.BlockSize*2)
 			action, cue, shown := u.session.LastAction, groove.ConductorCue(""), groove.MacroValues{}
-			for bar := 0; bar < 160; {
+			stage := -1
+			for bar := 0; bar < bars; {
 				u.player.Render(block)
 				for _, v := range block {
 					pcm = binary.LittleEndian.AppendUint16(pcm, uint16(int16(max(-1, min(1, v))*32767)))
@@ -369,6 +381,16 @@ func TestWriteAutoJams(t *testing.T) {
 				if u.session.LastAction != action {
 					action = u.session.LastAction
 					note("%s", action)
+				}
+				if run := u.mix.run; run != nil && run.NextBar() != stage {
+					stage = run.NextBar()
+					playing := []string{}
+					for _, track := range u.session.Project.Tracks {
+						if !track.Mute && slices.ContainsFunc(track.Patterns[run.Slot].Steps, func(s groove.Step) bool { return s.Active }) {
+							playing = append(playing, track.Name)
+						}
+					}
+					note("mix, playing %s · %.1f BPM", strings.Join(playing, ", "), u.heard().BPM)
 				}
 				if active, _ := u.player.Conductor(); active.Cue != cue {
 					cue = active.Cue
@@ -402,7 +424,7 @@ func TestWriteAutoJams(t *testing.T) {
 			binary.LittleEndian.PutUint16(header[34:], 16)
 			copy(header[36:], "data")
 			binary.LittleEndian.PutUint32(header[40:], uint32(len(pcm)))
-			path := filepath.Join(dir, "auto-jam-"+strings.ToLower(name))
+			path := filepath.Join(dir, prefix+strings.ToLower(name))
 			if err := os.WriteFile(path+".wav", append(header[:], pcm...), 0o644); err != nil {
 				t.Fatal(err)
 			}

@@ -86,7 +86,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	captureHelp := u.helpButton("Pattern playback remembers the last 16 complete bars, even with Jam off. Append copies up to the selected length into unused pads and adds sections at the end of Song. Undo removes the whole capture. Starting Pattern playback again clears the window.\n\nEach bar uses the notes, fills, sound and mix at the downbeat. Mid-bar gestures and audio tails are not recorded. Probability runs again on playback.")
 	u.updateJam()
 	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(u.jam.button, every, amount), help, u.jam.label),
-		buttons, u.themeRow(), widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Keep last"), u.jam.length), captureHelp, u.jam.capture))
+		buttons, u.themeRow(), u.mixRow(), widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Keep last"), u.jam.length), captureHelp, u.jam.capture))
 }
 
 func (u *UI) setJam(on bool) {
@@ -117,6 +117,8 @@ func (u *UI) updateJam() {
 			text = "On · waits while Song mode plays (choose Pattern)"
 		case !u.player.Playing():
 			text = "On · starts when you play"
+		case u.mix.run != nil:
+			text = "On · " + u.mixProgress()
 		case u.conducting():
 			text = "On · waiting for Conductor Drop"
 			if u.auto.gesture != nil {
@@ -125,14 +127,23 @@ func (u *UI) updateJam() {
 		case u.jam.next > 0:
 			bars := int(math.Ceil(u.jam.next - u.player.BarClock()))
 			text = fmt.Sprintf("On · next change in %d bar%s", bars, plural(bars))
+			if u.mix.next > 0 { // make room
+				text = fmt.Sprintf("On · change in %d", bars)
+			}
 			if part, due := u.session.Theme.Due(u.session.Project, u.jam.state); due {
 				text += map[groove.GroovePart]string{groove.SynthParts: " · melody returns", groove.DrumParts: " · drums return"}[part]
 			} else if u.jam.state.Amount != groove.JamGentle {
 				text += map[bool]string{true: " · building", false: " · releasing"}[u.jam.state.Rising()]
 			}
+			text += u.mixAhead()
 		default:
 			text = "On"
 		}
+	}
+	if u.mix.run != nil && !u.jam.on {
+		text = "Off · " + u.mixProgress()
+	} else if u.mix.now {
+		text = "Queued" + u.mixAhead()
 	}
 	if u.jam.cue != "" {
 		text = "Queued · " + u.jam.cue + " · next bar"
@@ -145,17 +156,25 @@ func (u *UI) updateJam() {
 			}
 			hint += key.Name()
 		}
+		if name := u.mixedInto(); name != "" {
+			hint = name
+		}
 		if u.jam.cue != "" {
 			hint = u.jam.cue + " → next bar"
-		} else if u.jam.on {
+		} else if u.mixedInto() != "" { // what plays now matters more than what is next
+			if u.jam.on || u.mix.run != nil {
+				hint += "    Jam · " + text
+			}
+		} else if u.jam.on || u.mix.run != nil || u.mix.now {
 			hint = "Jam · " + text + "    " + hint
 		}
 		if u.jam.indicator.Text != hint {
 			u.jam.indicator.SetText(hint)
 		}
 	}
+	u.drawMix()
 	for _, button := range u.jam.controls {
-		ready := u.player.Playing() && !u.player.SongMode()
+		ready := u.player.Playing() && !u.player.SongMode() && (u.mix.run == nil || button.Text == dropAll)
 		if button == u.jam.themeNow {
 			ready = ready && u.hasTheme()
 		}
@@ -170,7 +189,7 @@ func (u *UI) updateJam() {
 		}
 	}
 	if u.jam.capture != nil {
-		bars := min(u.player.JamBars(), u.captureLength())
+		bars := min(u.player.JamBarsOf(u.session.Project), u.captureLength())
 		title := fmt.Sprintf("Append %d bar%s to Song", bars, plural(bars))
 		if bars == 0 {
 			title = "Append to Song"
@@ -226,6 +245,10 @@ func (u *UI) queueJam(name string) {
 		u.status.SetText("Play a pattern to cue a Jam move")
 		return
 	}
+	if u.mix.run != nil {
+		u.status.SetText("Jam moves wait until the mix is done")
+		return
+	}
 	if u.jam.cue == name {
 		u.jam.cue = ""
 	} else {
@@ -237,6 +260,7 @@ func (u *UI) queueJam(name string) {
 
 func (u *UI) jamTick() {
 	defer u.updateJam()
+	u.mixTick()
 	if !u.player.Playing() || u.player.SongMode() {
 		u.jam.next, u.jam.cue = 0, ""
 		return
@@ -246,7 +270,7 @@ func (u *UI) jamTick() {
 	}
 	clock := u.player.BarClock()
 	automatic := false
-	if u.conducting() {
+	if u.conducting() || u.mix.run != nil {
 		u.jam.next = 0
 	} else if u.jam.on {
 		every := float64(u.jam.every)
@@ -316,7 +340,7 @@ func (u *UI) jamMove(cue string, bar uint64) {
 		return
 	}
 	if !u.commitEdit(bar*4, func() error {
-		return u.session.DoJam("Jam · "+info, func(p *groove.Project) error { *p = preview; return nil })
+		return u.session.DoJam("Jam · "+info, "", func(p *groove.Project) error { *p = preview; return nil })
 	}) {
 		return
 	}

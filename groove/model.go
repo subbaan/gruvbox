@@ -394,6 +394,7 @@ func (p Project) Validate() error {
 type Session struct {
 	Project    Project
 	Theme      *Theme // what a jam returns to, or nil; edits go into it, a jam's changes do not (DoJam)
+	Mix        *Mix   // the auto-mix that made this groove, or nil; for its label only
 	undo, redo []undoStep
 	saved      Project
 	LastAction string
@@ -401,14 +402,18 @@ type Session struct {
 	merge      string // see DoMerged
 }
 
-// undoStep is a project to go back to, with the theme it had, so that undoing
-// an edit takes it out of the theme too.
+// undoStep is a project to go back to, with the theme and mix it had, so that
+// undoing an edit takes it out of the theme too.
 type undoStep struct {
 	Project
 	theme *Theme
+	mix   *Mix
 }
 
-func (s *Session) step() undoStep { return undoStep{s.Project, s.Theme} }
+func (s *Session) step() undoStep { return undoStep{s.Project, s.Theme, s.Mix} }
+func (s *Session) back(to undoStep) {
+	s.Project, s.Theme, s.Mix = to.Project, to.theme, to.mix
+}
 
 func NewSession(p Project) *Session { return &Session{Project: p.Clone(), saved: p.Clone()} }
 
@@ -431,10 +436,10 @@ func (s *Session) DoMerged(label, key string, edit func(*Project) error) error {
 	return s.do(label, key, edit)
 }
 
-// DoJam is Do for a change the jam makes, which leaves the theme as it was.
-func (s *Session) DoJam(label string, edit func(*Project) error) error {
+// DoJam is DoMerged for a change the jam makes, which leaves the theme as it was.
+func (s *Session) DoJam(label, key string, edit func(*Project) error) error {
 	theme := s.Theme
-	err := s.do(label, "", edit)
+	err := s.do(label, key, edit)
 	s.Theme = theme
 	return err
 }
@@ -476,7 +481,7 @@ func (s *Session) pushUndo(step undoStep) {
 // history boundary. Undo/redo safely finalise an interrupted gesture first.
 func (s *Session) BeginGesture() {
 	if s.gesture == nil {
-		s.gesture = &undoStep{s.Project.Clone(), s.Theme}
+		s.gesture = &undoStep{s.Project.Clone(), s.Theme, s.Mix}
 	}
 }
 func (s *Session) EndGesture() {
@@ -496,7 +501,7 @@ func (s *Session) Undo() bool {
 	}
 	s.merge = ""
 	s.redo = append(s.redo, s.step())
-	s.Project, s.Theme = s.undo[len(s.undo)-1].Project, s.undo[len(s.undo)-1].theme
+	s.back(s.undo[len(s.undo)-1])
 	s.undo = s.undo[:len(s.undo)-1]
 	s.LastAction = "Undo"
 	return true
@@ -508,7 +513,7 @@ func (s *Session) Redo() bool {
 	}
 	s.merge = ""
 	s.undo = append(s.undo, s.step())
-	s.Project, s.Theme = s.redo[len(s.redo)-1].Project, s.redo[len(s.redo)-1].theme
+	s.back(s.redo[len(s.redo)-1])
 	s.redo = s.redo[:len(s.redo)-1]
 	s.LastAction = "Redo"
 	return true
