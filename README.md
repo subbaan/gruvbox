@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.76
+Version: 3.0.0-alpha.77
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -419,6 +419,11 @@ For music that keeps changing while you do something else, switch Jam on
   Evolving, then drops back to the groove a few bars later. Wild does it more
   often. Gentle does it less often and never takes the kick out.
 
+The menu beside each button sets its pace, from **×1** to **×4**. At ×2 to ×4
+the faders glide that many times quicker, more of them move at once and they
+travel further. The Conductor moves more often, down to about every 16 bars on
+×4, and always leaves room for a Jam change in between. ×4 on Wild is hectic.
+
 Your own settings stay underneath, so **Ctrl+Z** and **Ctrl+S** ignore the
 movement. **Keep last** and starring a groove keep what you hear. Drag a
 moving fader to take it over: your change stays, and Auto leaves that fader
@@ -427,7 +432,7 @@ alone for 16 bars. To keep Auto off a fader for good, click its name and clear
 yourself ends an automatic one.
 
 Switching Auto or Jam off eases the faders back over two bars. Song mode
-plays without them. Gruvbox remembers both buttons, the amount and how often
+plays without them. Gruvbox remembers both buttons, their paces, the amount and how often
 Jam changes, but always starts with Jam off.
 
 ### Play the mute pads
@@ -549,6 +554,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.77** gives each [Auto](#let-the-faders-move) a pace from ×1 to
+×4, for anything from a slow drift to a restless groove.
 
 **3.0.0-alpha.76** lets a Jam [return to its theme](#return-to-the-theme): the
 original tune comes back now and then, first the synths, then the drums.

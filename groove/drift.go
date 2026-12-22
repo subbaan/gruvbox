@@ -33,6 +33,24 @@ var driftFaders = [MacroCount]driftFader{
 var driftTravel = [3]float64{25, 45, 70}
 var driftMoving = [3]int{2, 3, 3}
 
+// AutoPaces is how many paces automatic movement has: 1 is a slow drift, and
+// each step up is that many times quicker. Multiplying the travel as well
+// would only pin the faders at their ends, so that grows less.
+const AutoPaces = 4
+
+var paceTravel = [AutoPaces]float64{1, 1.3, 1.6, 2}
+
+func clampPace(pace int) int { return max(1, min(AutoPaces, pace)) }
+
+// autoTravel is how far, in percent, faders go, and autoMoving how many of
+// them glide at once.
+func autoTravel(amount JamAmount, pace int) float64 {
+	return min(100, driftTravel[max(0, min(2, int(amount)))]*paceTravel[clampPace(pace)-1])
+}
+func autoMoving(amount JamAmount, pace int) int {
+	return driftMoving[max(0, min(2, int(amount)))] + clampPace(pace) - 1
+}
+
 const (
 	driftHome = 2.  // bars to ease back to the centre when a fader stops drifting
 	driftRest = 16. // bars a fader is left alone after the user moves it
@@ -79,9 +97,10 @@ func (d *Drift) Take(slot int) { d.lanes[slot] = driftLane{rest: driftRest} }
 // Clear puts every fader back at once.
 func (d *Drift) Clear() { d.lanes, d.gap = [MacroCount]driftLane{}, 0 }
 
-// Advance moves time on by some bars. Faders that are not ready (switched
+// Advance moves time on by some bars at a pace from 1 to AutoPaces. Faders that are not ready (switched
 // off, or with nothing to move) ease back to the centre.
-func (d *Drift) Advance(bars float64, amount JamAmount, rising bool, ready [MacroCount]bool) {
+func (d *Drift) Advance(bars float64, amount JamAmount, pace int, rising bool, ready [MacroCount]bool) {
+	quick := float64(clampPace(pace))
 	d.gap = max(0, d.gap-bars)
 	moving := 0
 	waiting := []int{}
@@ -89,7 +108,7 @@ func (d *Drift) Advance(bars float64, amount JamAmount, rising bool, ready [Macr
 		l := &d.lanes[i]
 		if l.length > 0 {
 			if l.done += bars; l.done >= l.length-1e-9 {
-				*l = driftLane{to: l.to, rest: 2 + 10*d.Rand.Float64()}
+				*l = driftLane{to: l.to, rest: (2 + 10*d.Rand.Float64()) / quick}
 			}
 		} else {
 			l.rest = max(0, l.rest-bars)
@@ -106,17 +125,16 @@ func (d *Drift) Advance(bars float64, amount JamAmount, rising bool, ready [Macr
 			waiting = append(waiting, i)
 		}
 	}
-	level := max(0, min(2, int(amount)))
-	if moving >= driftMoving[level] || d.gap > 0 || len(waiting) == 0 {
+	if moving >= autoMoving(amount, pace) || d.gap > 0 || len(waiting) == 0 {
 		return
 	}
 	slot := waiting[d.Rand.IntN(len(waiting))]
-	d.setOff(slot, driftTravel[level], rising)
-	d.gap = 1 + float64(d.Rand.IntN(3)) // so that they do not all start together
+	d.setOff(slot, autoTravel(amount, pace), quick, rising)
+	d.gap = (1 + float64(d.Rand.IntN(3))) / quick // so that they do not all start together
 }
 
 // setOff starts one glide, always far enough to hear.
-func (d *Drift) setOff(slot int, travel float64, rising bool) {
+func (d *Drift) setOff(slot int, travel, quick float64, rising bool) {
 	l, f := &d.lanes[slot], driftFaders[slot]
 	travel *= f.reach
 	now := l.value()
@@ -140,7 +158,7 @@ func (d *Drift) setOff(slot int, travel float64, rising bool) {
 			to = -to
 		}
 	}
-	l.glide(to, 8+float64(d.Rand.IntN(9)))
+	l.glide(to, (8+float64(d.Rand.IntN(9)))/quick)
 }
 
 // Gesture is a Conductor move a jam makes by itself: the cue, how many bars it
@@ -165,24 +183,38 @@ var (
 	}
 )
 
-// PickGesture chooses a jam's next Conductor move.
-func PickGesture(r *rand.Rand, amount JamAmount, rising bool) Gesture {
+// PickGesture chooses a jam's next Conductor move. The two quickest paces take
+// half as long over it.
+func PickGesture(r *rand.Rand, amount JamAmount, pace int, rising bool) Gesture {
 	list := fallingGestures
 	if rising {
 		list = risingGestures
 	}
 	choices := list[max(0, min(2, int(amount)))]
-	return choices[r.IntN(len(choices))]
+	g := choices[r.IntN(len(choices))]
+	if clampPace(pace) > 2 {
+		g.Bars = max(4, g.Bars/2)
+	}
+	return g
 }
 
 // GesturePhrase is the grid, in bars, that automatic moves start on.
 const GesturePhrase = 8
 
 // GestureGap is how many bars to leave before the next move, in whole phrases.
-func GestureGap(r *rand.Rand, amount JamAmount) int {
-	phrases := [3]int{9, 6, 4}[max(0, min(2, int(amount)))]
-	return (phrases + r.IntN(3)) * GesturePhrase
+// Jam's own changes wait while a move plays, so there are at least two phrases
+// for them, or one at the quickest pace.
+func GestureGap(r *rand.Rand, amount JamAmount, pace int) int {
+	phrases := [3]int{9, 6, 4}[max(0, min(2, int(amount)))] + r.IntN(3)
+	least := 2
+	if clampPace(pace) == AutoPaces {
+		least = 1
+	}
+	return max(least, phrases/clampPace(pace)) * GesturePhrase
 }
+
+// GestureWait is how many more phrases a move may wait for the jam to turn.
+func GestureWait(pace int) int { return 3 / clampPace(pace) }
 
 // Turning reports whether the jam is at the top or bottom of its wave.
 func (s JamState) Turning() bool { return s.Moves > 0 && s.Moves%(jamWave/2) == 0 }

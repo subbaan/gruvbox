@@ -3,6 +3,14 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.77
+
+- **Auto has a pace, from ×1 to ×4**, in a menu beside each Auto button. On
+  Live macros, ×2 to ×4 make the glides that many times quicker, move more
+  faders at once and send them further. On the Conductor, moves come more
+  often, and ×3 and ×4 take half as long over each. ×1 is how it was.
+- The automatic Conductor always lets Jam make a change between two moves.
+
 ## 3.0.0-alpha.76
 
 - **Jam can return to its theme.** The new **Theme** row in the Jam panel

@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 )
@@ -29,6 +31,70 @@ func autoUI(t *testing.T) *UI {
 	u.publish(0)
 	u.refresh()
 	return u
+}
+
+// paceOf finds the ×1 to ×4 menu beside an Auto button.
+func paceOf(t *testing.T, u *UI, button *widget.Button) *widget.Select {
+	t.Helper()
+	var after bool
+	for _, o := range test.LaidOutObjects(u.window.Content()) {
+		if o == fyne.CanvasObject(button) {
+			after = true
+		}
+		if s, ok := o.(*widget.Select); ok && after {
+			return s
+		}
+	}
+	t.Fatal("no pace menu")
+	return nil
+}
+
+func TestAutoPacesQuickenEachPart(t *testing.T) {
+	u := autoUI(t)
+	u.editorTabs.SelectIndex(4)
+	u.jam.every = 1000
+	u.auto.faders = true
+	u.setJam(true)
+	u.togglePlay()
+	travelled := func(bars float64) (sum float64) {
+		last := u.auto.values
+		playBars(u, bars, func() {
+			for i, v := range u.auto.values {
+				sum += math.Abs(v - last[i])
+			}
+			last = u.auto.values
+		})
+		return
+	}
+	slow := travelled(60)
+	paceOf(t, u, u.auto.macros).SetSelected("×4")
+	if u.auto.pace != 4 || u.auto.cues != 1 {
+		t.Fatal("the menu set the wrong Auto", u.auto.pace, u.auto.cues)
+	}
+	if quick := travelled(60); quick < 3*slow {
+		t.Fatalf("×4 moved %.0f%% in 60 bars, ×1 %.0f%%", quick, slow)
+	}
+	// The Conductor's own pace.
+	u.auto.faders, u.auto.conduct = false, true
+	paceOf(t, u, u.auto.conductor).SetSelected("×4")
+	if u.auto.pace != 4 || u.auto.cues != 4 {
+		t.Fatal("the menu set the wrong Auto", u.auto.pace, u.auto.cues)
+	}
+	u.jam.every = 8
+	moves, tries, was := 0, u.jam.tries, false
+	playBars(u, 160, func() {
+		if now := u.auto.gesture != nil; now != was {
+			if was = now; now {
+				if moves++; u.jam.tries == tries {
+					t.Fatal("Jam had no turn between two moves")
+				}
+				tries = u.jam.tries
+			}
+		}
+	})
+	if moves < 6 {
+		t.Fatalf("%d Conductor moves in 160 bars at ×4", moves)
+	}
 }
 
 // playBars renders and ticks as the running app does.
@@ -238,6 +304,9 @@ func TestJamSettingsAreRemembered(t *testing.T) {
 	u.jam.amount.SetSelected("Wild")
 	test.Tap(u.auto.macros)
 	test.Tap(u.auto.conductor)
+	u.editorTabs.SelectIndex(4)
+	paceOf(t, u, u.auto.macros).SetSelected("×3")
+	paceOf(t, u, u.auto.conductor).SetSelected("×2")
 	u.mapMacro(groove.Width)
 	u.auto.still[groove.Space] = true
 	u.modals["Map Width"].finish(true)
@@ -248,7 +317,7 @@ func TestJamSettingsAreRemembered(t *testing.T) {
 		return v
 	}
 	v := reopen()
-	if !v.auto.faders || !v.auto.conduct || !v.auto.still[groove.Space] || v.auto.still[groove.Width] || v.jam.on || v.jam.amount.Selected != "Wild" {
+	if v.auto.pace != 3 || v.auto.cues != 2 || !v.auto.faders || !v.auto.conduct || !v.auto.still[groove.Space] || v.auto.still[groove.Width] || v.jam.on || v.jam.amount.Selected != "Wild" {
 		t.Fatal("settings were not remembered")
 	}
 	file := filepath.Join(u.dataRoot(), "jam.json")
@@ -264,7 +333,7 @@ func TestJamSettingsAreRemembered(t *testing.T) {
 
 // TestWriteAutoJams plays a random groove for 160 bars with Jam and both Auto
 // buttons on and the theme back every 6 changes, at each amount, with a log of
-// what happened beside each WAV:
+// what happened beside each WAV. GRUVBOX_JAM_PACE sets both Autos to 1–4:
 // GRUVBOX_JAM_WAVS=<dir> go test ./desktop -run TestWriteAutoJams
 func TestWriteAutoJams(t *testing.T) {
 	dir := os.Getenv("GRUVBOX_JAM_WAVS")
@@ -278,6 +347,9 @@ func TestWriteAutoJams(t *testing.T) {
 			u.replaceProject(p, info)
 			u.auto.faders, u.auto.conduct = true, true
 			u.jam.state.Amount, u.jam.state.Return = groove.JamAmount(i), 6
+			if pace, err := strconv.Atoi(os.Getenv("GRUVBOX_JAM_PACE")); err == nil {
+				u.auto.pace, u.auto.cues = pace, pace
+			}
 			u.setJam(true)
 			u.togglePlay()
 			log := []string{info}

@@ -34,13 +34,13 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	title := widget.NewLabelWithStyle("Conductor", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	c.buttons = map[groove.ConductorCue]*widget.Button{}
 	u.auto.conductor = widget.NewButton("Auto", u.toggleAutoConductor)
-	pads := container.NewHBox(title, u.auto.conductor, widget.NewLabel("Transition"), c.length)
+	pads := container.NewHBox(title, u.auto.conductor, u.paceSelect(&u.auto.cues, func() { u.auto.next = 0 }), widget.NewLabel("Transition"), c.length)
 	for _, item := range conductorKeys {
 		b := widget.NewButton(fmt.Sprintf("%s  [%s]", item.cue, item.key), func() { u.cueConductor(item.cue) })
 		c.buttons[item.cue] = b
 		pads.Add(b)
 	}
-	help := u.helpButton("Auto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
+	help := u.helpButton("Auto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you. ×2 to ×4 make it move up to that many times more often, and ×3 and ×4 also take half as long over each move.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
 	faders := container.NewGridWithColumns(4)
 	for i, name := range []string{"Energy", "Density", "Tension", "Evolution"} {
 		s := widget.NewSlider(0, 100)

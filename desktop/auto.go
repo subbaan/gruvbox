@@ -18,24 +18,26 @@ import (
 // its way to the player (u.heard), so undo and saved files do not see it.
 type autoMode struct {
 	faders, conduct bool                    // the two Auto buttons
+	pace, cues      int                     // how quick each is, 1 to groove.AutoPaces
 	still           [groove.MacroCount]bool // faders Auto leaves alone
 	readOnly        bool                    // jam.json could not be read, so do not write over it
 
 	drift  groove.Drift
 	values groove.MacroValues // where the faders are, as published
-	step   float64            // the last driftSteps-th of a bar handled; -1 before the first
+	step   float64            // the last update's number since Play; -1 before the first
 
 	gesture *groove.Gesture // the Conductor move Auto is making, or nil
 	drop    float64         // bar clock of its Drop
 	next    float64         // bar clock of the next move; 0 = not scheduled
 	waited  int             // phrases waited for the jam to turn
+	turn    int             // jam.tries at the last move, as Jam gets a turn in between
 
 	macros, conductor *widget.Button
 	hint              *widget.Label
 }
 
-// driftSteps is how many times a bar moving faders are updated. Over the 8
-// bars of the quickest glide that is 64 small steps.
+// driftSteps is how many times a bar moving faders are updated, multiplied by
+// their pace. The quickest glide, 8 bars at ×1 and 2 at ×4, has 64 small steps.
 const driftSteps = 8
 
 // heard is the project as it sounds: the session's, with the faders where
@@ -67,13 +69,14 @@ func (u *UI) driftTick() {
 		a.step = -1
 		return
 	}
-	step := math.Floor(u.player.BarClock() * driftSteps)
+	rate := float64(driftSteps * a.pace)
+	step := math.Floor(u.player.BarClock() * rate)
 	if step == a.step || u.player.QueuedPattern() >= 0 {
 		return
 	}
-	bars := 1. / driftSteps
+	bars := 1 / rate
 	if a.step >= 0 && step > a.step {
-		bars = (step - a.step) / driftSteps
+		bars = (step - a.step) / rate
 	}
 	a.step = step
 	var ready [groove.MacroCount]bool
@@ -83,7 +86,7 @@ func (u *UI) driftTick() {
 	if a.drift.Rand == nil {
 		a.drift.Rand = newRand()
 	}
-	a.drift.Advance(bars, u.jam.state.Amount, u.jam.state.Rising(), ready)
+	a.drift.Advance(bars, u.jam.state.Amount, a.pace, u.jam.state.Rising(), ready)
 	if values := a.drift.Values(); values != a.values {
 		a.values = values
 		u.publish(0)
@@ -148,13 +151,20 @@ func (u *UI) conductTick() {
 	amount := u.jam.state.Amount
 	if a.next == 0 || clock > a.next+1 {
 		phrase := math.Floor((clock + jamLead) / groove.GesturePhrase)
-		a.next, a.waited = phrase*groove.GesturePhrase+float64(groove.GestureGap(u.jam.rand, amount)), 0
+		a.next, a.waited = phrase*groove.GesturePhrase+float64(groove.GestureGap(u.jam.rand, amount, a.cues)), 0
+		if a.next-clock < groove.GesturePhrase { // it dropped late in a phrase
+			a.next += groove.GesturePhrase
+		}
 	}
 	if clock < a.next-jamLead {
 		return
 	}
 	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != ""
-	if busy || !u.jam.state.Turning() && a.waited < 3 {
+	if a.turn == u.jam.tries {
+		a.next += groove.GesturePhrase
+		return
+	}
+	if busy || !u.jam.state.Turning() && a.waited < groove.GestureWait(a.cues) {
 		a.next += groove.GesturePhrase
 		a.waited++
 		return
@@ -162,9 +172,11 @@ func (u *UI) conductTick() {
 	building := u.jam.state.Rising()
 	if u.jam.state.Turning() {
 		building = !building // the wave it has just finished
+	} else if a.cues > 1 { // quicker than the wave, so mix both kinds
+		building = u.jam.rand.IntN(2) == 0
 	}
-	g := groove.PickGesture(u.jam.rand, amount, building)
-	a.gesture, a.drop = &g, a.next+float64(g.Bars+g.Hold)
+	g := groove.PickGesture(u.jam.rand, amount, a.cues, building)
+	a.gesture, a.drop, a.turn = &g, a.next+float64(g.Bars+g.Hold), u.jam.tries
 	u.cue(g.Cue, g.Bars)
 }
 
@@ -186,6 +198,23 @@ func (u *UI) toggleAutoMacros() {
 func (u *UI) toggleAutoConductor() {
 	u.auto.conduct = !u.auto.conduct
 	u.autoChanged("Conductor", u.auto.conduct)
+}
+
+// paceSelect sits beside an Auto button and sets how quick it is.
+func (u *UI) paceSelect(pace *int, changed func()) *widget.Select {
+	names := []string{}
+	for n := range groove.AutoPaces {
+		names = append(names, fmt.Sprintf("×%d", n+1))
+	}
+	s := widget.NewSelect(names, nil)
+	s.PlaceHolder = names[0]
+	s.SetSelectedIndex(*pace - 1)
+	s.OnChanged = func(string) {
+		*pace = s.SelectedIndex() + 1
+		changed()
+		u.saveJamSettings()
+	}
+	return s
 }
 
 func (u *UI) autoChanged(what string, on bool) {
@@ -255,6 +284,8 @@ type jamSettings struct {
 	Amount        string `json:"amount"`
 	AutoMacros    bool   `json:"auto_macros"`
 	AutoConductor bool   `json:"auto_conductor"`
+	MacroPace     int    `json:"auto_macros_pace,omitempty"` // 0 = 1, from before alpha.77
+	ConductorPace int    `json:"auto_conductor_pace,omitempty"`
 	StillMacros   []int  `json:"still_macros,omitempty"`
 	ThemeEvery    int    `json:"theme_every_changes,omitempty"` // 0 = never
 }
@@ -263,7 +294,7 @@ func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.
 
 // loadJamSettings runs while the window is built, before the Perform tab.
 func (u *UI) loadJamSettings() {
-	u.auto.step = -1
+	u.auto.step, u.auto.pace, u.auto.cues = -1, 1, 1
 	u.jam.every, u.jam.state.Amount = 8, groove.JamEvolving
 	data, err := os.ReadFile(u.jamSettingsFile())
 	if os.IsNotExist(err) {
@@ -287,6 +318,7 @@ func (u *UI) loadJamSettings() {
 		u.jam.state.Return = s.ThemeEvery
 	}
 	u.auto.faders, u.auto.conduct = s.AutoMacros, s.AutoConductor
+	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
 	for _, slot := range s.StillMacros {
 		if slot >= 0 && slot < groove.MacroCount {
 			u.auto.still[slot] = true
@@ -299,7 +331,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, ThemeEvery: u.jam.state.Return}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, ThemeEvery: u.jam.state.Return}
 	for slot, still := range u.auto.still {
 		if still {
 			s.StillMacros = append(s.StillMacros, slot)

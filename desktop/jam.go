@@ -30,6 +30,7 @@ type jamMode struct {
 	amount    *widget.Select
 	label     *widget.Label
 	themeNow  *widget.Button
+	tries     int // changes made or tried
 }
 
 // jamLead is how early, in bars, a move is applied so it is in place for the
@@ -275,6 +276,7 @@ func (u *UI) jamTick() {
 }
 
 func (u *UI) jamMove(cue string, bar uint64) {
+	u.jam.tries++
 	preview := u.session.Project.Clone()
 	if u.jam.rand == nil {
 		u.jam.rand = newRand()

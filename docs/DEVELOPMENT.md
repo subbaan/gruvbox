@@ -130,7 +130,9 @@ operations belong in either render loop. Test alignment with
   it. Send session changes to the player with `u.publish`, never
   `player.Publish(u.session.Project)`, or the faders jump back until the next
   step. `heard` is also what to use for anything that keeps what is playing.
-  `TestAutoFadersKeepTheMixSteady` holds the ranges to a 3 dB lift.
+  `TestAutoFadersKeepTheMixSteady` holds the ranges to a 3 dB lift. The pace
+  (1 to `AutoPaces`) multiplies speed and, less, travel; updates per bar grow
+  with it, so a glide always has at least 64 steps.
 - `groove/theme.go` holds what a jam returns to: every track's notes in one
   slot. `Session.Theme` is stored with each undo step, so never change a
   `Theme` in place. `Session.Do` takes edits into it (`follow`): up to
@@ -225,7 +227,7 @@ names a directory:
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
 | `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
-| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log |
+| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and

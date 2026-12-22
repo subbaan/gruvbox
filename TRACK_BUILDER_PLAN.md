@@ -191,3 +191,4 @@ restores it as an undoable edit.
   - Returns do not advance `Moves`, so with 12 or 24 changes a return falls at the start of a build. A return with nothing to bring back is skipped and the change is used for a variation.
   - The theme lives in the undo history. Undoing a hand edit takes it out of the theme, and undoing a jam change leaves the theme alone.
   - Measured in three 160-bar jams: the mix moved 1 dB or less at each of the 9 returns. A return takes 20 to 90 ms to prepare, against 250 ms available at 120 BPM.
+- **2026-12-22 (alpha.77)** User liked alpha.75 and .76 ("this is awesome so far") and asked for a more aggressive Auto, perhaps ×2 to ×4. Each Auto got a pace. It multiplies speed, not depth: travel is already 70% on Wild, so a multiplied depth would pin the faders at their ends. Furthest travel lifts the mix 2.4 dB at most (40 grooves). At ×4 the Conductor first starved Jam of its turns, so it now waits for a Jam change between moves.

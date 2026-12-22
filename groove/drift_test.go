@@ -1,6 +1,7 @@
 package groove
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -18,42 +19,47 @@ func allFaders(on bool) (ready [MacroCount]bool) {
 
 func TestDriftGlidesAFewFadersSmoothly(t *testing.T) {
 	for _, amount := range []JamAmount{JamGentle, JamEvolving, JamWild} {
-		d := Drift{Rand: rand.New(rand.NewPCG(uint64(amount), 9))}
-		var furthest [MacroCount]float64
-		last, still := d.Values(), 0
-		for i := 0; i < 8*600; i++ {
-			d.Advance(1./8, amount, i/384%2 == 0, allFaders(true))
-			values := d.Values()
-			moving := 0
-			for n, v := range values {
-				step := math.Abs(v - last[n])
-				if step > 0 {
-					moving++
+		for pace := 1; pace <= AutoPaces; pace++ {
+			d := Drift{Rand: rand.New(rand.NewPCG(uint64(amount), 9))}
+			travel, name := autoTravel(amount, pace), fmt.Sprintf("%s ×%d", JamAmounts[amount], pace)
+			var furthest [MacroCount]float64
+			last, still, turns := d.Values(), 0, 0
+			for i := 0; i < 8*pace*600; i++ {
+				d.Advance(1./float64(8*pace), amount, pace, i/(384*pace)%2 == 0, allFaders(true))
+				values := d.Values()
+				moving := 0
+				for n, v := range values {
+					step := math.Abs(v - last[n])
+					if step > 0 {
+						moving++
+					}
+					// A glide has at least 64 steps, however far or quick.
+					if step > 2*travel*1.5/64+1e-9 {
+						t.Fatalf("%s: %s jumped by %.1f", name, MacroNames[n], step)
+					}
+					if math.Abs(v) > travel*driftFaders[n].reach+1e-9 || driftFaders[n].dips && v > 0 {
+						t.Fatalf("%s: %s went to %.1f", name, MacroNames[n], v)
+					}
+					furthest[n] = max(furthest[n], math.Abs(v))
 				}
-				// A glide of at least 8 bars, however far, has no jump to hear.
-				if step > 2*driftTravel[amount]*1.5/64+1e-9 {
-					t.Fatalf("%s jumped by %.1f", MacroNames[n], step)
+				turns += moving
+				if moving > autoMoving(amount, pace) {
+					t.Fatalf("%s: %d faders moving at once", name, moving)
 				}
-				if math.Abs(v) > driftTravel[amount]*driftFaders[n].reach+1e-9 || driftFaders[n].dips && v > 0 {
-					t.Fatalf("%s went to %.1f", MacroNames[n], v)
+				if moving == 0 {
+					still++
 				}
-				furthest[n] = max(furthest[n], math.Abs(v))
+				last = values
 			}
-			if moving > driftMoving[amount] {
-				t.Fatalf("%d faders moving at once", moving)
+			for n, v := range furthest {
+				if v < travel*driftFaders[n].reach*.5 {
+					t.Errorf("%s: %s only reached %.1f in 600 bars", name, MacroNames[n], v)
+				}
 			}
-			if moving == 0 {
-				still++
+			if still > 8*pace*60 {
+				t.Errorf("%s: nothing moved for %d of 600 bars", name, still/8/pace)
 			}
-			last = values
-		}
-		for n, v := range furthest {
-			if v < driftTravel[amount]*driftFaders[n].reach*.5 {
-				t.Errorf("%s only reached %.1f in 600 bars", MacroNames[n], v)
-			}
-		}
-		if still > 8*60 {
-			t.Errorf("nothing moved for %d of 600 bars", still/8)
+			t.Logf("%s: travel %.0f%%, %.1f faders moving on average", name, travel, float64(turns)/float64(8*pace*600))
 		}
 	}
 }
@@ -61,7 +67,7 @@ func TestDriftGlidesAFewFadersSmoothly(t *testing.T) {
 func TestDriftEasesHomeAndGivesWay(t *testing.T) {
 	d := Drift{Rand: rand.New(rand.NewPCG(3, 4))}
 	for range 8 * 40 {
-		d.Advance(1./8, JamWild, true, allFaders(true))
+		d.Advance(1./8, JamWild, 1, true, allFaders(true))
 	}
 	values := d.Values()
 	slot := slices.IndexFunc(values[:], func(v float64) bool { return v != 0 })
@@ -76,10 +82,10 @@ func TestDriftEasesHomeAndGivesWay(t *testing.T) {
 		if d.Values()[slot] != 0 {
 			t.Fatal("a taken fader moved before its rest was over")
 		}
-		d.Advance(1./8, JamWild, true, allFaders(true))
+		d.Advance(1./8, JamWild, 1, true, allFaders(true))
 	}
 	for range int(8 * (driftHome + 1)) {
-		d.Advance(1./8, JamWild, true, allFaders(false))
+		d.Advance(1./8, JamWild, 1, true, allFaders(false))
 	}
 	if d.Values() != (MacroValues{}) {
 		t.Fatal("faders did not ease back", d.Values())
@@ -135,7 +141,8 @@ func mixLoudness(p Project) float64 {
 func TestAutoFadersKeepTheMixSteady(t *testing.T) {
 	const grooves = 40
 	type lift struct{ mix, part float64 }
-	var lifts [3][grooves]lift
+	names, travels := append(slices.Clone(JamAmounts), "Furthest"), append(slices.Clone(driftTravel[:]), autoTravel(JamWild, AutoPaces))
+	lifts := make([][grooves]lift, len(travels))
 	var wait sync.WaitGroup
 	slots := make(chan struct{}, 4)
 	for n := range grooves {
@@ -146,7 +153,7 @@ func TestAutoFadersKeepTheMixSteady(t *testing.T) {
 			p, _ := RandomGroove(rand.New(rand.NewPCG(uint64(n), 75)))
 			Balance(&p, func(Track) bool { return true })
 			was := mixLoudness(p)
-			for amount, travel := range driftTravel {
+			for amount, travel := range travels {
 				var values MacroValues
 				for i, f := range driftFaders {
 					if !f.dips {
@@ -172,10 +179,10 @@ func TestAutoFadersKeepTheMixSteady(t *testing.T) {
 		}
 		slices.Sort(mix)
 		slices.Sort(part)
-		t.Logf("%s: mix lift median %.1f, 90%% %.1f, most %.1f dB; one part median %.1f, 90%% %.1f, most %.1f dB", JamAmounts[amount],
+		t.Logf("%s: mix lift median %.1f, 90%% %.1f, most %.1f dB; one part median %.1f, 90%% %.1f, most %.1f dB", names[amount],
 			mix[grooves/2], mix[grooves*9/10], mix[grooves-1], part[grooves/2], part[grooves*9/10], part[grooves-1])
 		if mix[grooves-1] > 3 {
-			t.Errorf("%s: faders lifted a groove by %.1f dB", JamAmounts[amount], mix[grooves-1])
+			t.Errorf("%s: faders lifted a groove by %.1f dB", names[amount], mix[grooves-1])
 		}
 	}
 }
@@ -184,25 +191,38 @@ func TestAutoGesturesSuitTheAmount(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 6))
 	for range 200 {
 		for _, rising := range []bool{true, false} {
-			if g := PickGesture(r, JamGentle, rising); g.Cue == Rise || g.Cue == Break {
+			if g := PickGesture(r, JamGentle, 1+r.IntN(4), rising); g.Cue == Rise || g.Cue == Break {
 				t.Fatal("a gentle move took the kick out")
 			}
 			for _, amount := range []JamAmount{JamEvolving, JamWild} {
-				g := PickGesture(r, amount, rising)
+				g := PickGesture(r, amount, 1+r.IntN(4), rising)
 				if g.Bars < 1 || g.Bars > 16 || g.Hold < 1 || g.Hold > 4 || g.Cue == Drop {
 					t.Fatal(g)
 				}
 			}
 		}
-		if GestureGap(r, JamWild)%GesturePhrase != 0 {
+		if GestureGap(r, JamWild, 1)%GesturePhrase != 0 {
 			t.Fatal("gap is off the phrase")
 		}
 	}
 	mean := func(amount JamAmount) (sum int) {
 		for range 300 {
-			sum += GestureGap(r, amount)
+			sum += GestureGap(r, amount, 1)
 		}
 		return
+	}
+	for pace := 1; pace < AutoPaces; pace++ {
+		slow, quick := 0, 0
+		for range 300 {
+			a, b := GestureGap(r, JamEvolving, pace), GestureGap(r, JamEvolving, pace+1)
+			slow, quick = slow+a, quick+b
+			if b < GesturePhrase || pace+1 < AutoPaces && b < 2*GesturePhrase {
+				t.Fatal("no room left for Jam's own changes", b)
+			}
+		}
+		if quick >= slow {
+			t.Fatalf("×%d is no quicker than ×%d", pace+1, pace)
+		}
 	}
 	if a, b, c := mean(JamGentle), mean(JamEvolving), mean(JamWild); a <= b || b <= c {
 		t.Fatal("gaps", a, b, c)
