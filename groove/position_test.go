@@ -116,3 +116,17 @@ func TestPositionHistoryWrapAndConcurrentAccess(t *testing.T) {
 		t.Fatalf("position publication allocated %v", n)
 	}
 }
+
+func TestBufferedPatternPositionsAcrossBanks(t *testing.T) {
+	v := &voice{}
+	for slot := 0; slot < PatternCount; slot++ {
+		frame := uint64(slot*32 + 1)
+		v.recordPatternPosition(frame, 63-slot, slot)
+		if got := v.patternAt(int64(frame) - 1); got != slot-1 {
+			t.Fatalf("before %s got %d", SlotName(slot), got)
+		}
+		if got := v.patternAt(int64(frame)); got != slot || v.positionAt(int64(frame)) != 63-slot {
+			t.Fatalf("lost buffered position for %s at frame %d", SlotName(slot), frame)
+		}
+	}
+}

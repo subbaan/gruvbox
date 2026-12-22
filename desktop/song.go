@@ -32,12 +32,12 @@ func (u *UI) updatePlaybackLabel() {
 	}
 	state := "Stopped"
 	if u.player.Playing() {
-		state = fmt.Sprintf("Playing %02d", u.player.CurrentPattern()+1)
+		state = "Playing " + groove.SlotName(u.player.CurrentPattern())
 		if section := u.player.SongSection(); section >= 0 {
 			state += fmt.Sprintf(" · Section %02d / bar %d", section+1, u.player.SongBar())
 		}
 		if queued := u.player.QueuedPattern(); queued >= 0 {
-			state += fmt.Sprintf(" → %02d next bar", queued+1)
+			state += " → " + groove.SlotName(queued) + " next bar"
 		}
 	}
 	if running := u.player.RunningPerformance(); running != groove.NoPerformance {

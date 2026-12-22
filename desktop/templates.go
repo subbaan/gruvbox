@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
@@ -64,6 +65,8 @@ func (u *UI) startRandomGroove() {
 // replaceProject swaps in a new project with the editor and playback reset
 // as at launch: stopped, pattern mode, Jam off, first track selected.
 func (u *UI) replaceProject(p groove.Project, info string) {
+	u.releaseEffect()
+	clear(u.surface.pending)
 	u.player.SetPlaying(false)
 	u.player.SetSongMode(false)
 	u.player.StopAudition()
@@ -78,7 +81,9 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 	u.selectedStep, u.page = 0, 0
 	u.sampleViews = map[string]sampleView{}
 	u.grid.drag, u.roll.drag = nil, nil
-	u.jam.on, u.jam.next = false, 0
+	u.player.ResetJamCapture()
+	u.jam.on, u.jam.next, u.jam.cue = false, 0, ""
+	u.jam.state = groove.JamState{Amount: u.jam.state.Amount}
 	u.updateJam()
 	u.player.Publish(p)
 	u.refresh()
@@ -89,10 +94,10 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 // and song. It is one undoable edit; a seeded preview names it first.
 func (u *UI) randomiseGroove() { u.randomiseParts(groove.AllParts) }
 
-var partLabels = map[groove.GroovePart]string{groove.AllParts: "Randomise all", groove.DrumParts: "Randomise drums", groove.SynthParts: "Randomise 303s"}
+var partLabels = map[groove.GroovePart]string{groove.AllParts: "Randomise all", groove.DrumParts: "Randomise drums", groove.SynthParts: "Randomise synths"}
 
 // randomiseParts rerolls the tracks part selects, leaving held tracks (and,
-// for drums or 303s only, the other group) as they are.
+// for drums or synths only, the other group) as they are.
 func (u *UI) randomiseParts(part groove.GroovePart) {
 	u.finishLiveSlider()
 	if groove.RerolledTracks(u.session.Project, part) == 0 {
@@ -105,14 +110,30 @@ func (u *UI) randomiseParts(part groove.GroovePart) {
 	}
 	seed1, seed2 := rand.Uint64(), rand.Uint64()
 	preview := u.session.Project.Clone()
-	info := groove.RandomiseGrooveParts(&preview, rand.New(rand.NewPCG(seed1, seed2)), part)
+	info := u.reroll.Parts(&preview, rand.New(rand.NewPCG(seed1, seed2)), part)
 	u.edit(partLabels[part]+" · "+info, func(p *groove.Project) error {
-		groove.RandomiseGrooveParts(p, rand.New(rand.NewPCG(seed1, seed2)), part)
+		u.reroll.Parts(p, rand.New(rand.NewPCG(seed1, seed2)), part)
 		return nil
 	})
 	u.regenerated = true
 	if strings.HasPrefix(u.session.LastAction, partLabels[part]+" · ") {
 		u.recordGroove(u.session.LastAction)
+	}
+}
+
+// randomiseLineup applies the generated track list as one undoable edit.
+func (u *UI) randomiseLineup() {
+	u.finishLiveSlider()
+	preview := u.session.Project.Clone()
+	info := u.reroll.Lineup(&preview, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	label := "Randomise lineup · " + info
+	u.edit(label, func(p *groove.Project) error {
+		*p = preview
+		return nil
+	})
+	if u.session.LastAction == label {
+		u.regenerated = true
+		u.recordGroove(label)
 	}
 }
 
@@ -122,11 +143,13 @@ func (u *UI) randomiseItems() []*fyne.MenuItem {
 	all.Shortcut = &desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl}
 	drums := fyne.NewMenuItem("Drums only", func() { u.randomiseParts(groove.DrumParts) })
 	drums.Shortcut = &desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}
-	synths := fyne.NewMenuItem("303s only", func() { u.randomiseParts(groove.SynthParts) })
+	synths := fyne.NewMenuItem("Synths only", func() { u.randomiseParts(groove.SynthParts) })
 	synths.Shortcut = &desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl | fyne.KeyModifierAlt}
 	history := fyne.NewMenuItem("Groove history…", u.showHistory)
 	history.Shortcut = &desktop.CustomShortcut{KeyName: fyne.KeyH, Modifier: fyne.KeyModifierControl}
-	return []*fyne.MenuItem{all, drums, synths, fyne.NewMenuItemSeparator(), history}
+	lineup := fyne.NewMenuItem("Randomise lineup", u.randomiseLineup)
+	options := fyne.NewMenuItem("Generation settings…", u.generationSettings)
+	return []*fyne.MenuItem{all, lineup, drums, synths, options, fyne.NewMenuItemSeparator(), history}
 }
 
 func (u *UI) showRandomiseMenu(button fyne.CanvasObject) {
@@ -164,5 +187,45 @@ func (u *UI) addTrackOf(kind groove.Kind) {
 		i, _ := groove.AddTrack(p, kind, rand.New(rand.NewPCG(seed1, seed2)))
 		u.selected = p.Tracks[i].ID
 		return nil
+	})
+}
+
+// Generation settings last for this run. Applying preferences never
+// rerolls by itself, so the performer decides when a groove changes.
+func (u *UI) generationSettings() {
+	o := u.reroll
+	names := []string{"Random style"}
+	for _, style := range groove.GrooveStyles {
+		names = append(names, style.Name)
+	}
+	style := widget.NewSelect(names, nil)
+	style.SetSelectedIndex(0)
+	if o.Style != "" {
+		style.SetSelected(o.Style)
+	}
+	lengths := []int{0, 1, 2, 4}
+	length := widget.NewSelect([]string{"Style length", "1 bar", "2 bars", "4 bars"}, nil)
+	for i, n := range lengths {
+		if n == o.Bars {
+			length.SetSelectedIndex(i)
+		}
+	}
+	check := func(label string, on bool) *widget.Check {
+		c := widget.NewCheck(label, nil)
+		c.SetChecked(on)
+		return c
+	}
+	tempo, swing, key := check("Keep tempo", o.KeepTempo), check("Keep swing", o.KeepSwing), check("Keep key and scale", o.KeepKey)
+	help := widget.NewLabel("Applies to Randomise and lineup changes for this run. Held parts stay protected. Apply keeps the current groove playing.")
+	help.Wrapping = fyne.TextWrapWord
+	u.confirm("Generation settings", "Apply", "Cancel", container.NewVBox(help, container.NewGridWithColumns(2, style, length), tempo, swing, key), func(ok bool) {
+		if !ok {
+			return
+		}
+		u.reroll = groove.RerollOptions{Bars: lengths[length.SelectedIndex()], KeepTempo: tempo.Checked, KeepSwing: swing.Checked, KeepKey: key.Checked}
+		if style.SelectedIndex() > 0 {
+			u.reroll.Style = style.Selected
+		}
+		u.status.SetText("Generation settings · " + style.Selected + " · " + length.Selected)
 	})
 }

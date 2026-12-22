@@ -35,6 +35,9 @@ the session log below.
 
 ## 2. Grow into a track (alpha.43) — done
 
+The original arrangement is recorded below. The alpha.63 session log covers
+the current 14-section arrangement.
+
 From the current pattern (the "peak"), fill the other 7 slots with related
 patterns and lay out a song. One undoable edit; confirm first if any other slot
 or the song already has content. Turns song mode on so Play plays the track.
@@ -160,3 +163,19 @@ restores it as an undoable edit.
   breakdown riser), Jam moves that change pattern length or swing,
   naming/renaming favourites, a ride pattern family for the crash track.
 - **2026-11-07 (alpha.51):** Pattern banks. Grow now writes the other seven pads of the source's bank (`GrowSlots`), and Variation wraps within the bank (`NextInBank`). See `PATTERN_BANKS_PLAN.md`.
+
+- **Alpha.63:** The Randomise menu adds **Randomise lineup**. It replaces
+  tracks exclusive to the current slot, with chances for additional synth
+  voices including Duals in different roles. Held tracks, sampler tracks,
+  tracks with edits elsewhere, and tracks referenced by song mute overrides
+  are kept intact. Ctrl+R still rerolls within the existing lineup.
+- **Alpha.63:** Grow uses the same seven pads for a 14-section song. Intro
+  and Build introduce layers via section mutes, Rebuild and Riser 2 drop
+  the kick when other parts are available, and Outro and Outro tail strip
+  back to percussion. The source is the first drop. The second varies
+  the synths and hats and adds a downbeat crash if one is available.
+  Risers share a length of one to four bars within the 64-step limit of
+  the finest audible grid and cut triggers together before each drop.
+- **2026-12-19 (alpha.64)** Manual layer changes, downbeat publication, generation preferences and full lineup recall. See the development guide for the new Jam controls.
+- **2026-12-20 (alpha.65)** Live mutes use beat deadlines. Drop returns only unheld Jam mutes. See docs/DEVELOPMENT.md for routing and capture boundaries.
+- **2026-12-20 (alpha.66)** Conductor gestures run on downbeats and pause automatic Jam. Keep last records the bar transforms. Manual Jam and mute edits remain undoable.

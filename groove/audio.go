@@ -32,6 +32,10 @@ type monoVoice interface {
 // voice is owned exclusively by Render. Control code may retain its pointer,
 // but only reads the published atomic playback position.
 type voice struct {
+	sampleLFOs       [2]*dsp.LFO
+	routes           [2]trackRoute
+	routed           bool
+	controlFrame     uint8
 	gateRemaining    int
 	kind             Kind
 	acid             *synth.TB303
@@ -58,6 +62,8 @@ type playTrack struct {
 	effects             []preparedEffect
 }
 type playback struct {
+	atBeat       uint64 // zero for a normal block-boundary edit
+	jam          *jamSource
 	project      Project
 	tracks       []playTrack // Audio-owned current bank.
 	live         []playTrack
@@ -68,6 +74,9 @@ type playback struct {
 // Player prepares immutable projects and voices outside the callback. Atomic
 // publication adopts the newest prepared state only at the next audio block.
 type Player struct {
+	conductor                                                 conductor
+	bus                                                       *liveBus
+	roll                                                      atomic.Pointer[jamRoll]
 	performanceGeneration                                     atomic.Uint64
 	performancePending                                        atomic.Pointer[performanceTake]
 	performanceVisible                                        atomic.Pointer[performanceTake]
@@ -112,8 +121,19 @@ func NewPlayer() *Player {
 	p.currentBar.Store(1)
 	return p
 }
-func (p *Player) Publish(project Project) {
-	state := &playback{project: project.Clone(), liveRevision: 1}
+func (p *Player) Publish(project Project) { p.PublishAtBar(project, 0) }
+
+// PublishAtBar prepares a Jam edit on the control thread. A subsequent
+// edit includes this one, so keep its deadline until Render takes it.
+func (p *Player) PublishAtBar(project Project, bar uint64) {
+	p.PublishAtBeat(project, bar*4)
+}
+func (p *Player) PublishAtBeat(project Project, beat uint64) {
+	if next := p.pending.Load(); beat == 0 && next != nil && p.Playing() && !p.restart.Load() {
+		beat = next.atBeat
+	}
+	state := &playback{atBeat: beat, project: project.Clone(), liveRevision: 1}
+	state.jam = prepareJamSource(state.project)
 	if previous := p.prepared; previous != nil {
 		state.liveRevision = previous.liveRevision
 		changed := project.Pattern != previous.project.Pattern || len(project.Tracks) != len(previous.project.Tracks)
@@ -137,6 +157,8 @@ func (p *Player) Publish(project Project) {
 			v = &voice{kind: t.Kind}
 			v.position.Store(-1)
 			switch t.Kind {
+			case Sampler:
+				v.sampleLFOs = [2]*dsp.LFO{dsp.NewLFO(SampleRate), dsp.NewLFO(SampleRate)}
 			case Acid:
 				v.acid = synth.NewTB303(SampleRate, BlockSize)
 			case Dual:
@@ -230,6 +252,9 @@ func (p *Player) Position(id string) int {
 func (p *Player) Playing() bool { return p.playing.Load() }
 func (p *Player) SetPlaying(playing bool) {
 	if !playing {
+		p.CancelConductor()
+		p.conductor.visible.Store(nil)
+		p.HoldEffect(Dry)
 		p.CancelPerformance()
 		p.performanceVisible.Store(nil)
 		p.restart.Store(true)
@@ -275,7 +300,7 @@ func (v *voice) reset() {
 		v.drum.Reset()
 	}
 }
-func (v *voice) parameter(id string, value float64) {
+func (v *voice) setParameter(id string, value float64) {
 	if v.mono != nil {
 		v.mono.SetParameter(id, value)
 		return
@@ -417,24 +442,42 @@ func (v *voice) parameter(id string, value float64) {
 // bus (make-up gain and limiter), delayed by masterLatency frames.
 func (p *Player) Render(output []float32) {
 	p.renderMix(output)
+	if p.bus != nil && p.wasPlaying && p.active != nil {
+		p.bus.process(output, p.active.project.BPM)
+	}
 	p.master.process(output)
+	if p.bus != nil && p.wasPlaying {
+		p.bus.measure(output)
+	}
+}
+
+func (p *Player) adoptPlayback(next *playback, restart bool) {
+	reset := restart || p.active == nil
+	p.remapSong(next.project)
+	previous := p.active
+	p.active = next
+	if !reset {
+		p.adoptTrackBank(previous)
+	}
+	p.adoptTransport(reset)
+	p.configureTracks(reset, reset)
 }
 
 // renderMix sums the tracks and any audition before the master bus.
 func (p *Player) renderMix(output []float32) {
+	p.renderTracks(output, nil)
+}
+
+func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 	firstFrame := p.renderedFrames
 	p.renderedFrames += uint64(len(output) / 2)
 	restart := p.restart.Swap(false)
-	if next := p.pending.Swap(nil); next != nil {
-		reset := restart || p.active == nil
-		p.remapSong(next.project)
-		previous := p.active
-		p.active = next
-		if !reset {
-			p.adoptTrackBank(previous)
-		}
-		p.adoptTransport(reset)
-		p.configureTracks(reset, reset)
+	if restart && p.bus != nil {
+		p.bus.reset()
+	}
+	next := p.pending.Load()
+	if next != nil && (restart || !p.wasPlaying || !p.Playing() || next.atBeat <= p.barsPlayed*4+uint64(max(0, p.barPhase+1e-10))) && p.pending.CompareAndSwap(next, nil) {
+		p.adoptPlayback(next, restart)
 	} else if restart && p.active != nil {
 		p.beginTransport(false)
 		for i := range p.active.tracks {
@@ -463,12 +506,29 @@ func (p *Player) renderMix(output []float32) {
 	if !p.wasPlaying {
 		p.beginTransport(p.songMode.Load())
 	}
+	if !p.wasPlaying || restart {
+		p.jamDownbeat(true)
+	}
 	p.wasPlaying = true
 	project := &p.active.project
+	// Check the atomic queue at beat edges, including edges inside a block.
+	edge := int(p.barPhase) + 1
+	if p.barPhase >= 4-1e-10 {
+		edge = 4
+	}
 	for frame := 0; frame < len(output)/2; frame++ {
-		if p.barPhase >= 4-1e-10 {
-			p.barPhase -= 4
-			p.advanceBar()
+		if p.barPhase >= float64(edge)-1e-10 {
+			if next := p.pending.Load(); next != nil && next.atBeat > 0 && next.atBeat <= p.barsPlayed*4+uint64(edge) && p.pending.CompareAndSwap(next, nil) {
+				p.adoptPlayback(next, false)
+				project = &p.active.project
+			}
+			if edge == 4 {
+				p.barPhase -= 4
+				p.advanceBar()
+				edge = 1
+			} else {
+				edge++
+			}
 		}
 		for i := range p.active.tracks {
 			t := &p.active.tracks[i]
@@ -483,10 +543,15 @@ func (p *Player) renderMix(output []float32) {
 				}
 				index := int(v.tick % uint64(len(pattern.Steps)))
 				step := &pattern.Steps[index]
+				var altered Step
+				if f := p.conductor.frame; f != nil && !t.track.Hold {
+					altered = f.step(t.track.Kind, *step, int(v.tick), pattern.Resolution)
+					step = &altered
+				}
 				v.position.Store(int32(index))
 				v.recordPatternPosition(firstFrame+uint64(frame), index, p.renderPattern)
 				for id, value := range t.track.Parameters {
-					v.parameter(id, value)
+					v.parameter(id, p.conductor.parameter(t, id, value))
 				}
 				t.resolution = pattern.Resolution
 				t.effectParameters(project.BPM)
@@ -548,6 +613,9 @@ func (p *Player) renderMix(output []float32) {
 			}
 			v.phase--
 			left, right := t.renderSample()
+			if stems != nil {
+				stems[i][frame*2], stems[i][frame*2+1] = left, right
+			}
 			output[frame*2] += left
 			output[frame*2+1] += right
 		}

@@ -32,7 +32,19 @@ func (p *Player) BarClock() float64 {
 	return float64(v>>16) + float64(v&65535)/65536
 }
 
+// AudibleBarClock is for the visual beat strip only. Subtract the source
+// queue at the current tempo, leaving the render clock for scheduling.
+func (p *Player) AudibleBarClock(bpm float64) float64 {
+	clock := p.BarClock()
+	if p.device == nil {
+		return clock
+	}
+	frames := p.device.BufferedSize()/4 + masterLatency
+	return max(0, clock-float64(frames)*bpm/(SampleRate*240))
+}
+
 func (p *Player) beginTransport(song bool) {
+	p.conductor.reset()
 	p.barsPlayed = 0
 	p.barClock.Store(0)
 	p.performance = nil
@@ -118,7 +130,7 @@ func (p *Player) configureTracks(resetVoice, resetFX bool) {
 			t.voice.reset()
 		}
 		for id, value := range t.track.Parameters {
-			t.voice.parameter(id, value)
+			t.voice.parameter(id, p.conductor.parameter(t, id, value))
 		}
 		t.resolution = p.performancePattern(t).Resolution
 		t.voice.modulation(t.track, p.active.project.BPM, t.resolution)
@@ -211,7 +223,9 @@ func (p *Player) advanceBar() {
 		p.sectionMutes = song[p.sectionIndex].Mutes
 	}
 	p.applySectionMix()
+	p.conductor.advance(p.playingSong)
 	p.advancePerformance()
+	p.jamDownbeat(false)
 	p.publishTransport()
 }
 

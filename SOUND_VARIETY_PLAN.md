@@ -303,8 +303,7 @@ now renders 8 bars with the length in the file name.
 
 ## Next up
 
-Nothing planned. Ideas if the user asks: oscillator sync; raising the
-minimum phrase `Movement` if lines feel static.
+Possible follow-up: add density and movement controls to generation settings.
 
 ## Session log
 
@@ -436,3 +435,6 @@ minimum phrase `Movement` if lines feel static.
     ratio, exp(±4·share). Same number of random draws, so seeds hold.
   - Listening: `GRUVBOX_MONO_WAVS=<dir> go test ./groove -run
     TestWriteMonoPartSamples`.
+- **2026-12-19 (alpha.64)** RerollOptions handles style, length and independent locks. The zero value preserves the existing seeded paths.
+- **2026-12-20 (alpha.65)** Added a live master bus before the limiter. Gesture state belongs to Render. Effect requests and the output meter are atomic.
+- **2026-12-20 (alpha.66)** Conductor shapes live triggers and synth cutoffs. Stem export taps stereo track output before master processing.

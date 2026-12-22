@@ -641,3 +641,48 @@ func parameterName(kind Kind, id string) string {
 	}
 	return id
 }
+
+// JamLayer makes one deliberate change in density. Only restore tracks
+// dropped by Jam, and never take away the last sounding part or the kick.
+func JamLayer(p *Project, r *rand.Rand, state *JamState, add bool) string {
+	if state.Dropped == nil {
+		state.Dropped = map[string]bool{}
+	}
+	slot := p.Pattern
+	solo := false
+	for _, t := range p.Tracks {
+		solo = solo || t.Solo
+	}
+	audible := func(t Track) bool { return (!solo || t.Solo) && !t.Mute && hasNotes(t.Patterns[slot]) }
+	if add {
+		state.Moves = 0
+		if t := jamPick(p, r, state, func(t Track) bool {
+			return state.Dropped[t.ID] && t.Mute && (!solo || t.Solo) && hasNotes(t.Patterns[slot])
+		}); t != nil {
+			t.Mute = false
+			delete(state.Dropped, t.ID)
+			return "brought back " + t.Name
+		}
+		if !solo {
+			return jamBringIn(p, r, state)
+		}
+		return ""
+	}
+	sounding := 0
+	for _, t := range p.Tracks {
+		if audible(t) {
+			sounding++
+		}
+	}
+	if sounding < 2 {
+		return ""
+	}
+	t := jamPick(p, r, state, func(t Track) bool { return audible(t) && t.Kind != Kick })
+	if t == nil {
+		return ""
+	}
+	state.Moves = jamWave / 2
+	t.Mute = true
+	state.Dropped[t.ID] = true
+	return "dropped " + t.Name
+}

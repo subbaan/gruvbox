@@ -86,6 +86,10 @@ func TestStepPagesFollowPatternLength(t *testing.T) {
 	if u.pageCount != 3 || !u.pageButtons[2].Visible() || u.pageButtons[3].Visible() {
 		t.Fatalf("40 steps should show 3 pages, got %d", u.pageCount)
 	}
+	last := u.pageButtons[2]
+	if last.Size().Height == 0 || fyne.CurrentApp().Driver().AbsolutePositionForObject(last).X+last.Size().Width > fyne.CurrentApp().Driver().AbsolutePositionForObject(u.sidePane).X {
+		t.Fatal("new page overlaps inspector")
+	}
 	u.key(fyne.KeyRightBracket)
 	u.key(fyne.KeyRightBracket)
 	u.key(fyne.KeyRightBracket)
@@ -246,9 +250,23 @@ func TestScreenshots(t *testing.T) {
 	u.modals["Grow into a track"].finish(true)
 	shot("grow-song")
 	u.editorTabs.SelectIndex(4)
+	u.setSongMode(false)
+	u.togglePlay()
+	u.cueConductor(groove.Rise)
+	for range 360 {
+		u.player.Render(block[:])
+	}
 	u.setJam(true)
+	u.jamTick()
+	u.cueMute(u.session.Project.Tracks[4].ID)
+	u.drawLiveClock()
+	u.syncConductor()
 	shot("jam")
+	u.mapMacro(0)
+	shot("map-macro")
+	u.modals["Map Brightness"].Close()
 	u.setJam(false)
+	u.togglePlay()
 	u.editorTabs.SelectIndex(0)
 	u.randomiseGroove()
 	u.randomiseParts(groove.DrumParts)

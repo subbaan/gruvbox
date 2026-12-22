@@ -155,14 +155,24 @@ type Pattern struct {
 	Resolution int         `json:"resolution,omitempty"` // see Steps
 	State      *TrackState `json:"state,omitempty"`
 }
+
+// MacroRoute uses one of the eight Perform faders. Depth is a signed
+// fraction of the destination range for a full travel from centre.
+type MacroRoute struct {
+	Slot   int     `json:"slot"`
+	Target string  `json:"target"`
+	Depth  float64 `json:"depth"`
+}
+
 type Track struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Kind   Kind   `json:"kind"`
-	Colour int    `json:"colour_slot"`
-	Mute   bool   `json:"mute"`
-	Solo   bool   `json:"solo"`
-	Hold   bool   `json:"hold,omitempty"` // kept by Randomise all
+	Routes []MacroRoute `json:"macro_routes,omitempty"`
+	ID     string       `json:"id"`
+	Name   string       `json:"name"`
+	Kind   Kind         `json:"kind"`
+	Colour int          `json:"colour_slot"`
+	Mute   bool         `json:"mute"`
+	Solo   bool         `json:"solo"`
+	Hold   bool         `json:"hold,omitempty"` // kept by Randomise all
 	// Role is a synth's part in its groove ("lead", "second", "bass",
 	// "pad", "counter", "stab", "layer"); "" until a groove or Fit gives it one.
 	Role            string             `json:"role,omitempty"`
@@ -267,6 +277,9 @@ func (p Project) Clone() Project {
 	q.Tracks = make([]Track, len(p.Tracks))
 	for i, t := range p.Tracks {
 		q.Tracks[i] = t
+		if t.Routes != nil {
+			q.Tracks[i].Routes = append([]MacroRoute{}, t.Routes...)
+		}
 		q.Tracks[i].Parameters = cloneMap(t.Parameters)
 		if t.Effects != nil {
 			q.Tracks[i].Effects = make([]Effect, len(t.Effects))
@@ -319,6 +332,11 @@ func (p Project) Validate() error {
 			return fmt.Errorf("track IDs must be unique and nonempty")
 		}
 		ids[t.ID] = true
+		for _, route := range t.Routes {
+			if route.Slot < 0 || route.Slot >= 8 || route.Target == "" || !inRange(route.Depth, -1, 1) {
+				return fmt.Errorf("invalid macro route on %s", t.Name)
+			}
+		}
 		if t.Colour < 0 || t.Colour >= 8 || len(t.Patterns) != PatternCount {
 			return fmt.Errorf("invalid track %q", t.Name)
 		}
@@ -392,6 +410,11 @@ func (s *Session) Do(label string, edit func(*Project) error) error {
 	}
 	if err := next.Validate(); err != nil {
 		return err
+	}
+	if size := sampleBytes(next); size > 0 && size > sampleBytes(s.Project) {
+		if err := checkSampleBudget(next, size); err != nil {
+			return err
+		}
 	}
 	if reflect.DeepEqual(next, s.Project) {
 		return nil

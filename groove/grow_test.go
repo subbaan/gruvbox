@@ -63,18 +63,18 @@ func TestGrowLaysOutAPlayableSong(t *testing.T) {
 			names = append(names, s.Name)
 			bars += s.Repeats
 		}
-		want := []string{"Intro", "Build", "Riser", "Peak", "Fill", "Breakdown", "Riser", "Peak 2", "Fill", "Outro"}
+		want := []string{"Intro", "Groove in", "Build", "Build layers", "Riser", "Drop", "Fill", "Breakdown", "Rebuild", "Riser 2", "Drop 2", "Fill 2", "Outro", "Outro tail"}
 		if !reflect.DeepEqual(names, want) {
 			t.Fatalf("sections %v", names)
 		}
-		if p.Song[3].Pattern != 2 || p.Song[0].Pattern != slots[growIntro] || p.Song[9].Pattern != slots[growIntro] || p.Song[2].Pattern != p.Song[6].Pattern {
+		if p.Song[5].Pattern != 2 || p.Song[0].Pattern != slots[growIntro] || p.Song[13].Pattern != slots[growIntro] || p.Song[4].Pattern != p.Song[9].Pattern {
 			t.Fatal("sections point at the wrong patterns")
 		}
 		// Each peak plus its fill is a whole number of 16-bar phrases.
-		if (p.Song[3].Repeats+p.Song[4].Repeats)%16 != 0 || p.Song[4].Repeats != 1 {
-			t.Fatalf("peak %d + fill %d", p.Song[3].Repeats, p.Song[4].Repeats)
+		if (p.Song[5].Repeats+p.Song[6].Repeats)%16 != 0 || p.Song[6].Repeats != 1 {
+			t.Fatalf("peak %d + fill %d", p.Song[5].Repeats, p.Song[6].Repeats)
 		}
-		if full && bars < 120 || !full && (bars < 60 || bars > 80) {
+		if bars != GrowBars(p, full) {
 			t.Fatalf("%d bars (full %v)", bars, full)
 		}
 		for _, slot := range slots {
@@ -236,6 +236,43 @@ func TestGrowHandlesThinProjects(t *testing.T) {
 	e.Pattern = 5
 	if _, err := GrowTrack(&e, rand.New(rand.NewPCG(1, 2)), false); err == nil {
 		t.Fatal("grew an empty pattern")
+	}
+}
+
+func TestGrowRisersAlignAcrossResolutionsAndDropsRestoreTheMix(t *testing.T) {
+	p := NewProject()
+	kick, hat := &p.Tracks[2], &p.Tracks[4]
+	kick.Patterns[0].Steps[0].Active = true
+	hat.Patterns[0].Resolution = 64
+	hat.Patterns[0].Steps[0].Active = true
+	if _, err := GrowTrack(&p, rand.New(rand.NewPCG(1, 2)), false); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range []int{4, 9} {
+		s := p.Song[i]
+		if s.Repeats != 1 {
+			t.Fatalf("%s repeats for %d bars", s.Name, s.Repeats)
+		}
+		for _, track := range p.Tracks {
+			pattern := track.Patterns[s.Pattern]
+			if len(pattern.Steps) != pattern.Resolution {
+				t.Fatalf("%s riser is out of phase", track.Name)
+			}
+			for _, step := range pattern.Steps[len(pattern.Steps)-pattern.Resolution/8:] {
+				if step.Active {
+					t.Fatalf("%s triggers during the gap before %s", track.Name, p.Song[i+1].Name)
+				}
+			}
+		}
+		if len(p.Song[i+1].Mutes) != 0 {
+			t.Fatal("drop does not restore the normal mix")
+		}
+	}
+	if !p.Song[9].Mutes[kick.ID] || p.Song[4].Mutes[kick.ID] {
+		t.Fatal("the kick should sit out the second riser only")
+	}
+	if !p.Song[0].Mutes[hat.ID] || p.Song[1].Mutes[hat.ID] {
+		t.Fatal("the hats should enter after the opening")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 )
 
@@ -27,8 +28,9 @@ const (
 // GrowRoleNames names the derived slots, in growIntro… order.
 var GrowRoleNames = [growSlots]string{"Intro", "Build", "Riser", "Fill", "Breakdown", "Peak 2", "Fill 2"}
 
-// riserBars is the riser's length; patterns hold at most four bars.
-const riserBars = 4
+// maxRiserBars is the longest build before a drop. Finer grids have
+// fewer bars available within the 64-step limit.
+const maxRiserBars = 4
 
 // GrowSlots returns the slots Grow writes, in growIntro… order: the other
 // pads of the source's bank, lowest first. Each bank can hold one song.
@@ -98,20 +100,17 @@ func GrowTrack(p *Project, r *rand.Rand, full bool) (string, error) {
 	if source < 0 || source >= PatternCount || PatternEmpty(*p, source) {
 		return "", fmt.Errorf("make or randomise a groove in this pattern first")
 	}
-	audible := false
-	for _, t := range p.Tracks {
-		audible = audible || hasNotes(t.Patterns[source])
-	}
-	if !audible {
-		return "", fmt.Errorf("this pattern has no notes to grow from")
+	if silent(*p, source) {
+		return "", fmt.Errorf("this pattern has no unmuted notes to grow from")
 	}
 	slots := GrowSlots(source)
-	g := grower{p: p, r: r, source: source, roller: rollTrack(*p, source), fillTrack: fillTrack(*p, source), lead: leadSynth(*p, source)}
-	peak := 16
-	long := 8
-	if full {
-		peak, long = 32, 16
+	g := grower{
+		p: p, r: r, source: source, solo: hasSolo(*p, source),
+		roller: rollTrack(*p), fillTrack: fillTrack(*p),
+		lead: leadSynth(*p, source), crash: firstOf(*p, Crash),
 	}
+	g.riserBars = growRiserBars(*p, g.roller)
+	peak, long := growLengths(full)
 	for i := range p.Tracks {
 		t := &p.Tracks[i]
 		src := t.Patterns[source]
@@ -129,41 +128,24 @@ func GrowTrack(p *Project, r *rand.Rand, full bool) (string, error) {
 	}
 	// A slot that came out silent (say, an intro for a project with no kick
 	// or hats) plays a quieter copy of the build instead.
-	for _, role := range []int{growIntro, growBuild, growBreakdown} {
-		if silent(*p, slots[role]) {
-			for i := range p.Tracks {
-				t := &p.Tracks[i]
-				pattern := clonePattern(t.Patterns[slots[growBuild]])
-				if silent(*p, slots[growBuild]) {
-					pattern = clonePattern(t.Patterns[source])
-				}
-				for n := range pattern.Steps {
-					pattern.Steps[n].Velocity *= .7
-				}
-				t.Patterns[slots[role]] = pattern
+	for _, role := range []int{growBuild, growIntro, growBreakdown} {
+		if !silent(*p, slots[role]) {
+			continue
+		}
+		fallback := slots[growBuild]
+		if silent(*p, fallback) {
+			fallback = source
+		}
+		for i := range p.Tracks {
+			t := &p.Tracks[i]
+			pattern := clonePattern(t.Patterns[fallback])
+			for n := range pattern.Steps {
+				pattern.Steps[n].Velocity *= .7
 			}
+			t.Patterns[slots[role]] = pattern
 		}
 	}
-	section := func(role int, name string, bars int) SongSection {
-		s := NewSongSection(source)
-		if role >= 0 {
-			s.Pattern = slots[role]
-		}
-		s.Name, s.Repeats = name, bars
-		return s
-	}
-	p.Song = []SongSection{
-		section(growIntro, "Intro", long),
-		section(growBuild, "Build", long),
-		section(growRiser, "Riser", riserBars),
-		section(-1, "Peak", peak-1),
-		section(growFill, "Fill", 1),
-		section(growBreakdown, "Breakdown", long),
-		section(growRiser, "Riser", riserBars),
-		section(growPeak2, "Peak 2", peak-1),
-		section(growFill2, "Fill", 1),
-		section(growIntro, "Outro", long),
-	}
+	p.Song = g.arrange(slots, peak, long)
 	bars := 0
 	for _, s := range p.Song {
 		bars += s.Repeats
@@ -177,10 +159,66 @@ func GrowTrack(p *Project, r *rand.Rand, full bool) (string, error) {
 }
 
 type grower struct {
-	p                       *Project
-	r                       *rand.Rand
-	source                  int
-	roller, fillTrack, lead string // track IDs; "" when absent
+	p                              *Project
+	r                              *rand.Rand
+	source                         int
+	riserBars                      int
+	solo                           bool
+	roller, fillTrack, lead, crash string // track IDs; "" when absent
+}
+
+func (g grower) arrange(slots []int, peak, long int) []SongSection {
+	section := func(role int, name string, bars int) SongSection {
+		s := NewSongSection(g.source)
+		if role >= 0 {
+			s.Pattern = slots[role]
+		}
+		s.Name, s.Repeats = name, bars
+		return s
+	}
+	kickOnly := func(t Track) bool { return t.Kind == Kick }
+	withoutKick := func(t Track) bool { return t.Kind != Kick }
+	mainParts := func(t Track) bool {
+		return t.ID == g.lead || t.Kind == Kick || t.Kind == ClosedHat
+	}
+	drums := func(t Track) bool { return !t.Kind.synthPart() && t.Kind != Sampler }
+	half := long / 2
+	return []SongSection{
+		g.sectionMix(section(growIntro, "Intro", half), kickOnly),
+		section(growIntro, "Groove in", half),
+		g.sectionMix(section(growBuild, "Build", half), mainParts),
+		section(growBuild, "Build layers", half),
+		section(growRiser, "Riser", g.riserBars),
+		section(-1, "Drop", peak-1),
+		section(growFill, "Fill", 1),
+		section(growBreakdown, "Breakdown", half),
+		g.sectionMix(section(growBuild, "Rebuild", half), withoutKick),
+		g.sectionMix(section(growRiser, "Riser 2", g.riserBars), withoutKick),
+		section(growPeak2, "Drop 2", peak-1),
+		section(growFill2, "Fill 2", 1),
+		g.sectionMix(section(growBuild, "Outro", half), drums),
+		g.sectionMix(section(growIntro, "Outro tail", half), kickOnly),
+	}
+}
+
+// sectionMix applies a thinner mix when at least one retained part plays.
+func (g grower) sectionMix(s SongSection, keep func(Track) bool) SongSection {
+	mutes := map[string]bool{}
+	playing := false
+	for _, t := range g.p.Tracks {
+		if !audibleTrack(t, s.Pattern, g.solo) || !hasNotes(t.Patterns[s.Pattern]) {
+			continue
+		}
+		if keep(t) {
+			playing = true
+		} else {
+			mutes[t.ID] = true
+		}
+	}
+	if playing && len(mutes) > 0 {
+		s.Mutes = mutes
+	}
+	return s
 }
 
 // sound is the sound the source slot plays: its stored state, else the
@@ -197,27 +235,65 @@ func hasNotes(p Pattern) bool {
 	}
 	return false
 }
+func hasSolo(p Project, slot int) bool {
+	return slices.ContainsFunc(p.Tracks, func(t Track) bool {
+		return withTrackState(t, t.Patterns[slot].State).Solo
+	})
+}
+
+func audibleTrack(t Track, slot int, solo bool) bool {
+	t = withTrackState(t, t.Patterns[slot].State)
+	return !t.Mute && (!solo || t.Solo)
+}
+
 func silent(p Project, slot int) bool {
+	solo := hasSolo(p, slot)
 	for _, t := range p.Tracks {
-		if hasNotes(t.Patterns[slot]) && !t.Mute {
+		if audibleTrack(t, slot, solo) && hasNotes(t.Patterns[slot]) {
 			return false
 		}
 	}
 	return true
 }
 
+func growRiserBars(p Project, roller string) int {
+	bars := maxRiserBars
+	solo := hasSolo(p, p.Pattern)
+	for _, t := range p.Tracks {
+		src := t.Patterns[p.Pattern]
+		if audibleTrack(t, p.Pattern, solo) && (hasNotes(src) || t.ID == roller) {
+			bars = min(bars, 64/src.Resolution)
+		}
+	}
+	return bars
+}
+
+// GrowBars is the length of the generated song in 4/4 bars.
+func GrowBars(p Project, full bool) int {
+	peak, long := growLengths(full)
+	return 2*peak + 4*long + 2*growRiserBars(p, rollTrack(p))
+}
+
+func growLengths(full bool) (peak, long int) {
+	if full {
+		return 32, 16
+	}
+	return 16, 8
+}
+
 // rollTrack picks the drum that plays the riser's roll; fillTrack the one
 // that plays the fill at the end of a peak.
-func rollTrack(p Project, source int) string {
-	return firstOf(p, source, Snare, Clap, Rimshot, Tom)
+func rollTrack(p Project) string {
+	return firstOf(p, Snare, Clap, Rimshot, Tom, ClosedHat, OpenHat)
 }
-func fillTrack(p Project, source int) string {
-	return firstOf(p, source, Tom, Snare, Clap, Rimshot)
+func fillTrack(p Project) string {
+	return firstOf(p, Tom, Snare, Clap, Rimshot)
 }
-func firstOf(p Project, source int, kinds ...Kind) string {
+func firstOf(p Project, kinds ...Kind) string {
+	solo := hasSolo(p, p.Pattern)
 	for _, kind := range kinds {
 		for _, t := range p.Tracks {
-			if t.Kind == kind && !t.Mute {
+			if t.Kind == kind && audibleTrack(t, p.Pattern, solo) {
 				return t.ID
 			}
 		}
@@ -227,8 +303,9 @@ func firstOf(p Project, source int, kinds ...Kind) string {
 
 // leadSynth is the first synth with notes; it alone plays the breakdown.
 func leadSynth(p Project, source int) string {
+	solo := hasSolo(p, source)
 	for _, t := range p.Tracks {
-		if partOf(t.Kind) == partSynth && !t.Mute && hasNotes(t.Patterns[source]) {
+		if t.Kind.synthPart() && audibleTrack(t, source, solo) && hasNotes(t.Patterns[source]) {
 			return t.ID
 		}
 	}
@@ -324,10 +401,10 @@ func (g grower) build(t Track, src Pattern, base Track) Pattern {
 	return clonePattern(src)
 }
 
-// riser: four bars, the roll track rolling faster and louder, synths opening
-// from closed to a little past the peak's cutoff, the kick out on the last beat.
+// riser: an accelerating roll and opening filters lead to a shared
+// breath before the drop. The kick steps out first.
 func (g grower) riser(t Track, src Pattern, base Track) Pattern {
-	n := min(64, riserBars*max(1, src.Resolution))
+	n := min(64, g.riserBars*src.Resolution)
 	result := tiled(src, n)
 	beat := max(1, src.Resolution/4)
 	bar := max(1, src.Resolution)
@@ -335,7 +412,7 @@ func (g grower) riser(t Track, src Pattern, base Track) Pattern {
 	case t.ID == g.roller:
 		for i := range result.Steps {
 			stage := 4 * i / n // quarters, eighths, sixteenths, sixteenths
-			every := []int{beat, max(1, beat/2), max(1, beat/4), max(1, beat/4)}[stage]
+			every := [4]int{beat, max(1, beat/2), max(1, beat/4), max(1, beat/8)}[stage]
 			step := DefaultStep()
 			step.Active = i%every == 0
 			step.Velocity = .35 + .65*math.Pow(float64(i)/float64(n-1), 1.3)
@@ -345,7 +422,6 @@ func (g grower) riser(t Track, src Pattern, base Track) Pattern {
 			}
 			result.Steps[i] = step
 		}
-		result.Steps[n-1].Active = false // a breath before the drop
 	case partOf(t.Kind) == partBackbeat:
 		// Other snares and claps hold back in the last bar.
 		for i := n - bar; i < n; i++ {
@@ -363,6 +439,25 @@ func (g grower) riser(t Track, src Pattern, base Track) Pattern {
 			x := float64(i) / float64(n-1)
 			return low + (high-low)*math.Pow(x, 1.6)
 		})
+	case partOf(t.Kind) == partHat && hasNotes(src):
+		for i := n / 2; i < n; i += max(1, beat/2) {
+			if !result.Steps[i].Active {
+				step := DefaultStep()
+				step.Active, step.Velocity = true, .4+.35*float64(i)/float64(n)
+				result.Steps[i] = step
+			}
+		}
+	}
+	cut := n - max(1, beat/2)
+	trim := t.Kind.synthPart() || t.Kind == Sampler
+	for i := range result.Steps {
+		step := &result.Steps[i]
+		if i >= cut {
+			step.Active = false
+		} else if trim && step.GateSteps() > cut-i {
+			step.Length = cut - i
+			step.Slide = false
+		}
 	}
 	return result
 }
@@ -435,7 +530,7 @@ func (g grower) breakdown(t Track, src Pattern, base Track) Pattern {
 		}
 		return result
 	case partCrash:
-		result := emptied(tiled(src, min(64, riserBars*max(1, src.Resolution))))
+		result := emptied(tiled(src, min(64, maxRiserBars*src.Resolution)))
 		result.Steps[0].Active = true
 		result.Steps[0].Velocity = .8
 		return result
@@ -491,6 +586,12 @@ func (g grower) peak2(t Track, src Pattern, base Track) Pattern {
 				result.Steps[i].Velocity = .3 + .15*g.r.Float64()
 				result.Steps[i].Probability = 1
 			}
+		}
+	case partCrash:
+		if t.ID == g.crash {
+			result = emptied(tiled(src, min(64, maxRiserBars*src.Resolution)))
+			result.Steps[0].Active = true
+			result.Steps[0].Velocity = .9
 		}
 	}
 	return result

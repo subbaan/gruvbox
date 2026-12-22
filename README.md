@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.62
+Version: 3.0.0-alpha.69
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -72,10 +72,11 @@ Projects, sounds, themes and settings live in `~/Documents/gruvbox`.
 
 1. **Space** plays the groove Gruvbox started with. The status line names its
    style, tempo, key and the sounds it picked.
-2. **Ctrl+R** (**Randomise all**) gives you a fresh groove in the same
-   pattern. Like a part? Press **H** to hold that track, and randomising
-   leaves it alone. The **▾** beside Randomise all re-rolls only the drums or
-   only the 303s.
+2. Click **Randomise lineup** on the top bar for a new set of instruments
+   and parts. **H** protects a track. Lineup also keeps samplers, tracks
+   edited in other patterns and tracks with song mute overrides. To keep
+   the lineup and reroll the groove, press **Ctrl+R** (**Randomise all**).
+   The **▾** beside the button also offers drums or synths only.
 3. Select a track and press **G** (**Fit groove**) for a new part that suits
    the groove, or **R** for a new sound. The buttons at the top of the
    inspector hold more generators.
@@ -115,9 +116,32 @@ around them, and the one in the top bar lists every shortcut.
 - **Sampler**: load a WAV (or record one from an input or the system output),
   trim it, play it pitched, reversed, one-shot, gated or looped.
 
-Every synth and drum track has two LFOs. **Randomise sound** (**R**) usually
+Every track has two LFOs. For a gentle stereo sweep, open **LFO**, enable
+LFO 1 and choose **Pan**, **Sine**, **Tempo division**, **2 bars** and a
+depth of 0.3. Leave **Retrigger on note** off so the sweep continues across
+notes. Pan moves around the mixer position after FX. Drum and sampler
+tracks also have **Volume** for tremolo before FX.
+
+On the 303, Dual and SH-101,
+choose **Envelope** to vary how far each note’s envelope moves the filter.
+On Dual the sweep can reverse direction. Try a slow synced triangle on a
+repeating bassline with the cutoff turned down.
+
+| Synth | More LFO destinations |
+|---|---|
+| 303 | Decay, Drive, Accent amount, Noise level |
+| Dual | Attack, decay and release for amp and filter separately, Accent amount, Noise level |
+| SH-101 | Attack, Decay, Release, Accent amount, Noise level |
+
+**Accent amount** varies the strength of accented steps. On the 303 try
+using **Decay** on one LFO and **Drive** on the other.
+
+**Randomise sound** (**R**) usually
 starts from one of the track's built-in sounds and varies it, so settings
-that belong together stay together. **Sound → Presets…** opens the sound
+that belong together stay together. On every track, each press replaces
+the FX chain with the new sound’s pedals. Sounds without pedals and fully
+random rolls start dry. FX bypass stays as you set it. Undo restores the
+sound, pedals and their step locks together. **Sound → Presets…** opens the sound
 library: try the built-in sounds, save your own, and import or export
 `.gruvsound` files.
 
@@ -128,10 +152,21 @@ envelope filter (auto-wah), multimode filter, phaser, flanger, chorus, tape
 echo, delay, reverb, bit crusher and compressor. Each effect has two LFOs of
 its own. **FX → Pedalboard…** loads a ready-made chain whose settings vary
 each time within the board's idea (Squelch wah, Fuzz acid, Dub tape and
-more), and **FX → Randomise** explores the chain you have. Playback and export
+more), and **FX → Randomise** explores the chain you have. Playback and mix exports
 go through a master limiter, so loud grooves don't clip.
 
 ## Making grooves
+
+Choose **Randomise lineup ▾ → Generation settings** to steer the next reroll.
+Pick a style and a length (one, two or four bars), or leave either up to
+Gruvbox. Keep the current tempo, swing and key independently. For example,
+set the tempo to 130, choose Hypnotic and tick Keep tempo. **Apply** leaves
+the music playing. Press **Ctrl+R** when you want another take.
+
+These settings last until you quit. They apply to Randomise all, lineup,
+drums and synths. Held tracks still take priority. The strip above the grid
+shows the current style and key. Default Dual and SH-101 track labels show
+the part each plays.
 
 - **Styles**: a new groove's style picks the tempo, swing, key, length (one,
   two or four bars), track layout, drum patterns, sounds and effects. It also
@@ -148,7 +183,10 @@ go through a master limiter, so loud grooves don't clip.
   a phrase composer, Euclidean rhythms and a parameter-lock generator
   (sweeps, ladders, build-ups, humanise).
 - **Groove history** (**Ctrl+H**) keeps the last 20 grooves you randomised.
-  Star favourites to keep them between runs.
+  Star favourites to keep them between runs. **Restore** puts matching parts
+  into the selected pattern and respects Hold. **Open new** starts a fresh
+  project with the original instruments and mix, even after a lineup change.
+  Older favourites use default mixer settings. Reload sampler WAVs separately.
 
 ## Editing
 
@@ -167,9 +205,11 @@ go through a master limiter, so loud grooves don't clip.
 - **Song** tab: sections of patterns with bar counts and per-section mutes,
   shown as a timeline. Choose **Song** beside the pattern pads to play it.
 - **Grow into a track** (**Ctrl+G**): the selected pattern becomes the peak,
-  and the rest of its bank gets an intro, build, riser, fills, breakdown and a
-  second peak made from it, laid out as a song. **Short** is about two
-  minutes at 128 BPM, **Full** about four.
+  and the rest of its bank gets seven variations. The 14-section song
+  introduces layers in stages, accelerates the drum roll and opens the synth
+  filters, then leaves a gap before the first drop. The breakdown leads to a
+  kickless rebuild and a varied second drop before the outro strips the mix
+  back. **Short** is about two minutes at 128 BPM, **Full** about four.
 - **Jam** (**J**, Perform tab): every 4, 8 or 16 bars it makes a change, from
   **Gentle** (a nudge) to **Wild** (new lines and patterns). In between it
   builds up and breaks down: parts come in and filters open, then parts drop
@@ -177,6 +217,121 @@ go through a master limiter, so loud grooves don't clip.
   alone.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
+
+### Play a live arrangement
+
+![The Perform tab with Jam and live macros](docs/screenshots/jam.png)
+
+1. Choose **Pattern**, press **Space** and open **Perform**. Hold any
+   tracks you want to protect with **H**. Leave automatic Jam off for
+   manual control or switch it on with **J**.
+2. Press **D** to drop a part on the next downbeat. The kick and the last
+   playing part stay in. Press **B** to return a part Jam dropped or to
+   write a part for an idle instrument. **N** makes one Jam change at the
+   selected intensity. Press the same key again while queued to cancel.
+   Press **X** in Perform to bring back all unheld parts that Jam dropped.
+   Tracks you muted yourself stay muted. A manual move takes priority over
+   an automatic one due on the same bar.
+3. Sweep **Brightness** and **Resonance** across the synths. **Space**
+   adjusts the wet mix of active delay, tape echo and reverb pedals. The
+   handles return to centre on release and the sound stays where you left
+   it. **Ctrl+Z** reverses a whole drag. Held tracks stay untouched.
+4. Try **F** for a fill. When you hear something worth keeping, choose
+   **Keep last** (1, 4, 8 or 16 bars) and **Append to Song**. The button
+   shows how many complete bars are available. You can stop first. Starting
+   Pattern playback again clears the rolling window.
+5. Listen in **Song** mode or edit the new sections in the Song tab.
+   Captures use unused pads and append to the existing arrangement. Undo
+   removes the entire capture. Save the project to keep it between runs.
+
+Capture takes a snapshot on each downbeat, including fills, variations,
+notes, sounds and mix. Song playback uses the project tempo and swing.
+Probability runs again, and notes or effects across section boundaries can
+sound different. Movements within a bar are not recorded. After a lineup
+change, let the new lineup play for the chosen length or capture fewer bars.
+
+### Conduct a build and drop
+
+In **Perform**, play a pattern and leave **Transition** on **8 bars**.
+Press **O** for Rise. Listen for the synth filters opening, hats filling
+the gaps and the snare or clap picking up speed. On the last beat the
+kick skips its hits. The kick stays out while you play over the break.
+Press **X** when you want the groove back on the next downbeat.
+
+| Perform key | Move | What you hear |
+| --- | --- | --- |
+| U | Strip | Softer hits, fewer offbeats and less percussion |
+| I | Build | Brighter synths, extra hats and pickups |
+| O | Rise | An accelerating roll into a kick-free break |
+| P | Break | A gentler transition that ends without the kick |
+| X | Drop | The underlying groove, including parts Jam dropped |
+
+Moves start on the next bar. Choose **1, 4, 8 or 16 bars** before cueing
+a move. Press its key again before launch to cancel. Drop always takes
+effect on the next bar. The parts you hear depend on the instruments in
+the lineup, their step resolution, mutes and Hold settings.
+
+The faders follow the move. Drag one to take over on the next downbeat.
+**Energy** changes velocity and synth cutoff. **Density** thins offbeats
+or adds hats. **Tension** adds snare and clap rolls. **Evolution** moves
+accents and shifts some offbeat synth notes up an octave.
+
+Automatic Jam waits during a move and resumes after Drop. Conductor leaves
+your patterns untouched. Stop or enter Song mode to clear it. Use **Keep
+last → Append to Song** to save the bars you played, then export the song
+if you want those changes in your stems.
+
+### Play the mute pads
+
+In Perform, use **↑ / ↓** to select a track (›). Tap a pad or press **M**
+for the selected track. Choose Immediate, Next beat, Next bar (default)
+or Every 4 bars. Four-bar changes land at the start of bars 5, 9, 13 and
+so on. The countdown shows how many beats remain. Tap a queued pad again
+to cancel it while the arrow is visible. All mutes prepared together
+share one undo.
+
+Stopping, switching patterns or changing the timing clears waiting pads.
+If you keep dragging a slider across the boundary, pending pads wait for
+the next boundary on that grid. Muting while stopped is immediate.
+Song playback uses section mutes, so the pads are disabled in Song mode.
+
+### Hold FX
+
+Hold a button or its key in Perform. The sequencer keeps running underneath.
+Release to return to the groove. One effect can be held at a time.
+
+| Key | Effect |
+|---|---|
+| Q | Stutter repeats the last 1/32 note |
+| W | Beat repeat loops an eighth note |
+| E | Dub echo sends the mix into a dotted-eighth stereo delay that rings out on release |
+| T | Filter sweep closes a low-pass filter |
+| Y | Tape stop slows the mix to silence |
+
+These effects process the live master output, including held tracks.
+They are absent from WAV exports and rolling song captures.
+
+### Map the eight macros
+
+| Macro | Automatic targets |
+|---|---|
+| Brightness, Resonance | Synth filter cutoff and resonance |
+| Space | Wet mix of enabled delays, tape echoes and reverbs |
+| Drive | 303, Dual and kick drive |
+| Movement | Depth of enabled instrument LFOs with a target |
+| Percussion | Drum levels, keeping the kick steady |
+| Width | Pan spread around the kick, bass and lead |
+| Acid | 303 accent, sweep and envelope amount |
+
+Click a [macro name](docs/screenshots/map-macro.png), choose a track and
+destination, set depth and press **Add / update**. Repeat for other
+destinations, then **Apply**. For example, map Brightness to one synth's
+cutoff at +40% and another's at −25%. Dragging right opens the first
+filter and closes the second. Each sweep starts from the current mix.
+
+Custom mappings replace the automatic targets for that fader. **Automatic**
+followed by **Apply** restores the defaults. Mappings are saved on the
+tracks in the project. An inactive fader needs an eligible, unheld target.
 
 ## Exporting
 
@@ -186,9 +341,23 @@ effect tails from the previous pass are already sounding at the start. A song
 export adds the tails at the end. Right-click a track name and choose
 **Render this track to WAV** to export one track on its own.
 
+### Export stems
+
+Choose **≡ → Export WAV → Stems · selected pattern** or **Stems · full song**.
+Choose a new folder name and a tail setting, then click **Export**. Closing
+the export window cancels the batch. Existing folders are protected.
+
+Import the numbered WAVs at the same start point in your DAW. Each file
+is a stereo 44.1 kHz, 32-bit float recording of one track. All tracks
+share the same pass, length and tail setting. Track effects, levels, pan,
+mute, solo and song section overrides are included. A fully muted track
+produces a silent file. The stems sum to the mix before master gain and
+limiting. Use the regular WAV export for the mastered mix.
+
 ## Files and themes
 
-Projects are `.gruvbox3` files with samples embedded. A new groove is named
+Projects are `.gruvbox3` files with samples embedded. The file limit is
+64 MiB. Storing a pattern with a sample embeds another copy of the WAV. A new groove is named
 after its style, key and tempo. All file choices use one dialog with places,
 bookmarks, recent files, previews and keyboard navigation (Tab, Alt+↑,
 Ctrl+D to bookmark).
@@ -212,8 +381,11 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | G, R | Fit groove, randomise sound |
 | H, M, S | Hold, mute, solo the track |
 | K | Lock mode: controls write step locks |
-| Ctrl+R | Randomise all (Ctrl+Shift+R drums only, Ctrl+Alt+R 303s only) |
+| Ctrl+R | Randomise all (Ctrl+Shift+R drums only, Ctrl+Alt+R synths only) |
 | Ctrl+G, J, Ctrl+H | Grow into a track, Jam, groove history |
+| D, B, N | Thin out, build up, make one Jam change |
+| U, I, O, P, X in Perform | Strip, Build, Rise, Break, Drop |
+| Hold Q, W, E, T, Y in Perform | Stutter, beat repeat, dub echo, filter sweep, tape stop |
 | F | Queue a drum fill (while playing) |
 | Ctrl+C / Ctrl+V | Copy / paste a step (Ctrl+Shift for the whole pattern) |
 | Ctrl+D | Duplicate the groove to an empty slot |
@@ -225,10 +397,16 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 
 ## What's new
 
-See [CHANGELOG.md](CHANGELOG.md). In 3.0.0-alpha.62 the Dual synth gained
-sync, FM, ring mod and unison with nine new sounds. The Dual and the SH-101
-also now write different parts in a groove: Lead and Stabs on the Dual,
-Arp and Sequence on the SH-101.
+**3.0.0-alpha.69** adds Pan on every track, Volume on drums and sampler,
+and more synth LFO destinations.
+
+**3.0.0-alpha.68** adds the **Envelope** LFO target to Dual and SH-101.
+
+**3.0.0-alpha.67** refreshes the selected track’s FX with every **Randomise sound**.
+
+**3.0.0-alpha.66** adds [Conductor](#conduct-a-build-and-drop) and
+[stem export](#export-stems). Randomise lineup is now one click away
+on the top bar. See [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
 ## Support
 

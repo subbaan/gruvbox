@@ -3,6 +3,74 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.69
+
+- Both LFOs can pan any track after effects. Drums and the sampler gain
+  pre-FX Volume modulation. This also opens the sampler’s LFO tab.
+- The 303, Dual and SH-101 gain Decay, Accent amount and Noise level.
+  The 303 also gains Drive. Dual and SH-101 add Attack and Release, with
+  separate amp and filter envelope times on Dual.
+
+## 3.0.0-alpha.68
+
+- Both track LFOs on Dual and SH-101 can now modulate filter envelope
+  amount with **Envelope**. Existing LFO assignments stay the same.
+
+## 3.0.0-alpha.67
+
+- **Randomise sound** (R) now replaces the selected track’s effects with the new
+  sound’s pedals or clears them for dry sounds and independent rolls.
+
+## 3.0.0-alpha.66
+
+- **Conductor** in Perform adds Strip, Build, Rise, Break and Drop.
+  Cue moves over 1, 4, 8 or 16 bars or take over with Energy, Density,
+  Tension and Evolution. Keep last captures the result into Song.
+  The former Energy macro is now called Percussion. Its mappings are unchanged.
+- **Export WAV** can write aligned 32-bit float stems for every track of
+  a pattern or song. Track effects and mix settings carry through to each
+  file. The stems bypass master processing.
+- **Randomise lineup** is the main toolbar action. Randomise all stays
+  in the dropdown and on Ctrl+R. Step page buttons now stay inside the
+  grid when a reroll produces a longer pattern.
+
+## 3.0.0-alpha.65
+
+- **Perform** fills the editor width and shows bar and beat position,
+  a countdown to queued changes and a master output meter.
+- **Mute pads** can switch immediately or on a beat, bar or four-bar
+  boundary. **X** brings back unheld parts dropped by Jam.
+- **Hold FX** adds stutter, beat repeat, dub echo, filter sweep and tape
+  stop to live playback. Releasing a gesture returns to the running mix.
+- **Eight macros** support multiple destinations with signed depths.
+  Projects store custom mappings on individual tracks.
+- Fixed the buffered playhead and performance cue source for banks B–H.
+  The playback label now shows pad names such as B3.
+
+## 3.0.0-alpha.64
+
+- **Perform** adds manual Jam changes (D, B and N) with downbeat timing,
+  a visible countdown and three relative macros. Hold protects a track.
+- **Keep last** appends up to 16 completed bars of Pattern playback to
+  Song. Repeated bars reuse pads and mute changes become section mutes.
+- **Generation settings** select a style and length and keep tempo, swing
+  or key across rerolls. The grid shows synth roles, style and key.
+  Synths only includes the Dual and SH-101.
+- **History** can open the original lineup in a fresh project. New snapshots
+  include the live mix. Failed favourite reads and writes leave the list intact.
+- Edits that increase embedded sample data now check the project save limit
+  before committing the change.
+
+## 3.0.0-alpha.63
+
+- **Randomise lineup** generates a new instrument set for the selected
+  pattern, including multiple Dual synths. It preserves held tracks,
+  samplers, tracks edited in other patterns, and song mute references.
+- **Grow into a track** now writes 14 sections with layered builds, two
+  differently mixed risers, drops, a rebuild and a stripped outro. Riser
+  lengths follow the finest active grid so the roll, filter sweeps and
+  pre-drop gap line up across tracks.
+
 ## 3.0.0-alpha.62
 
 **The Dual synth and the SH-101 now do different jobs.**

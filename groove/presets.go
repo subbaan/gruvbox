@@ -61,16 +61,21 @@ func ApplySound(t *Track, p SoundPreset, includeFX bool) error {
 	}
 	t.Parameters, t.LFOs, t.Sample = cloneMap(p.Parameters), p.LFOs, p.Sample
 	if includeFX {
-		for len(t.Effects) > 0 {
-			RemoveEffect(t, t.Effects[0].ID)
-		}
-		for _, e := range p.Effects {
-			e.ID, e.Parameters = newID(), cloneMap(e.Parameters)
-			t.Effects = append(t.Effects, e)
-		}
+		replaceSoundEffects(t, p.Effects)
 		t.EffectsBypassed = p.FXBypassed
 	}
 	return nil
+}
+
+// RemoveEffect keeps locks owned by stored pattern chains.
+func replaceSoundEffects(t *Track, effects []Effect) {
+	for len(t.Effects) > 0 {
+		RemoveEffect(t, t.Effects[0].ID)
+	}
+	for _, e := range effects {
+		e.ID, e.Parameters = newID(), cloneMap(e.Parameters)
+		t.Effects = append(t.Effects, e)
+	}
 }
 
 func DecodeSoundPreset(reader io.Reader) (SoundPreset, error) {

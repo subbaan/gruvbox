@@ -210,3 +210,30 @@ func TestExportWindowWrapsPatternTails(t *testing.T) {
 		t.Fatalf("song tail choices %v", labels)
 	}
 }
+
+func TestStemExportMenu(t *testing.T) {
+	u, projects := dialogUI(t)
+	u.path = filepath.Join(projects, "take.gruvbox3")
+	for _, item := range u.exportItems() {
+		if item.Label != "Stems · selected pattern…" {
+			continue
+		}
+		item.Action()
+		w := u.panels["Export stems"]
+		if w == nil {
+			t.Fatal("no stems window")
+		}
+		defer w.Close()
+		var path string
+		walkObjects(w.Content(), func(o fyne.CanvasObject) {
+			if entry, ok := o.(*widget.Entry); ok {
+				path = entry.Text
+			}
+		})
+		if filepath.Base(path) != "take-pattern-A1-stems" {
+			t.Fatal("unexpected folder", path)
+		}
+		return
+	}
+	t.Fatal("no stem export action")
+}

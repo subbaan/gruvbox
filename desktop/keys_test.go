@@ -277,10 +277,10 @@ func TestGrowIntoATrackBuildsTheSongAndUndoes(t *testing.T) {
 	before := u.session.Project.Clone()
 	card.finish(true)
 	p := u.session.Project
-	if !strings.HasPrefix(u.session.LastAction, "Grow into a track · 10 sections") {
+	if !strings.HasPrefix(u.session.LastAction, "Grow into a track · 14 sections") {
 		t.Fatalf("status %q", u.session.LastAction)
 	}
-	if len(p.Song) != 10 || !u.player.SongMode() {
+	if len(p.Song) != 14 || !u.player.SongMode() {
 		t.Fatalf("song %d sections, song mode %v", len(p.Song), u.player.SongMode())
 	}
 	if u.editorTabs.Selected().Text != "Song" || u.selectedSection != p.Song[0].ID {

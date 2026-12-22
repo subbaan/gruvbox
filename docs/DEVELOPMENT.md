@@ -71,6 +71,57 @@ reasons behind each area. Read the relevant one before changing that area:
 - `PATTERN_BANKS_PLAN.md`: the 64 pattern slots and the file format.
 - `GRUVBOX3_PRODUCT_DESIGN.md`: the overall product design.
 
+## Offline export
+
+The desktop export panel snapshots the project before starting its worker.
+Both mix and stem exports use `exportLength` and `renderBlocks` in
+`groove/export.go`. Only the mastered mix compensates for limiter latency.
+`groove/stems.go` reserves a new directory and writes one stereo IEEE
+float WAV per track. Each offline block taps the same post-pan samples
+summed by `renderTracks` and `renderTailTracks`. Preserve track order
+across banks. Live playback passes nil for the stem buffers. No disk
+operations belong in either render loop. Test alignment with
+`TestStemsAlignedMix` and cancellation with `TestStemsCancel`.
+
+## Live performance
+
+- `desktop/conductor.go` queues an immutable run prepared by
+  `groove/conductor.go`. Render takes it at the next downbeat and
+  publishes one frame per bar. The last frame persists until replacement,
+  Drop, Stop or Song playback. Automatic Jam yields while a move is active.
+  Keep the cutoff and step transforms shared with Jam capture. Capture
+  retains each frame alongside the bar source and applies it on recall
+  before resolving every-N conditions. Held tracks bypass both transforms.
+  Step locks still take priority. No session edit is needed to play a move.
+- `desktop/jam.go` schedules manual and automatic moves on the UI ticker.
+  `desktop/live.go` groups mute pads due together. `editAtBeat` and
+  `Player.PublishAtBeat` use absolute quarter-note counts from Play.
+  Keep long waits on the UI side. When an edit is prepared for a beat,
+  subsequent snapshots inherit its deadline until Render takes it.
+- `groove/live_bus.go` is enabled before opening the desktop device.
+  Render processes the stereo mix before limiting and meters it after.
+  The UI sends atomic effect requests. Delay buffers and repeat slices
+  are preallocated. Stopping invalidates buffer history. Keep the offline
+  engine independent of held effects.
+- The visual beat strip subtracts buffered frames at the current tempo.
+  Scheduling uses the render clock. Buffered pattern positions reserve
+  six bits each for the step and slot in `groove/position.go`.
+- `groove/jam_capture.go` keeps a rolling window of 16 completed pattern
+  bars. Publish prepares an immutable source. Render publishes pointers
+  and the phase using atomics, with one spare cell. Readers retry if the
+  count changes. Keep all slicing, comparison and slot allocation on the
+  control thread. Identical patterns share slots. Mutes live in sections.
+- `desktop/macros.go` binds relative sliders to live controls by ID.
+  Each drag uses fixed starting values, then refresh resets the handle.
+  `desktop/macro_routes.go` edits signed per-track routes. A fader with
+  any custom route skips its defaults, even when all targets are held.
+  Preserve slot order on disk and clone routes at the project boundary.
+- `RerollOptions` is session UI state. Its zero value preserves the old
+  seeded generator paths. `NewFromGroove` reconstructs a lineup separately
+  from matching-track restore. Snapshot mixer data is optional.
+- When a session edit increases embedded audio, `checkSampleBudget`
+  counts base64 bytes and measures the remaining JSON using empty WAVs.
+
 ## Real-time audio rules
 
 Code that runs on the audio thread (`Player.Render` and everything it calls:
@@ -127,8 +178,14 @@ app.
   (`fillParameterDefaults`). Add the control to the instrument's panel in
   `desktop/`, and to `RandomiseSound` in `groove/sound.go` if it should be
   explored.
-- **An LFO target:** append it to the kind's target list. Saved LFOs store
-  the index, so never reorder.
+- **An LFO target:** append to the end of the relevant list in
+  `groove/track_lfo.go`. Saved projects store indices, so keep the original
+  voice targets and the appended destinations in order. Each oscillator
+  runs either in the voice or in the shared track path, once per sample.
+  Volume acts before FX and equal-power pan after FX. Shared synth routes
+  update every eight samples around the knob or step lock. The native
+  Envelope target controls filter depth, bipolar on Dual and unipolar
+  on SH-101. Run the routing tests in `groove/track_lfo_test.go`.
 - **A factory sound:** add it in `groove/factory_sounds.go` (or the
   `*_bank.go` files) after the existing ones, and update the count in
   `groove/presets_test.go`. The bank level tests keep new sounds near the

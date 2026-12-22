@@ -29,7 +29,7 @@ func (u *UI) keepPerformance() {
 }
 func (u *UI) performancePanel() fyne.CanvasObject {
 	u.performanceLabel = widget.NewLabel("Start playback to queue a fill or variation.")
-	u.performanceLabel.Wrapping = fyne.TextWrapWord
+	u.performanceLabel.Truncation = fyne.TextTruncateEllipsis
 	fill := widget.NewButton("Fill drums", func() { u.queuePerformance(groove.DrumFill) })
 	track := widget.NewButton("Vary selected track", func() { u.queuePerformance(groove.TrackVariation) })
 	all := widget.NewButton("Vary whole groove", func() { u.queuePerformance(groove.GrooveVariation) })
@@ -38,7 +38,8 @@ func (u *UI) performancePanel() fyne.CanvasObject {
 	u.performanceKeep = widget.NewButton("Keep last take → empty pattern", u.keepPerformance)
 	help := u.helpButton("Cues launch at the next 4/4 bar, play for one bar, then return. A new cue replaces the queued one. Song sections keep advancing underneath. Pattern cycles restart on launch and return; effects keep their tails.\n\nFills embellish the final beat of the drum parts. Variations mutate rhythm and melodic notes. Performance does not change saved patterns until you keep a take; keeping supports undo.")
 	u.updatePerformanceControls()
-	return container.NewPadded(container.NewVBox(container.NewBorder(nil, nil, nil, help, u.performanceLabel), container.NewHBox(fill, track, all), container.NewHBox(u.performanceCancel, u.performanceKeep), widget.NewSeparator(), u.jamPanel()))
+	cues := container.NewVBox(container.NewBorder(nil, nil, nil, help, u.performanceLabel), container.NewGridWithColumns(3, fill, track, all), container.NewGridWithColumns(2, u.performanceCancel, u.performanceKeep))
+	return container.NewPadded(container.NewVBox(u.liveHeader(), widget.NewSeparator(), u.conductorControls(), widget.NewSeparator(), u.mutePanel(), widget.NewSeparator(), u.effectPanel(), widget.NewSeparator(), u.macroPanel(), widget.NewSeparator(), container.NewGridWithColumns(2, u.jamPanel(), cues)))
 }
 func setButtonEnabled(button *widget.Button, on bool) {
 	if button == nil {
@@ -51,6 +52,7 @@ func setButtonEnabled(button *widget.Button, on bool) {
 	}
 }
 func (u *UI) updatePerformanceControls() {
+	u.syncConductor()
 	if u.performanceLabel == nil {
 		return
 	}
@@ -71,7 +73,7 @@ func (u *UI) updatePerformanceControls() {
 		state = running.Name() + " playing · returns at the next bar."
 	}
 	if queued := u.player.QueuedPerformance(); queued != groove.NoPerformance {
-		state += "\nQueued: " + queued.Name() + " · next bar."
+		state += "  Queued: " + queued.Name() + " · next bar."
 	}
 	u.performanceLabel.SetText(state)
 }

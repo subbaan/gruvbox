@@ -91,7 +91,7 @@ const (
 )
 
 // SH101LFOTargets are the track LFOs' destinations, in order.
-var SH101LFOTargets = []string{"None", "Cutoff", "Resonance", "Pitch", "Pulse width", "Sub level", "Volume"}
+var SH101LFOTargets = []string{"None", "Cutoff", "Resonance", "Pitch", "Pulse width", "Sub level", "Volume", "Envelope"}
 
 // sh101Envelope is the single ADSR. The attack charges towards an overshoot
 // like the analog RC stage, so it curves; decay and release are exponential.
@@ -344,7 +344,7 @@ func (s *SH101) next() float32 {
 		}
 		s.envGate = high
 	}
-	var mod [7]float64
+	var mod [8]float64
 	for i, l := range s.lfos {
 		if s.lfoEnabled[i] && s.lfoTarget[i] > 0 && s.lfoTarget[i] < len(mod) {
 			mod[s.lfoTarget[i]] += float64(l.Process()) * s.lfoDepth[i]
@@ -359,7 +359,8 @@ func (s *SH101) next() float32 {
 		vibrato := s.current[sVCOLFO] * s.current[sVCOLFO] * 12 * lfo
 		note := s.note + s.current[sTune] + (math.Round(s.target[sRange])-1)*12 + vibrato + mod[3]*2
 		s.frequency = min(s.rate*.45, 440*math.Exp2((note-69)/12))
-		cutoff := s.current[sCutoff] + env*s.current[sEnv]*.85 + s.current[sFilterLFO]*lfo*.35 +
+		envAmount := max(0, min(1, s.current[sEnv]+mod[7]*.5))
+		cutoff := s.current[sCutoff] + env*envAmount*.85 + s.current[sFilterLFO]*lfo*.35 +
 			s.current[sKeytrack]*(s.note-60)/120 + mod[1]*.5 + accent*.12
 		hz := min(s.rate*.85, 16*math.Exp2(max(0, min(1, cutoff))*10.3))
 		s.g = math.Tan(math.Pi * hz / (2 * s.rate)) // the filter runs at twice the rate

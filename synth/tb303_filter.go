@@ -93,6 +93,23 @@ func (f *TB303Filter) SetDecay(decay float32) {
 	f.filterEnv.SetDecayTime(f.envDecay)
 }
 
+// SetModulatedDecay updates both envelopes during a note without losing
+// the short filter decay applied by an accented sweep at note-on.
+func (tb *TB303) SetModulatedDecay(value float32) {
+	tb.SetDecay(value)
+	if tb.filter.sweep > 0 && tb.filter.accentAmount > 0 {
+		tb.filter.updateDecay()
+	}
+}
+
+func (f *TB303Filter) updateDecay() {
+	decay := f.envDecay
+	if f.accentAmount > 0 && f.sweep > 0 {
+		decay += (min(decay, .2) - decay) * f.sweep
+	}
+	f.filterEnv.SetDecayTime(decay)
+}
+
 // Trigger triggers the filter envelope (called on note on)
 func (f *TB303Filter) Trigger(accent bool) {
 	f.filterEnv.Trigger()
@@ -110,11 +127,7 @@ func (f *TB303Filter) Trigger(accent bool) {
 	if f.sweep > 0 {
 		// With sweep on, accented notes use a short fixed decay, as on
 		// the original circuit; plain notes follow the Decay knob.
-		decay := f.envDecay
-		if accent {
-			decay += (min(decay, .2) - decay) * f.sweep
-		}
-		f.filterEnv.SetDecayTime(decay)
+		f.updateDecay()
 	}
 }
 

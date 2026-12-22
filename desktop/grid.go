@@ -377,7 +377,16 @@ func (r *gridRenderer) draw(size fyne.Size) {
 			text(noteName(note), 6, y+4, label, 11)
 		} else {
 			box(4, y+7, 3, rowHeight-14, tc, "")
-			text(track.Name, 13, y+9, colour(roles.Text), 13)
+			name := track.Name
+			if name == track.Kind.Name() && track.Role != "" {
+				switch track.Kind {
+				case groove.Dual:
+					name = "Dual · " + track.Role
+				case groove.SH101:
+					name = "101 · " + track.Role
+				}
+			}
+			text(name, 13, y+9, colour(roles.Text), 13)
 			text(fmt.Sprintf("%d steps · 1/%d", len(pattern.Steps), pattern.Resolution), 13, y+27, colour(roles.Secondary), 9)
 			// Hold/mute/solo chips sit over their hit areas (see Tapped).
 			chip := func(label string, x float32, on bool, fill string) {

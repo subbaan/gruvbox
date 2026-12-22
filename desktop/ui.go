@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"unicode"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -25,6 +23,8 @@ import (
 )
 
 type UI struct {
+	surface   liveSurface
+	reroll    groove.RerollOptions
 	filePrefs *filePrefs // the file dialog's view choices and last folders, this session
 	// bind is the binder receiving sync functions while a panel is built.
 	bind                            *binder
@@ -65,6 +65,7 @@ type UI struct {
 	performanceActions                 []*widget.Button
 	performanceCancel, performanceKeep *widget.Button
 	jam                                jamMode
+	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
 	liveEdit                           bool
@@ -90,6 +91,7 @@ type UI struct {
 	addTrackButton                     *widget.Button
 	bpm                                *commitEntry
 	patternPads, pageButtons           []*widget.Button
+	trackActions                       *fyne.Container
 	bankButton                         *widget.Button
 	bankView, bankFollows              int // the bank the pads show; the pattern it last followed
 	patternEmpty                       [groove.PatternCount]bool
@@ -112,6 +114,7 @@ func Run(themeDir string, noAudio bool) error {
 	w := a.NewWindow("Gruvbox 3")
 	w.SetMaster()
 	u := newUI(a, w, theme.Library{Dir: themeDir})
+	a.Lifecycle().SetOnExitedForeground(func() { fyne.Do(u.releaseEffect) })
 	if !noAudio {
 		u.audioError = u.player.Open()
 	}
@@ -143,6 +146,8 @@ func Run(themeDir string, noAudio bool) error {
 					defer pending.Store(false)
 					u.updatePlaybackLabel()
 					u.jamTick()
+					u.muteTick()
+					u.drawLiveClock()
 					if u.recordingRefresh != nil {
 						u.recordingRefresh()
 					}
@@ -164,6 +169,7 @@ func newUI(a fyne.App, w fyne.Window, library theme.Library) *UI {
 		entry, _ = library.Load("warm-dark")
 	}
 	u := &UI{sampleViews: map[string]sampleView{}, fxFolded: map[string]bool{}, panels: map[string]fyne.Window{}, app: a, window: w, session: groove.NewSession(p), player: groove.NewPlayer(), library: library, scheme: entry.Scheme, selected: p.Tracks[0].ID}
+	u.player.EnableLiveBus()
 	u.session.LastAction = info
 	u.recordGroove(info)
 	// Use the same data root as the theme library, including custom theme dirs.
@@ -175,19 +181,23 @@ func newUI(a fyne.App, w fyne.Window, library theme.Library) *UI {
 }
 func (u *UI) selectedTrack() *groove.Track { return u.session.Project.Track(u.selected) }
 func (u *UI) edit(label string, fn func(*groove.Project) error) {
+	u.editAtBeat(label, 0, fn)
+}
+func (u *UI) editAtBeat(label string, beat uint64, fn func(*groove.Project) error) bool {
 	if !u.liveEdit {
 		u.finishLiveSlider()
 	}
 	if err := u.session.Do(label, fn); err != nil {
 		u.showError(err)
-		return
+		return false
 	}
-	u.player.Publish(u.session.Project)
+	u.player.PublishAtBeat(u.session.Project, beat)
 	if !u.liveEdit {
 		u.refresh()
 	} else {
 		u.updateProjectTitle()
 	}
+	return true
 }
 func (u *UI) content() fyne.CanvasObject {
 	brand := canvas.NewText("GRUVBOX 3", colour(u.scheme.Roles().Text))
@@ -216,11 +226,11 @@ func (u *UI) content() fyne.CanvasObject {
 		u.swingLabel.SetText(fmt.Sprintf("Swing %.0f%%", v))
 		u.edit("Swing", func(p *groove.Project) error { p.Swing = v / 100; return nil })
 	})
-	swingBox := container.NewGridWrap(fyne.NewSize(110, 32), swing)
+	swingBox := container.NewGridWrap(fyne.NewSize(96, 32), swing)
 	u.bankButton = widget.NewButtonWithIcon("A", fynetheme.MenuDropDownIcon(), nil)
 	u.bankButton.IconPlacement = widget.ButtonIconTrailingText
 	u.bankButton.OnTapped = func() { u.showBankMenu(u.bankButton) }
-	pads := container.NewHBox(widget.NewLabel("Pattern"), u.bankButton)
+	pads := container.NewHBox(widget.NewLabel("Bank"), u.bankButton)
 	u.patternPads = nil
 	for pad := 0; pad < groove.BankSize; pad++ {
 		pad := pad
@@ -230,14 +240,14 @@ func (u *UI) content() fyne.CanvasObject {
 	}
 	u.patternMode = widget.NewButton("Pattern", func() { u.setSongMode(false) })
 	u.songMode = widget.NewButton("Song", func() { u.setSongMode(true) })
-	randomAll := widget.NewButtonWithIcon("Randomise all", fynetheme.ViewRefreshIcon(), u.randomiseGroove)
+	randomLineup := widget.NewButtonWithIcon("Randomise lineup", fynetheme.ViewRefreshIcon(), u.randomiseLineup)
 	randomParts := widget.NewButtonWithIcon("", fynetheme.MenuDropDownIcon(), nil)
 	randomParts.OnTapped = func() { u.showRandomiseMenu(randomParts) }
 	undo := widget.NewButtonWithIcon("", fynetheme.ContentUndoIcon(), u.undo)
 	redo := widget.NewButtonWithIcon("", fynetheme.ContentRedoIcon(), u.redo)
 	u.menuButton = widget.NewButtonWithIcon("", fynetheme.MenuIcon(), u.showMainMenu)
 	brandBox := container.NewVBox(layout.NewSpacer(), brand, version, layout.NewSpacer())
-	transport := container.NewHBox(brandBox, u.play, widget.NewLabel("BPM"), bpmBox, u.swingLabel, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomAll, randomParts), undo, redo, u.menuButton, u.helpButton(shortcutHelp))
+	transport := container.NewHBox(brandBox, u.play, widget.NewLabel("BPM"), bpmBox, u.swingLabel, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomLineup, randomParts), undo, redo, u.menuButton, u.helpButton(shortcutHelp))
 	u.projectLabel = widget.NewLabel("")
 	u.playbackLabel = widget.NewLabel("")
 	u.addTrackButton = widget.NewButton("+ Track", u.addTrack)
@@ -251,7 +261,10 @@ func (u *UI) content() fyne.CanvasObject {
 		u.pageButtons = append(u.pageButtons, button)
 		pages.Add(button)
 	}
-	trackActions := container.NewHBox(u.addTrackButton, patternTools, layout.NewSpacer(), pages)
+	u.jam.indicator = widget.NewLabel("")
+	u.jam.indicator.Truncation = fyne.TextTruncateEllipsis
+	u.jam.indicator.Importance = widget.HighImportance
+	u.trackActions = container.NewBorder(nil, nil, container.NewHBox(u.addTrackButton, patternTools), pages, u.jam.indicator)
 	u.songPanel = container.NewVBox()
 	u.mixer = container.NewHBox()
 	u.rollScroll = container.NewVScroll(u.roll)
@@ -262,12 +275,12 @@ func (u *UI) content() fyne.CanvasObject {
 	editorTabs.Append(container.NewTabItem("Mixer", container.NewScroll(u.mixer)))
 	editorTabs.Append(container.NewTabItem("Perform", container.NewVScroll(u.performancePanel())))
 	u.editorTabs = editorTabs
-	editorTabs.OnSelected = func(*container.TabItem) { u.followRoll() }
+	editorTabs.OnSelected = func(*container.TabItem) { u.followRoll(); u.layoutPerformance(); u.drawLiveClock() }
 	u.inspector = container.NewVBox()
 	u.sidePane = container.NewVScroll(u.inspector)
 	u.drawerHost = container.NewStack()
 	u.drawerHost.Hide()
-	workspace := container.NewHSplit(container.NewBorder(trackActions, nil, nil, nil, editorTabs), container.NewStack(u.sidePane, u.drawerHost))
+	workspace := container.NewHSplit(container.NewBorder(u.trackActions, nil, nil, nil, editorTabs), container.NewStack(u.sidePane, u.drawerHost))
 	workspace.Offset = .74
 	u.workspace = workspace
 	u.status = widget.NewLabel("")
@@ -331,7 +344,12 @@ func (u *UI) setSongMode(on bool) {
 		u.status.SetText("Add song sections in the Song tab first")
 		return
 	}
+	if !on && u.player.SongMode() && u.player.Playing() {
+		u.player.ResetJamCapture()
+	}
 	u.player.SetSongMode(on)
+	u.syncMutePads()
+	u.jamTick()
 	u.updatePlaybackLabel()
 }
 func (u *UI) updateModeButtons() {
@@ -384,6 +402,13 @@ func (u *UI) refresh() {
 	u.followRoll()
 	u.refreshInspector()
 	u.refreshMixer()
+	u.syncMutePads()
+	u.drawLiveClock()
+	for _, m := range u.jam.macros {
+		if u.liveSlider != m.slider {
+			m.sync(*p)
+		}
+	}
 	u.refreshSong()
 	for _, refresh := range u.effectModulationRefresh {
 		refresh()
@@ -404,6 +429,7 @@ func (u *UI) refresh() {
 func (u *UI) refreshTransport() {
 	p := &u.session.Project
 	u.updatePlaybackLabel()
+	u.updateJam()
 	u.updateProjectTitle()
 	setEntry(u.bpm, fmt.Sprintf("%.0f", p.BPM))
 	if u.liveSlider != u.swing {
@@ -453,12 +479,20 @@ func (u *UI) togglePlay() {
 		u.showError(u.audioError)
 		return
 	}
+	if !u.player.Playing() && !u.player.SongMode() {
+		u.player.ResetJamCapture()
+	}
+	u.releaseEffect()
+	clear(u.surface.pending)
 	u.player.SetPlaying(!u.player.Playing())
+	u.jam.next, u.jam.cue = 0, ""
+	u.updateJam()
 	u.refresh()
 }
 func (u *UI) undo() {
 	u.finishLiveSlider()
 	if u.session.Undo() {
+		clear(u.surface.pending)
 		u.player.Publish(u.session.Project)
 		u.refresh()
 	}
@@ -466,6 +500,7 @@ func (u *UI) undo() {
 func (u *UI) redo() {
 	u.finishLiveSlider()
 	if u.session.Redo() {
+		clear(u.surface.pending)
 		u.player.Publish(u.session.Project)
 		u.refresh()
 	}
@@ -493,7 +528,13 @@ func (u *UI) generate(action string) {
 		return nil
 	})
 }
-func (u *UI) toggleMute() { u.toggleTrackMute(u.selected) }
+func (u *UI) toggleMute() {
+	if u.performing() {
+		u.cueMute(u.selected)
+		return
+	}
+	u.toggleTrackMute(u.selected)
+}
 
 // toggleTrackHold marks a track to keep when randomising the groove.
 func (u *UI) toggleTrackHold(id string) {
@@ -507,6 +548,8 @@ func (u *UI) toggleTrackMute(id string) {
 	if u.session.Project.Track(id) == nil {
 		return
 	}
+	delete(u.surface.pending, id)
+	delete(u.jam.state.Dropped, id)
 	u.edit("Mute", func(p *groove.Project) error { t := p.Track(id); t.Mute = !t.Mute; return nil })
 }
 func (u *UI) toggleTrackSolo(id string) {
@@ -578,6 +621,23 @@ func (u *UI) key(key fyne.KeyName) {
 	if u.modalKey(key) {
 		return
 	}
+	if u.performing() {
+		if key == fyne.KeyEscape {
+			u.releaseEffect()
+		}
+		for _, pad := range u.surface.fx {
+			if key == pad.key {
+				u.pressEffect(pad, true)
+				return
+			}
+		}
+		for _, item := range conductorKeys {
+			if key == item.key {
+				u.cueConductor(item.cue)
+				return
+			}
+		}
+	}
 	t := u.selectedTrack()
 	switch key {
 	case fyne.KeySpace:
@@ -603,6 +663,15 @@ func (u *UI) key(key fyne.KeyName) {
 		return
 	case fyne.KeyH:
 		u.toggleTrackHold(u.selected)
+		return
+	case fyne.KeyD:
+		u.queueJam(layerOut)
+		return
+	case fyne.KeyB:
+		u.queueJam(layerIn)
+		return
+	case fyne.KeyN:
+		u.queueJam(oneMove)
 		return
 	case fyne.KeyJ:
 		u.setJam(!u.jam.on)
@@ -775,13 +844,15 @@ func (u *UI) saveAsNamed(name string) {
 // suggestedProjectName names a groove after its template or style, key and
 // tempo ("acid-a-minor-128bpm.gruvbox3"), numbered so it names no file in dir.
 func suggestedProjectName(p groove.Project, dir string) string {
-	stem := projectStem(p)
-	name := stem + ".gruvbox3"
+	return suggestedName(dir, projectStem(p), ".gruvbox3")
+}
+func suggestedName(dir, stem, suffix string) string {
+	name := stem + suffix
 	for n := 2; ; n++ {
-		if _, err := os.Stat(filepath.Join(dir, name)); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Lstat(filepath.Join(dir, name)); err != nil {
 			return name
 		}
-		name = fmt.Sprintf("%s-%d.gruvbox3", stem, n)
+		name = fmt.Sprintf("%s-%d%s", stem, n, suffix)
 	}
 }
 
@@ -803,26 +874,7 @@ func projectStem(p groove.Project) string {
 	return fileSlug(strings.Join(words, " "))
 }
 
-// fileSlug lowercases s and joins its letters and digits with dashes.
-func fileSlug(s string) string {
-	var b strings.Builder
-	dash := false
-	for _, r := range strings.ToLower(s) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			if dash && b.Len() > 0 {
-				b.WriteByte('-')
-			}
-			b.WriteRune(r)
-			dash = false
-		} else {
-			dash = true
-		}
-	}
-	if b.Len() == 0 {
-		return "groove"
-	}
-	return b.String()
-}
+func fileSlug(s string) string { return groove.FileSlug(s) }
 func (u *UI) writeProject(destination string) {
 	snapshot := u.session.Project.Clone()
 	session := u.session
@@ -854,6 +906,7 @@ func (u *UI) selectPattern(slot int) {
 	if slot < 0 || slot >= groove.PatternCount || slot == u.session.Project.Pattern {
 		return
 	}
+	clear(u.surface.pending)
 	u.player.CancelPerformance()
 	u.player.SetSongMode(false)
 	u.selectedStep, u.page = 0, 0
@@ -920,15 +973,18 @@ func (u *UI) updatePageButtons() {
 		playing = u.player.Position(t.ID) / 16
 	}
 	u.playheadPage = playing
+	resized := false
 	for page, button := range u.pageButtons {
 		if page >= u.pageCount {
 			if button.Visible() {
 				button.Hide()
+				resized = true
 			}
 			continue
 		}
 		if !button.Visible() {
 			button.Show()
+			resized = true
 		}
 		importance := widget.MediumImportance
 		if page == u.page {
@@ -938,10 +994,17 @@ func (u *UI) updatePageButtons() {
 		}
 		text := pageLabel(page, page == playing)
 		if button.Importance != importance || button.Text != text {
+			resized = resized || button.Text != text
 			button.Importance = importance
 			button.Text = text
 			button.Refresh()
 		}
+	}
+
+	// Rerolling the lineup can reveal three more page buttons at once.
+	// Reflow their parent before the next paint so they stay inside the grid.
+	if resized && u.trackActions != nil {
+		u.trackActions.Refresh()
 	}
 }
 
@@ -958,12 +1021,14 @@ Ctrl+Shift+C / V  Copy / paste the track's pattern
 K  Lock mode (controls write step locks)
 G  Fit groove: a part that suits the groove     R  Randomise sound
 Ctrl+R  Randomise all: a fresh groove in this pattern
-Ctrl+Shift+R  Randomise drums only     Ctrl+Alt+R  Randomise 303s only
+Ctrl+Shift+R  Randomise drums only     Ctrl+Alt+R  Randomise synths only
 H  Hold the track: randomising leaves it alone
 Ctrl+G  Grow this pattern into a whole track (song)
-J  Jam: a small change every few bars while a pattern plays
+J  Auto Jam     D  Thin out     B  Build up     N  One Jam move
 Ctrl+H  Groove history: recent randomised grooves and favourites
 F  Queue drum fill (while playing)
+Perform   U Strip   I Build   O Rise   P Break   X Drop
+Hold Q W E T Y for live effects in Perform
 M  Mute     S  Solo
 Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y)  Undo / redo
 Ctrl+Tab / Ctrl+Shift+Tab  Next / previous editor tab

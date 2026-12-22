@@ -1,0 +1,369 @@
+package desktop
+
+import (
+	"fmt"
+	"math"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/widget"
+	"github.com/subbaan/gruvbox/groove"
+)
+
+type muteRequest struct {
+	beat uint64
+	mute bool
+}
+type liveSurface struct {
+	grid             *fyne.Container
+	pads             map[string]*widget.Button
+	pending          map[string]muteRequest
+	timing           *widget.Select
+	cancel           *widget.Button
+	clock, countdown *widget.Label
+	ticks, meter     []*canvas.Rectangle
+	fx               []*effectPad
+	held             *effectPad
+	keyboard         bool
+}
+
+func (u *UI) performing() bool {
+	return u.editorTabs != nil && u.editorTabs.Selected() != nil && u.editorTabs.Selected().Text == "Perform"
+}
+func (u *UI) layoutPerformance() {
+	if u.workspace == nil {
+		return
+	}
+	if u.performing() && u.activeDrawer == nil {
+		u.workspace.Trailing.Hide()
+		u.window.Canvas().Unfocus()
+	} else {
+		u.workspace.Trailing.Show()
+		u.releaseEffect()
+	}
+	u.workspace.Refresh()
+}
+
+func (u *UI) liveHeader() fyne.CanvasObject {
+	l := &u.surface
+	l.clock = widget.NewLabelWithStyle("Stopped", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true, Bold: true})
+	l.countdown = widget.NewLabel("")
+	l.countdown.Importance = widget.HighImportance
+	l.countdown.Truncation = fyne.TextTruncateEllipsis
+	strip := func(n int, cells *[]*canvas.Rectangle) fyne.CanvasObject {
+		grid := container.NewGridWithColumns(n)
+		for range n {
+			rect := canvas.NewRectangle(colour(u.scheme.Roles().InactiveStep))
+			rect.SetMinSize(fyne.NewSize(4, 12))
+			*cells = append(*cells, rect)
+			grid.Add(rect)
+		}
+		return grid
+	}
+	l.ticks, l.meter = nil, nil
+	beat := container.NewBorder(nil, nil, container.NewGridWrap(fyne.NewSize(162, 34), l.clock), nil, container.NewPadded(strip(16, &l.ticks)))
+	peak := container.NewBorder(nil, nil, widget.NewLabel("OUT"), nil, container.NewPadded(strip(16, &l.meter)))
+	return container.NewGridWithColumns(2, beat, container.NewGridWithColumns(2, l.countdown, peak))
+}
+
+func (u *UI) drawLiveClock() {
+	l := &u.surface
+	if !u.performing() || l.clock == nil {
+		return
+	}
+	if l.held != nil && (len(u.modalOrder) > 0 || !u.player.Playing() || l.keyboard && u.window.Canvas().Focused() != nil) {
+		u.releaseEffect()
+	}
+	roles := u.scheme.Roles()
+	playing := u.player.Playing()
+	clock := u.player.BarClock()
+	display := u.player.AudibleBarClock(u.session.Project.BPM)
+	phase := int(display*16) % 16
+	title := "Stopped"
+	if playing {
+		title = fmt.Sprintf("Bar %03d · Beat %d", int(display)+1, phase/4+1)
+	}
+	setLabel(l.clock, title)
+	hint := ""
+	if playing {
+		due := u.jam.next
+		if u.jam.cue != "" {
+			due = u.jam.due
+		}
+		if due > clock && !u.player.SongMode() {
+			beats := int(math.Ceil((due - clock) * 4))
+			hint = fmt.Sprintf("Jam in %d beat%s", beats, plural(beats))
+		}
+		if _, queued := u.player.Conductor(); queued.Cue != "" {
+			beats := int(math.Ceil((math.Floor(clock) + 1 - clock) * 4))
+			hint = fmt.Sprintf("%s in %d beat%s", queued.Cue, beats, plural(beats))
+		}
+		earliest := uint64(0)
+		for _, req := range l.pending {
+			if earliest == 0 || req.beat < earliest {
+				earliest = req.beat
+			}
+		}
+		if earliest > 0 {
+			beats := max(1, int(math.Ceil(float64(earliest)-clock*4)))
+			hint = fmt.Sprintf("Mute pads in %d beat%s", beats, plural(beats))
+		}
+	}
+	setLabel(l.countdown, hint)
+	paint := func(cell *canvas.Rectangle, c string) {
+		if cell.FillColor != colour(c) {
+			cell.FillColor = colour(c)
+			cell.Refresh()
+		}
+	}
+	level := 0
+	if playing {
+		level = max(0, min(16, int(16+6*math.Log10(max(.0001, float64(u.player.LivePeak()))))))
+	}
+	for i, cell := range l.ticks {
+		c := roles.InactiveStep
+		if i%4 == 0 {
+			c = roles.Border
+		}
+		if playing && i <= phase {
+			c = roles.Accent
+			if i == phase {
+				c = roles.Playback
+			}
+		}
+		paint(cell, c)
+		c = roles.InactiveStep
+		if i < level {
+			c = roles.Success
+			if i >= 12 {
+				c = roles.Accent
+			}
+			if i == 15 {
+				c = roles.Error
+			}
+		}
+		paint(l.meter[i], c)
+	}
+}
+
+func (u *UI) mutePanel() fyne.CanvasObject {
+	l := &u.surface
+	l.grid = container.NewGridWithColumns(6)
+	l.pending = make(map[string]muteRequest)
+	l.timing = widget.NewSelect([]string{"Immediate", "Next beat", "Next bar", "Every 4 bars"}, nil)
+	l.timing.SetSelectedIndex(2)
+	l.cancel = widget.NewButton("Cancel mutes", func() { clear(l.pending); u.syncMutePads() })
+	l.timing.OnChanged = func(string) { clear(l.pending); u.syncMutePads() }
+	help := u.helpButton("Tap a track to mute or bring it back. Tap a queued pad again to cancel. Pads on the same beat count as one undo. Use ↑ and ↓ to select a track (›), H to protect it and M to cue it. Timing applies to Pattern playback. While stopped, changes are immediate. Song has its own section mutes. Changing timing or pattern cancels waiting pads.")
+	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(widget.NewLabelWithStyle("Mute pads", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), l.timing, l.cancel), help), l.grid)
+}
+
+func (u *UI) syncMutePads() {
+	l := &u.surface
+	if l.grid == nil {
+		return
+	}
+	tracks := u.session.Project.Tracks
+	rebuild := len(l.grid.Objects) != len(tracks)
+	if !rebuild {
+		for i, t := range tracks {
+			if l.pads[t.ID] != l.grid.Objects[i] {
+				rebuild = true
+				break
+			}
+		}
+	}
+	if rebuild {
+		l.grid.Objects = nil
+		l.pads = map[string]*widget.Button{}
+		for _, t := range tracks {
+			id := t.ID
+			pad := widget.NewButton("", func() { u.cueMute(id) })
+			l.grid.Objects = append(l.grid.Objects, pad)
+			l.pads[id] = pad
+		}
+		l.grid.Refresh()
+	}
+	for id := range l.pending {
+		if l.pads[id] == nil || !u.player.Playing() || u.player.SongMode() {
+			delete(l.pending, id)
+		}
+	}
+	for _, t := range tracks {
+		pad := l.pads[t.ID]
+		label := t.Name
+		if t.Name == t.Kind.Name() && t.Role != "" {
+			label += " · " + t.Role
+		}
+		level := widget.MediumImportance
+		if t.Mute {
+			label = "Muted · " + label
+			level = widget.DangerImportance
+		}
+		if req, ok := l.pending[t.ID]; ok {
+			label = "→ Play · " + t.Name
+			if req.mute {
+				label = "→ Mute · " + t.Name
+			}
+			level = widget.HighImportance
+		}
+		if t.Hold {
+			label = "H · " + label
+		}
+		if t.ID == u.selected {
+			label = "› " + label
+		}
+		if chars := []rune(label); len(chars) > 21 {
+			label = string(chars[:20]) + "…"
+		}
+		if pad.Text != label || pad.Importance != level {
+			pad.Text, pad.Importance = label, level
+			pad.Refresh()
+		}
+		setButtonEnabled(pad, !u.player.SongMode())
+	}
+	setButtonEnabled(l.cancel, len(l.pending) > 0)
+}
+
+func (l *liveSurface) nextMuteBeat(now float64) uint64 {
+	interval := []uint64{0, 1, 4, 16}[l.timing.SelectedIndex()]
+	if interval == 0 {
+		return 0
+	}
+	return (uint64(now)/interval + 1) * interval
+}
+
+func (u *UI) cueMute(id string) {
+	l := &u.surface
+	t := u.session.Project.Track(id)
+	if t == nil || u.player.SongMode() {
+		return
+	}
+	if _, ok := l.pending[id]; ok {
+		delete(l.pending, id)
+		u.syncMutePads()
+		return
+	}
+	beat := l.nextMuteBeat(u.player.BarClock() * 4)
+	if beat == 0 || !u.player.Playing() {
+		u.toggleTrackMute(id)
+		return
+	}
+	l.pending[id] = muteRequest{beat, !t.Mute}
+	u.syncMutePads()
+}
+
+// Keep requests cancellable until shortly before launch. Only then build
+// the shared immutable snapshot, so a four-bar wait never freezes edits.
+func (u *UI) muteTick() {
+	l := &u.surface
+	pending := l.pending
+	if len(pending) == 0 {
+		return
+	}
+	if !u.player.Playing() || u.player.SongMode() {
+		clear(pending)
+		u.syncMutePads()
+		return
+	}
+	if len(u.modals) > 0 || u.liveSlider != nil {
+		return
+	}
+	now := u.player.BarClock() * 4
+	var due uint64
+	for _, req := range pending {
+		if due == 0 || req.beat < due {
+			due = req.beat
+		}
+	}
+	if float64(due) > now+.35 {
+		return
+	}
+	if float64(due) <= now {
+		// A drag or modal can span the boundary. Wait for the same grid again.
+		for id, req := range pending {
+			if float64(req.beat) <= now {
+				req.beat = l.nextMuteBeat(now)
+				pending[id] = req
+			}
+		}
+		return
+	}
+	u.editAtBeat("Live mutes", due, func(p *groove.Project) error {
+		for id, req := range pending {
+			if req.beat > due {
+				continue
+			}
+			if t := p.Track(id); t != nil {
+				t.Mute = req.mute
+				delete(u.jam.state.Dropped, id)
+			}
+			delete(pending, id)
+		}
+		return nil
+	})
+}
+
+type effectPad struct {
+	widget.Button
+	ui     *UI
+	key    fyne.KeyName
+	effect groove.LiveEffect
+}
+
+func (p *effectPad) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button == desktop.MouseButtonPrimary {
+		p.ui.pressEffect(p, false)
+	}
+}
+func (p *effectPad) MouseUp(*desktop.MouseEvent) { p.endMouse() }
+func (p *effectPad) MouseOut()                   { p.Button.MouseOut(); p.endMouse() }
+func (p *effectPad) endMouse() {
+	if p.ui.surface.held == p && !p.ui.surface.keyboard {
+		p.ui.releaseEffect()
+	}
+}
+func (u *UI) pressEffect(p *effectPad, keyboard bool) {
+	if !u.performing() || u.activeDrawer != nil || !u.player.Playing() || len(u.modalOrder) > 0 || u.surface.held == p {
+		return
+	}
+	u.releaseEffect()
+	u.surface.held, u.surface.keyboard = p, keyboard
+	u.player.HoldEffect(p.effect)
+	p.Importance = widget.HighImportance
+	p.Refresh()
+}
+func (u *UI) releaseEffect() {
+	if pad := u.surface.held; pad != nil {
+		u.player.HoldEffect(groove.Dry)
+		u.surface.held = nil
+		pad.Importance = widget.MediumImportance
+		pad.Refresh()
+	}
+}
+
+func (u *UI) effectKeyUp(ev *fyne.KeyEvent) {
+	if pad := u.surface.held; pad != nil && u.surface.keyboard && ev.Name == pad.key {
+		u.releaseEffect()
+	}
+}
+
+func (u *UI) effectPanel() fyne.CanvasObject {
+	grid := container.NewGridWithColumns(5)
+	u.surface.fx = nil
+	for i, name := range []string{"Stutter", "Beat repeat", "Dub echo", "Filter sweep", "Tape stop"} {
+		key := fyne.KeyName(string("QWETY"[i]))
+		pad := &effectPad{ui: u, key: key, effect: groove.LiveEffect(i + 1)}
+		pad.Text = fmt.Sprintf("%s   [%s]", name, key)
+		pad.ExtendBaseWidget(pad)
+		grid.Add(pad)
+		u.surface.fx = append(u.surface.fx, pad)
+	}
+	if c, ok := u.window.Canvas().(desktop.Canvas); ok {
+		c.SetOnKeyUp(u.effectKeyUp)
+	}
+	help := u.helpButton("Hold a pad or its key, then release to return to the running groove. Stutter repeats a 1/32 note and Beat repeat an eighth note. Dub echo throws a dotted eighth into a stereo delay. Filter sweeps down and Tape stop slows to silence. Only the last pad held is active. These master effects are heard live only.")
+	return container.NewBorder(nil, nil, widget.NewLabelWithStyle("Hold FX", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), help, grid)
+}

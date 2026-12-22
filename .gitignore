@@ -14,3 +14,8 @@
 # Generated audio and stray output
 *.wav
 *.log
+
+# Local working guides
+/AGENTS.md
+/CLAUDE.md
+/.codex/

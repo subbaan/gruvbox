@@ -200,9 +200,7 @@ func RenderWAVMode(ctx context.Context, writer io.Writer, project Project, song 
 	player.SetPlaying(true)
 	var audio [BlockSize * 2]float32
 	var encoded [BlockSize * 4]byte
-	total, work := frames+tail, size.warm+frames+tail
-	done := int64(0)
-	lastProgress := -1.
+	total := frames + tail
 	// The master bus lags by masterLatency frames: drop its first output and
 	// flush it at the end, so the file lines up with the groove (an exported
 	// loop still starts on its downbeat and loops cleanly). A wrapped loop
@@ -219,36 +217,8 @@ func RenderWAVMode(ctx context.Context, writer io.Writer, project Project, song 
 		written += keep
 		return writeWAVBytes(writer, encoded[:keep*4])
 	}
-	for _, phase := range []struct {
-		count int64
-		tail  bool
-	}{{size.warm + frames, false}, {tail, true}} {
-		if phase.tail && phase.count > 0 {
-			player.endExportNotes()
-		}
-		remaining := phase.count
-		for remaining > 0 {
-			if err = ctx.Err(); err != nil {
-				return err
-			}
-			count := int(min(remaining, BlockSize))
-			out := audio[:count*2]
-			if phase.tail {
-				player.renderTail(out)
-			} else {
-				player.renderMix(out)
-			}
-			if err = emit(out); err != nil {
-				return err
-			}
-			remaining -= int64(count)
-			done += int64(count)
-			fraction := float64(done) / float64(work)
-			if progress != nil && (fraction-lastProgress >= .01 || done == work) {
-				progress(fraction)
-				lastProgress = fraction
-			}
-		}
+	if err := player.renderBlocks(ctx, size, nil, emit, progress); err != nil {
+		return err
 	}
 	// The master's look-ahead sees what follows the file: silence after a
 	// tail, the loop's own start again for a wrapped loop.
@@ -260,6 +230,48 @@ func RenderWAVMode(ctx context.Context, writer io.Writer, project Project, song 
 	}
 	return emit(flush)
 }
+
+// The same transport drives a mix and a stem batch, including warm-up and note release.
+func (player *Player) renderBlocks(ctx context.Context, size exportSize, stems []stemBlock, emit func([]float32) error, progress func(float64)) error {
+	var audio [BlockSize * 2]float32
+	work := size.warm + size.frames + size.tail
+	done := int64(0)
+	lastProgress := -1.
+	for _, phase := range []struct {
+		count int64
+		tail  bool
+	}{{size.warm + size.frames, false}, {size.tail, true}} {
+		if phase.tail && phase.count > 0 {
+			player.endExportNotes()
+		}
+		remaining := phase.count
+		for remaining > 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			count := int(min(remaining, BlockSize))
+			out := audio[:count*2]
+			if phase.tail {
+				player.renderTailTracks(out, stems)
+			} else {
+				player.renderTracks(out, stems)
+			}
+			if err := emit(out); err != nil {
+				return err
+			}
+			remaining -= int64(count)
+			done += int64(count)
+			fraction := float64(done) / float64(work)
+			if progress != nil && (fraction-lastProgress >= .01 || done == work) {
+				progress(fraction)
+				lastProgress = fraction
+			}
+		}
+	}
+
+	return ctx.Err()
+}
+
 func writeWAVBytes(writer io.Writer, data []byte) error {
 	n, err := writer.Write(data)
 	if err == nil && n != len(data) {
@@ -283,6 +295,9 @@ func (p *Player) endExportNotes() {
 	}
 }
 func (p *Player) renderTail(output []float32) {
+	p.renderTailTracks(output, nil)
+}
+func (p *Player) renderTailTracks(output []float32, stems []stemBlock) {
 	clear(output)
 	if p.active == nil {
 		return
@@ -290,6 +305,9 @@ func (p *Player) renderTail(output []float32) {
 	for frame := 0; frame < len(output)/2; frame++ {
 		for i := range p.active.tracks {
 			left, right := p.active.tracks[i].renderSample()
+			if stems != nil {
+				stems[i][frame*2], stems[i][frame*2+1] = left, right
+			}
 			output[frame*2] += left
 			output[frame*2+1] += right
 		}
@@ -297,6 +315,10 @@ func (p *Player) renderTail(output []float32) {
 }
 func (t *playTrack) renderSample() (float32, float32) {
 	v := t.voice
+	var pan, volume float64
+	if v.routed {
+		pan, volume = v.trackModulation()
+	}
 	v.buffer[0] = 0
 	if v.acid != nil {
 		v.acid.Process(v.buffer[:])
@@ -310,8 +332,17 @@ func (t *playTrack) renderSample() (float32, float32) {
 	if v.kind == Sampler {
 		left, right = v.sampleVoice.next()
 	}
+	if volume != 0 {
+		gain := float32(max(0, min(1.5, 1+volume)))
+		left, right = left*gain, right*gain
+	}
 	for _, fx := range t.effects {
 		left, right = fx.state.process(left, right)
+	}
+	if pan != 0 && (t.left != 0 || t.right != 0) {
+		position := max(-1, min(1, t.track.Pan+pan))
+		level := t.track.Level * .45
+		return left * float32(level*math.Sqrt((1-position)/2)), right * float32(level*math.Sqrt((1+position)/2))
 	}
 	return left * t.left, right * t.right
 }

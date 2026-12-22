@@ -141,8 +141,8 @@ Each phase stands alone: bump the version, `go build -o gruvbox`, and
 
 ## Next up
 
-All five phases are done (alpha.24 to alpha.33). Nothing is queued; ask the
-user what they want next. Candidate follow-ups noticed along the way:
+All five phases are done. Longer Jam recording and MIDI Learn are
+possible follow-ups. Other ideas:
 
 - Check drawers, confirm cards and the error banner by hand in the real app
   (so far they are verified by tests and headless screenshots only).
@@ -212,3 +212,6 @@ user what they want next. Candidate follow-ups noticed along the way:
   switch in `dual.go`; log time sliders use `groove.TimeParameter`. New
   screenshot `dual`. Labels over ~13 characters are cut off in the panel,
   so keep control names short ("Osc 2 sweep", "FM amount").
+- **2026-12-19 (alpha.64)** Added live macros, downbeat cues, rolling capture and a compact style and key strip. Updated the Perform screenshot fixture.
+- **2026-12-20 (alpha.65)** Perform expands the split, keeps the global pads and restores the inspector on exit. TestScreenshots covers jam and map-macro.
+- **2026-12-20 (alpha.66)** Conductor sits above the mute pads in Perform. Randomise lineup takes the primary toolbar position. The WAV menu offers stem batches for patterns and songs.

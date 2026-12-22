@@ -29,11 +29,12 @@ func (v *voice) lfos() [2]*dsp.LFO {
 	case *drums.HiHat:
 		return [2]*dsp.LFO{d.GetLFO1(), d.GetLFO2()}
 	}
-	return [2]*dsp.LFO{}
+	return v.sampleLFOs
 }
 
 func (v *voice) modulation(t Track, bpm float64, resolution int) {
-	a, b := t.LFOs[0], t.LFOs[1]
+	native := v.routeLFOs(t)
+	a, b := native[0], native[1]
 	if v.acid != nil {
 		v.acid.SetLFO1Target(synth.LFOTarget(a.Target))
 		v.acid.SetLFO2Target(synth.LFOTarget(b.Target))
@@ -84,7 +85,11 @@ func (v *voice) modulation(t Track, bpm float64, resolution int) {
 		}
 		configureLFO(lfo, t.LFOs[i], bpm, resolution)
 		if v.mono != nil {
-			v.mono.SetModulation(i, t.LFOs[i].Target, t.LFOs[i].Enabled, t.LFOs[i].Depth)
+			v.mono.SetModulation(i, native[i].Target, native[i].Enabled, native[i].Depth)
+		}
+		if v.routes[i].lfo != nil {
+			lfo.SetRange(-1, 1)
+			lfo.SetDepth(1)
 		}
 	}
 }

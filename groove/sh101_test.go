@@ -36,7 +36,7 @@ func TestSH101TrackPlaysSavesAndValidates(t *testing.T) {
 	if got := ParameterChoices(SH101, "range"); len(got) != 4 || got[1] != "8'" {
 		t.Fatalf("range choices %v", got)
 	}
-	if len(LFOTargets(SH101)) != 7 {
+	if targets := LFOTargets(SH101); len(targets) < 8 || targets[7] != "Envelope" {
 		t.Fatal("SH-101 LFO targets missing")
 	}
 	player := NewPlayer()

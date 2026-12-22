@@ -61,6 +61,7 @@ func (u *UI) openDrawer(title string, closed func()) (d *drawer, fresh bool) {
 	if u.workspace != nil {
 		u.splitOffset = u.workspace.Offset
 		u.workspace.SetOffset(min(u.workspace.Offset, drawerOffset))
+		u.layoutPerformance()
 	}
 	return d, true
 }
@@ -77,6 +78,7 @@ func (u *UI) closeDrawer(d *drawer) {
 	}
 	if u.workspace != nil && u.splitOffset > 0 {
 		u.workspace.SetOffset(u.splitOffset)
+		u.layoutPerformance()
 	}
 	if d.closed != nil {
 		d.closed()

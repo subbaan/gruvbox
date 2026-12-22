@@ -22,8 +22,10 @@ type LFO struct {
 func DefaultLFOs() [2]LFO {
 	return [2]LFO{{Target: 1, Rate: 2, Depth: .5, Sync: 1, Division: .25, Steps: 16}, {Target: 2, Waveform: 1, Rate: 1, Depth: .3, Sync: 1, Division: 1, Steps: 32}}
 }
-func LFOTargets(kind Kind) []string {
+func voiceTargets(kind Kind) []string {
 	switch kind {
+	case Sampler:
+		return []string{"None"}
 	case Dual:
 		return append([]string(nil), synth.DualLFOTargets...)
 	case SH101:
@@ -48,13 +50,13 @@ func LFOTargets(kind Kind) []string {
 	return nil
 }
 func (l LFO) validate(kind Kind) error {
-	if len(LFOTargets(kind)) == 0 {
+	if len(trackDestinations[kind]) == 0 {
 		if l.Enabled {
 			return fmt.Errorf("LFO unsupported for %s", kind)
 		}
 		return nil
 	}
-	return l.validateTargets(len(LFOTargets(kind)))
+	return l.validateTargets(len(trackDestinations[kind]))
 }
 func (l LFO) validateTargets(targets int) error {
 	if l.Target < 0 || l.Target >= targets || l.Waveform < 0 || l.Waveform > 5 ||
@@ -103,10 +105,9 @@ func RandomiseSound(t *Track) string { return RandomiseSoundFrom(t, newRand()) }
 // RandomiseSoundFrom usually picks an archetype from the kind's sound bank
 // (its factory sounds) and varies it, so related settings stay together and
 // results range across the whole bank instead of averaging to the middle of
-// every knob. An empty FX chain also gets the archetype's pedals; an
-// existing chain is left alone. Otherwise every control is drawn
-// independently. It returns the archetype's name, or "" for an independent
-// draw. The same r and starting track give the same result.
+// every knob. Each roll replaces the chain with the patch's pedals,
+// or clears it for an independent draw. FX bypass stays unchanged.
+// It returns the archetype's name, or "" for an independent draw.
 func RandomiseSoundFrom(t *Track, r *rand.Rand) string {
 	bank := FactorySounds(t.Kind)
 	if len(bank) >= 2 && r.Float64() < archetypeChance(t.Kind) {
@@ -125,14 +126,10 @@ func RandomiseSoundFrom(t *Track, r *rand.Rand) string {
 		for id, v := range kept {
 			t.Parameters[id] = v
 		}
-		if len(t.Effects) == 0 {
-			for _, e := range patch.Effects {
-				e.ID, e.Parameters = newID(), cloneMap(e.Parameters)
-				t.Effects = append(t.Effects, e)
-			}
-		}
+		replaceSoundEffects(t, patch.Effects)
 		return patch.Name
 	}
+	replaceSoundEffects(t, nil)
 	set := func(id string, low, high float64) { t.Parameters[id] = low + r.Float64()*(high-low) }
 	switch t.Kind {
 	case Dual:

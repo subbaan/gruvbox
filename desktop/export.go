@@ -14,7 +14,9 @@ import (
 )
 
 func (u *UI) exportItems() []*fyne.MenuItem {
-	return u.exportItemsFor("")
+	return append(u.exportItemsFor(""), fyne.NewMenuItemSeparator(),
+		fyne.NewMenuItem("Stems · selected pattern…", func() { u.exportPanel(false, "", true) }),
+		fyne.NewMenuItem("Stems · full song…", func() { u.exportPanel(true, "", true) }))
 }
 
 // exportItemsFor is the export menu for the whole mix (trackID "") or one
@@ -30,11 +32,20 @@ func (u *UI) exportItemsFor(trackID string) []*fyne.MenuItem {
 // exportWAV renders the selected pattern or the song to a WAV file: the whole
 // mix, or with trackID set, that track alone (soloed, through the master bus).
 func (u *UI) exportWAV(song bool, trackID string) {
+	u.exportPanel(song, trackID, false)
+}
+func (u *UI) exportPanel(song bool, trackID string, stems bool) {
 	if song && len(u.session.Project.Song) == 0 {
 		u.showError(fmt.Errorf("add song sections before exporting a song"))
 		return
 	}
 	title := "Export WAV"
+	target, browseTitle, suffix, kind := "Destination", "Export WAV to", ".wav", wavFiles
+	export := groove.ExportWAVMode
+	if stems {
+		title, target, browseTitle, suffix, kind = "Export stems", "New destination folder", "Name a new folder for stems", "-stems", allFiles
+		export = groove.ExportStems
+	}
 	var track *groove.Track
 	if trackID != "" {
 		if track = u.session.Project.Track(trackID); track == nil {
@@ -61,7 +72,11 @@ func (u *UI) exportWAV(song bool, trackID string) {
 	} else {
 		stem += "-pattern-" + groove.SlotName(u.session.Project.Pattern)
 	}
-	path.SetText(filepath.Join(config.ProjectsDir, stem+".wav"))
+	name := stem + suffix
+	if stems {
+		name = suggestedName(config.ProjectsDir, name, "")
+	}
+	path.SetText(filepath.Join(config.ProjectsDir, name))
 	tail := widget.NewSlider(0, 10)
 	tail.Step = .5
 	tail.SetValue(2)
@@ -90,7 +105,12 @@ func (u *UI) exportWAV(song bool, trackID string) {
 	browse := widget.NewButton("Browse…", nil)
 	start.OnTapped = func() {
 		destination := path.Text
-		if !strings.EqualFold(filepath.Ext(destination), ".wav") {
+		if strings.TrimSpace(destination) == "" {
+			u.showError(fmt.Errorf("choose a destination first"))
+			return
+		}
+		destination = filepath.Clean(destination)
+		if !stems && !strings.EqualFold(filepath.Ext(destination), ".wav") {
 			destination += ".wav"
 		}
 		u.finishLiveSlider()
@@ -113,7 +133,7 @@ func (u *UI) exportWAV(song bool, trackID string) {
 		go func() {
 			err := os.MkdirAll(filepath.Dir(destination), 0755)
 			if err == nil {
-				err = groove.ExportWAVMode(ctx, destination, snapshot, song, tailSeconds, m.mode, func(fraction float64) {
+				err = export(ctx, destination, snapshot, song, tailSeconds, m.mode, func(fraction float64) {
 					fyne.Do(func() {
 						if ctx.Err() == nil {
 							progress.SetValue(fraction)
@@ -140,7 +160,12 @@ func (u *UI) exportWAV(song bool, trackID string) {
 		}()
 	}
 	help := widget.NewLabel("Renders a snapshot of the groove. Closing this window cancels; a failed render keeps the old file.")
+	if stems {
+		status.SetText("44.1 kHz · stereo · 32-bit float WAV")
+		help.SetText("One file per track, with effects, levels, pan and mutes. All start together and bypass the master. Choose a new folder name. Close to cancel.")
+	}
 	help.Wrapping = fyne.TextWrapWord
+	status.Wrapping = fyne.TextWrapWord
 	browse.OnTapped = func() {
 		// The dialog needs more room than this small window has.
 		if size := w.Canvas().Size(); size.Width < 900 || size.Height < 600 {
@@ -150,7 +175,7 @@ func (u *UI) exportWAV(song bool, trackID string) {
 		if dir == "" {
 			dir = config.ProjectsDir
 		}
-		u.chooseFile(fileSpec{title: "Export WAV to", accept: "Choose", mode: saveFile, kinds: []fileKind{wavFiles}, dir: filepath.Clean(dir), name: name, canvas: w.Canvas()}, func(destination string) {
+		u.chooseFile(fileSpec{title: browseTitle, accept: "Choose", mode: saveFile, kinds: []fileKind{kind}, dir: filepath.Clean(dir), name: name, canvas: w.Canvas()}, func(destination string) {
 			path.SetText(destination)
 		})
 	}
@@ -162,7 +187,7 @@ func (u *UI) exportWAV(song bool, trackID string) {
 		only.Wrapping = fyne.TextWrapWord
 		top = append(top, only)
 	}
-	w.SetContent(container.NewPadded(container.NewVBox(append(top, widget.NewLabel("Destination"), destination, container.NewBorder(nil, nil, widget.NewLabel("Effect tail"), nil, tailMode), tailLabel, tail, help, progress, status, container.NewHBox(start, widget.NewButton("Close / cancel", w.Close)))...)))
+	w.SetContent(container.NewPadded(container.NewVBox(append(top, widget.NewLabel(target), destination, container.NewBorder(nil, nil, widget.NewLabel("Effect tail"), nil, tailMode), tailLabel, tail, help, progress, status, container.NewHBox(start, widget.NewButton("Close / cancel", w.Close)))...)))
 	u.showPanel(w)
 }
 

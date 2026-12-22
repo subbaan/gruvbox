@@ -28,13 +28,13 @@ func (u *UI) growTrack() {
 		s := int(float64(bars)*4*60/p.BPM + .5)
 		return fmt.Sprintf("%d:%02d", s/60, s%60)
 	}
-	choice := widget.NewRadioGroup([]string{"Short · " + minutes(72), "Full · " + minutes(136)}, nil)
+	choice := widget.NewRadioGroup([]string{"Short · " + minutes(groove.GrowBars(p, false)), "Full · " + minutes(groove.GrowBars(p, true))}, nil)
 	choice.Required = true
 	choice.SetSelected(choice.Options[0])
 	if growFull {
 		choice.SetSelected(choice.Options[1])
 	}
-	lines := []string{fmt.Sprintf("Pattern %s becomes the peak. The other seven pads of bank %c get an intro, build, riser, fills, breakdown and a second peak made from it, and the song lays them out.", groove.SlotName(p.Pattern), 'A'+groove.BankOf(p.Pattern))}
+	lines := []string{fmt.Sprintf("Pattern %s becomes the peak. The other seven pads of bank %c get variations for builds, fills, a breakdown and a second drop. Song sections bring layers in and out as the arrangement plays.", groove.SlotName(p.Pattern), 'A'+groove.BankOf(p.Pattern))}
 	slots, song := groove.GrowReplaces(p)
 	if len(slots) > 0 || song {
 		replaced := []string{}

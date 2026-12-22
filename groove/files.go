@@ -1,6 +1,7 @@
 package groove
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,14 +9,66 @@ import (
 	"path/filepath"
 )
 
+const maxProjectBytes = 64 * 1024 * 1024
+
+// Embedded samples are base64 strings, repeated in each stored state.
+// Check the exact file size when adding audio without encoding the WAVs.
+func sampleBytes(p Project) int64 {
+	var total int64
+	count := func(s *Sample) {
+		if s != nil {
+			total += int64(base64.StdEncoding.EncodedLen(len(s.wav)))
+		}
+	}
+	for _, t := range p.Tracks {
+		count(t.Sample)
+		for _, pat := range t.Patterns {
+			if pat.State != nil {
+				count(pat.State.Sample)
+			}
+		}
+	}
+	return total
+}
+
+func checkSampleBudget(p Project, size int64) error {
+	tooLarge := fmt.Errorf("this edit would exceed the 64 MiB project limit; try a shorter sample or fewer stored patterns")
+	if size >= maxProjectBytes {
+		return tooLarge
+	}
+	q := compact(p)
+	placeholder := func(s *Sample) *Sample { return &Sample{name: s.name, wav: []byte{}} }
+	for i := range q.Tracks {
+		t := &q.Tracks[i]
+		if t.Sample != nil {
+			t.Sample = placeholder(t.Sample)
+		}
+		for j, pat := range t.Patterns {
+			if pat.State != nil && pat.State.Sample != nil {
+				state := *pat.State
+				state.Sample = placeholder(state.Sample)
+				t.Patterns[j].State = &state
+			}
+		}
+	}
+	data, err := json.MarshalIndent(q, "", "  ")
+	if err != nil {
+		return err
+	}
+	if size+int64(len(data))+1 > maxProjectBytes {
+		return tooLarge
+	}
+	return nil
+}
+
 // Decode explicitly rejects the legacy fixed-instrument format. Its importer is
 // a later milestone, so an old project can never be silently opened as blank.
 func Decode(reader io.Reader) (Project, error) {
-	data, err := io.ReadAll(io.LimitReader(reader, 64*1024*1024+1))
+	data, err := io.ReadAll(io.LimitReader(reader, maxProjectBytes+1))
 	if err != nil {
 		return Project{}, err
 	}
-	if len(data) > 64*1024*1024 {
+	if len(data) > maxProjectBytes {
 		return Project{}, fmt.Errorf("project exceeds 64 MiB")
 	}
 	var p Project
@@ -77,7 +130,7 @@ func Save(path string, p Project) error {
 	if err != nil {
 		return err
 	}
-	if len(data)+1 > 64*1024*1024 {
+	if len(data)+1 > maxProjectBytes {
 		return fmt.Errorf("project exceeds 64 MiB; use smaller samples")
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".gruvbox-project-*")

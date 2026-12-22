@@ -45,22 +45,17 @@ func (u *UI) recordGroove(label string) {
 	}
 }
 
-func (u *UI) loadFavourites() {
+func (u *UI) loadFavourites() bool {
 	if u.history.loaded {
-		return
+		return true
 	}
 	list, err := groove.LoadFavourites(u.favouritesPath())
 	if err != nil {
 		u.showError(err)
-		return
+		return false
 	}
 	u.history.favourites, u.history.loaded = list, true
-}
-
-func (u *UI) saveFavourites() {
-	if err := groove.SaveFavourites(u.favouritesPath(), u.history.favourites); err != nil {
-		u.showError(err)
-	}
+	return true
 }
 
 func (u *UI) isFavourite(id string) bool {
@@ -73,18 +68,47 @@ func (u *UI) isFavourite(id string) bool {
 }
 
 func (u *UI) toggleFavourite(s groove.GrooveSnapshot) {
-	u.loadFavourites()
-	for i, f := range u.history.favourites {
-		if f.ID == s.ID {
-			u.history.favourites = append(u.history.favourites[:i], u.history.favourites[i+1:]...)
-			u.saveFavourites()
-			u.status.SetText("Removed from favourites")
-			return
-		}
+	if !u.loadFavourites() {
+		return
 	}
-	u.history.favourites = append(u.history.favourites, s)
-	u.saveFavourites()
-	u.status.SetText("Kept in favourites: " + shortGrooveLabel(s.Label))
+	next := append([]groove.GrooveSnapshot(nil), u.history.favourites...)
+	msg := "Kept in favourites: " + shortGrooveLabel(s.Label)
+	if u.isFavourite(s.ID) {
+		for i, f := range next {
+			if f.ID == s.ID {
+				next = append(next[:i], next[i+1:]...)
+				break
+			}
+		}
+		msg = "Removed from favourites"
+	} else {
+		next = append(next, s)
+	}
+	if err := groove.SaveFavourites(u.favouritesPath(), next); err != nil {
+		u.showError(err)
+		return
+	}
+	u.history.favourites = next
+	u.status.SetText(msg)
+}
+
+func (u *UI) openGroove(s groove.GrooveSnapshot) {
+	p, err := groove.NewFromGroove(s)
+	if err != nil {
+		u.showError(err)
+		return
+	}
+	u.finishLiveSlider()
+	u.discardConfirm(func() {
+		label := "Opened lineup · " + shortGrooveLabel(s.Label)
+		for _, t := range p.Tracks {
+			if t.Kind == groove.Sampler {
+				label = "Reload sampler WAVs · " + label
+				break
+			}
+		}
+		u.replaceProject(p, label)
+	})
 }
 
 // keepCurrentGroove stars the selected pattern as it is now.
@@ -126,11 +150,12 @@ func (u *UI) restoreGroove(s groove.GrooveSnapshot) {
 }
 
 // shortGrooveLabel drops "Randomise all · " and shortens the part rerolls
-// to "Drums: " and "303s: ", which matter when telling entries apart.
+// to "Drums: " and "Synths: ", which matter when telling entries apart.
 func shortGrooveLabel(label string) string {
 	label = strings.TrimPrefix(label, "Randomise all · ")
 	label = strings.Replace(label, "Randomise drums · ", "Drums: ", 1)
-	return strings.Replace(label, "Randomise 303s · ", "303s: ", 1)
+	label = strings.Replace(label, "Randomise 303s · ", "Synths: ", 1)
+	return strings.Replace(label, "Randomise synths · ", "Synths: ", 1)
 }
 
 func (u *UI) showHistory() {
@@ -151,11 +176,11 @@ func (u *UI) fillHistory(d *drawer) {
 		}
 		when.Importance = widget.LowImportance
 		restore := widget.NewButton("Restore", func() { u.restoreGroove(s) })
-		return container.NewBorder(nil, nil, when, container.NewHBox(restore, action), label)
+		return container.NewBorder(nil, nil, when, container.NewHBox(restore, widget.NewButton("Open new", func() { u.openGroove(s) }), action), label)
 	}
 	list := container.NewVBox()
 	keep := widget.NewButtonWithIcon("Keep this pattern's groove", fynetheme.ContentAddIcon(), func() { u.keepCurrentGroove(); u.fillHistory(d) })
-	help := u.helpButton("Recent lists the last 20 grooves made by Randomise (all, drums or 303s) in this run, newest first. Restore puts one back in the selected pattern as an undoable edit: tempo, key, notes and sounds. Held tracks stay as they are.\n\nStar a groove (☆) to keep it in Favourites, which are saved and available in any project: parts go to tracks of the same kind, in order.")
+	help := u.helpButton("Recent lists the last 20 grooves. Restore copies matching parts into the selected pattern, keeping held tracks. Open new recreates the entire lineup in a fresh project. Reload sampler WAVs separately.\n\nStar a groove (☆) to keep it in Favourites, which are saved and available in any project: parts go to tracks of the same kind, in order.")
 	list.Add(container.NewBorder(nil, nil, nil, help, container.NewHBox(keep)))
 	list.Add(widget.NewLabelWithStyle("Recent", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
 	if len(u.history.recent) == 0 {

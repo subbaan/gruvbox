@@ -30,11 +30,6 @@ func (u *UI) randomiseSound() {
 	}
 }
 func (u *UI) modulationPanel(t *groove.Track) fyne.CanvasObject {
-	if len(groove.LFOTargets(t.Kind)) == 0 {
-		label := widget.NewLabel("Instrument LFOs are available on synth and drum tracks. FX LFOs work on every track via FX → LFOs….")
-		label.Wrapping = fyne.TextWrapWord
-		return label
-	}
 	id := t.ID
 	return u.lfoControls(func() [2]groove.LFO { return u.session.Project.Track(id).LFOs }, groove.LFOTargets(t.Kind), func(index int, label string, fn func(*groove.LFO)) {
 		u.edit(fmt.Sprintf("LFO %d %s", index+1, label), func(p *groove.Project) error { fn(&p.Track(id).LFOs[index]); return nil })

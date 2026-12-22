@@ -507,15 +507,33 @@ func newGroove(style GrooveStyle, r *rand.Rand) (Project, []string) {
 	p.Key = &key
 	steps := style.bars[r.IntN(len(style.bars))] * 16
 	layout := style.chooseLayout(r, steps)
-	sounds := make([]string, len(layout))
+	sounds := appendLayout(&p, style, layout, steps, r)
+	return p, sounds
+}
+
+func appendLayout(p *Project, style GrooveStyle, layout []layoutPart, steps int, r *rand.Rand) []string {
+	sounds := make([]string, len(p.Tracks), len(p.Tracks)+len(layout))
 	acids, synths := 0, 0
 	backbeats := 0
+	usedRoles := map[string]bool{}
+	for _, t := range p.Tracks {
+		if t.Kind == Acid {
+			acids++
+		}
+		if t.Kind.synthPart() {
+			synths++
+			usedRoles[t.Role] = true
+		}
+		if t.Kind == Snare || t.Kind == Clap {
+			backbeats++
+		}
+	}
 	for _, part := range layout {
 		if part.kind == Snare || part.kind == Clap {
 			backbeats++
 		}
 	}
-	for i, part := range layout {
+	for _, part := range layout {
 		// Synths take the first colours in order; drums keep one per family
 		// (a tom with the kick, a crash with the open hat).
 		colour := drumColours[part.kind]
@@ -524,13 +542,24 @@ func newGroove(style GrooveStyle, r *rand.Rand) (Project, []string) {
 			synths++
 		}
 		p.Tracks = append(p.Tracks, NewTrack(part.kind, colour))
-		t := &p.Tracks[i]
+		t := &p.Tracks[len(p.Tracks)-1]
 		if part.kind == Acid {
 			t.Name = fmt.Sprintf("303-%d", acids+1)
 		}
-		resetPatternSlot(t, 0, steps)
+		resetPatternSlot(t, p.Pattern, steps)
 		recipe := style.recipeFor(part.kind, acids, r)
+		if part.kind == Dual && usedRoles[recipe.role] {
+			for _, alternative := range []partRecipe{dualPad, dualStab, dualMelody, dualCounter} {
+				if !usedRoles[alternative.role] {
+					recipe = alternative
+					break
+				}
+			}
+		}
 		t.Role = synthRole(part.kind, acids, recipe)
+		if part.playing {
+			usedRoles[t.Role] = true
+		}
 		if part.kind == Acid {
 			acids++
 		}
@@ -547,9 +576,9 @@ func newGroove(style GrooveStyle, r *rand.Rand) (Project, []string) {
 			recipe.actions = nil
 		}
 		jitterSound(t, r)
-		sounds[i] = applyRecipe(&p, t, recipe, r, 0)
+		sounds = append(sounds, applyRecipe(p, t, recipe, r, p.Pattern))
 	}
-	return p, sounds
+	return sounds
 }
 
 var drumColours = map[Kind]int{Kick: 2, Snare: 3, ClosedHat: 4, OpenHat: 5, Clap: 6, Rimshot: 7, Tom: 2, Crash: 5}
@@ -869,7 +898,34 @@ func (part GroovePart) Rerolled(t Track) bool {
 // when any are kept, so are the tempo and swing, and if a kept track plays
 // notes the key stays too, so the new parts fit around them.
 func RandomiseGrooveParts(p *Project, r *rand.Rand, part GroovePart) string {
-	style := GrooveStyles[r.IntN(len(GrooveStyles))]
+	return RerollOptions{}.Parts(p, r, part)
+}
+
+// RerollOptions are live generation preferences. The zero value preserves
+// the original random draw order. Held or shared parts take precedence.
+type RerollOptions struct {
+	Style                         string
+	Bars                          int
+	KeepTempo, KeepSwing, KeepKey bool
+}
+
+func (o RerollOptions) style(r *rand.Rand) GrooveStyle {
+	if style, ok := StyleNamed(o.Style); ok {
+		return style
+	}
+	return GrooveStyles[r.IntN(len(GrooveStyles))]
+}
+
+func (o RerollOptions) steps(style GrooveStyle, r *rand.Rand) int {
+	switch o.Bars {
+	case 1, 2, 4:
+		return 16 * o.Bars
+	}
+	return style.bars[r.IntN(len(style.bars))] * 16
+}
+
+func (o RerollOptions) Parts(p *Project, r *rand.Rand, part GroovePart) string {
+	style := o.style(r)
 	bpm := float64(int(style.bpm.pick(r)))
 	swing := float64(int(style.swing.pick(r)*100)) / 100
 	key := RandomKey(r, style.scales)
@@ -889,15 +945,18 @@ func RandomiseGrooveParts(p *Project, r *rand.Rand, part GroovePart) string {
 			}
 		}
 	}
-	if !kept {
-		p.BPM, p.Swing = bpm, swing
+	if !kept && !o.KeepTempo {
+		p.BPM = bpm
 	}
-	if !keptNotes || p.Key == nil {
+	if !kept && !o.KeepSwing {
+		p.Swing = swing
+	}
+	if (!keptNotes && !o.KeepKey) || p.Key == nil {
 		p.Key = &key
 	}
 	p.Style = style.Name
 	sounds := make([]string, len(p.Tracks))
-	steps := style.bars[r.IntN(len(style.bars))] * 16
+	steps := o.steps(style, r)
 	acid := 0
 	layers := []int{} // Dual layers, redone once every lead is written
 	// Parts above the bass written before it, placed again once it is. The

@@ -78,7 +78,7 @@ func TestAddedDrumParameterLocksAndEveryLFOTarget(t *testing.T) {
 			param := Parameters(kind)[0]
 			p.Tracks[0].Patterns[0].Steps[0].Active = true
 			p.Tracks[0].Patterns[0].Steps[0].Locks = map[string]float64{param.ID: param.Max}
-			p.Tracks[0].LFOs[0] = LFO{Enabled: true, Target: target, Waveform: 5, Rate: 5, Depth: .8, Division: .25, Steps: 4}
+			p.Tracks[0].LFOs[0] = LFO{Enabled: true, Target: target, Waveform: 2, Rate: 5, Depth: .8, Division: .25, Steps: 4}
 			player := NewPlayer()
 			player.Publish(p)
 			player.SetPlaying(true)

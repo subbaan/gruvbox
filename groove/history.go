@@ -25,9 +25,17 @@ type GrooveSnapshot struct {
 	Parts []SnapshotPart `json:"parts"`
 }
 
-// SnapshotPart is one track's part. Samplers keep their own sample and
-// settings on restore, so only their pattern is used.
+// SnapshotMix is optional for favourites from before alpha.64.
+type SnapshotMix struct {
+	Level  float64 `json:"level"`
+	Pan    float64 `json:"pan"`
+	Mute   bool    `json:"mute,omitempty"`
+	Solo   bool    `json:"solo,omitempty"`
+	Colour int     `json:"colour"`
+}
+
 type SnapshotPart struct {
+	Mix             *SnapshotMix       `json:"mix,omitempty"`
 	Kind            Kind               `json:"kind"`
 	Name            string             `json:"name"`
 	Role            string             `json:"role,omitempty"`
@@ -46,11 +54,11 @@ func CaptureGroove(p Project, label string) GrooveSnapshot {
 		s.Key = &key
 	}
 	for _, t := range p.Tracks {
-		// The sound the pattern plays: its stored state if any.
-		sound := withTrackState(t, t.Patterns[p.Pattern].State)
+		// Capture the live knobs, including edits since the last recall.
+		sound := t
 		pattern := clonePattern(t.Patterns[p.Pattern])
 		pattern.State = nil
-		s.Parts = append(s.Parts, SnapshotPart{Kind: t.Kind, Name: t.Name, Role: t.Role, Pattern: pattern,
+		s.Parts = append(s.Parts, SnapshotPart{Mix: &SnapshotMix{t.Level, t.Pan, t.Mute, t.Solo, t.Colour}, Kind: t.Kind, Name: t.Name, Role: t.Role, Pattern: pattern,
 			Parameters: cloneMap(sound.Parameters), LFOs: sound.LFOs, Effects: cloneEffects(sound.Effects), EffectsBypassed: sound.EffectsBypassed})
 	}
 	return s
@@ -111,6 +119,25 @@ func RestoreGroove(p *Project, s GrooveSnapshot) (matched int, err error) {
 	return matched, nil
 }
 
+// NewFromGroove restores the original lineup without touching a different
+// project's held parts or shared tracks. Favourites never contain sample audio.
+func NewFromGroove(s GrooveSnapshot) (Project, error) {
+	p := NewProject()
+	p.Tracks = nil
+	for i, part := range s.Parts {
+		t := NewTrack(part.Kind, i)
+		t.Name = part.Name
+		if m := part.Mix; m != nil {
+			t.Level, t.Pan, t.Mute, t.Solo, t.Colour = m.Level, m.Pan, m.Mute, m.Solo, m.Colour
+		}
+		p.Tracks = append(p.Tracks, t)
+	}
+	if _, err := RestoreGroove(&p, s); err != nil {
+		return Project{}, err
+	}
+	return p, p.Validate()
+}
+
 // LoadFavourites reads saved favourite grooves; a missing file is no
 // favourites.
 func LoadFavourites(path string) ([]GrooveSnapshot, error) {
@@ -141,13 +168,15 @@ func SaveFavourites(path string, list []GrooveSnapshot) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(data); err != nil {
+	defer os.Remove(f.Name())
+	if _, err = f.Write(data); err == nil {
+		err = f.Sync()
+	}
+	if err != nil {
 		f.Close()
-		os.Remove(f.Name())
 		return err
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(f.Name())
 		return err
 	}
 	return os.Rename(f.Name(), path)

@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"math/rand/v2"
 	"reflect"
 	"testing"
+
+	"github.com/subbaan/gruvbox/synth"
 )
 
 func TestSoundDiscoveryPreservesGrooveAndUndoes(t *testing.T) {
@@ -130,5 +133,93 @@ func TestAudibleLFOTimingAndNoAllocations(t *testing.T) {
 	dry.Render(b[:])
 	if a == b {
 		t.Fatal("LFO controls did not alter audio")
+	}
+}
+
+func TestRandomiseSoundReplacesEffects(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	var wet, dry, independent bool
+	for _, kind := range Kinds {
+		for i := 0; i < 12; i++ {
+			tr := NewTrack(kind, 0)
+			old := NewEffect(Delay)
+			tr.Effects = []Effect{old, NewEffect(Fuzz)}
+			tr.EffectsBypassed = i%2 == 0
+			step := &tr.Patterns[0].Steps[0]
+			step.Locks = map[string]float64{EffectLockID(old.ID, "mix"): .9, "cutoff": .3}
+			name := RandomiseSoundFrom(&tr, r)
+			if tr.EffectsBypassed != (i%2 == 0) || len(step.Locks) != 1 || step.Locks["cutoff"] != .3 {
+				t.Fatalf("%q changed bypass or mishandled locks", name)
+			}
+			var want []Effect
+			if name == "" {
+				independent = true
+			} else {
+				patch, ok := FactorySoundNamed(kind, name)
+				if !ok {
+					t.Fatalf("unknown sound %q", name)
+				}
+				want = patch.Effects
+				wet = wet || len(want) > 0
+				dry = dry || len(want) == 0
+			}
+			if len(tr.Effects) != len(want) {
+				t.Fatalf("%q got %d effects, want %d", name, len(tr.Effects), len(want))
+			}
+			for j, e := range tr.Effects {
+				want[j].ID = e.ID
+				if !reflect.DeepEqual(e, want[j]) {
+					t.Fatalf("%q pedal %d differs from preset", name, j)
+				}
+			}
+		}
+	}
+	if !wet || !dry || !independent {
+		t.Fatal("missing wet, dry or independent draw")
+	}
+}
+
+func TestFilterEnvelopeTarget(t *testing.T) {
+	for _, tc := range []struct {
+		kind   Kind
+		target int
+		want   float64
+	}{
+		{Dual, 12, -.25}, {SH101, 7, 0},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			if LFOTargets(tc.kind)[tc.target] != "Envelope" {
+				t.Fatal("wrong target index")
+			}
+			// Two negative square waves sum to -0.5. Compare with setting the
+			// knob directly, including the SH-101's lower limit.
+			play := func(amount, depth float64) [512]float32 {
+				tr := NewTrack(tc.kind, 0)
+				for i := range tr.LFOs {
+					l := &tr.LFOs[i]
+					l.Enabled, l.Target, l.Waveform, l.Phase, l.Depth = true, tc.target, 2, .75, depth
+					if err := l.validate(tc.kind); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var v voice
+				if tc.kind == Dual {
+					v.mono = synth.NewDualSynth(SampleRate)
+				} else {
+					v.mono = synth.NewSH101(SampleRate)
+				}
+				v.mono.SetParameter("env_amount", amount)
+				v.mono.Reset()
+				v.modulation(tr, 120, 16)
+				v.mono.NoteOn(48, false, false, 1)
+				var out [512]float32
+				v.mono.Process(out[:])
+				return out
+			}
+			got := play(.25, .25)
+			if got == play(.25, 0) || got != play(tc.want, 0) {
+				t.Fatal("LFOs did not modulate filter envelope amount")
+			}
+		})
 	}
 }

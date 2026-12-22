@@ -62,7 +62,7 @@ var DualChoices = map[string][]string{
 
 // DualLFOTargets are the track LFOs' destinations, in order. New ones go at
 // the end: saved LFOs store the index.
-var DualLFOTargets = []string{"None", "Cutoff", "Resonance", "Pitch", "Pulse width", "Oscillator 2 detune", "Oscillator 2 level", "Filter drive", "Volume", "Oscillator 2 pitch", "FM amount", "Ring mod"}
+var DualLFOTargets = []string{"None", "Cutoff", "Resonance", "Pitch", "Pulse width", "Oscillator 2 detune", "Oscillator 2 level", "Filter drive", "Volume", "Oscillator 2 pitch", "FM amount", "Ring mod", "Envelope"}
 
 func DualParameters() []DualParameter { return dualDefinitions }
 
@@ -388,7 +388,7 @@ func (s *DualSynth) next() float32 {
 	amp := s.amp.next(s.current[dAmpSustain])
 	env := s.filterEnv.next(s.current[dFilterSustain])
 	// Targets: DualLFOTargets. Two routes to one target sum around its base.
-	var mod [12]float64
+	var mod [13]float64
 	for i, lfo := range s.lfos {
 		if s.lfoEnabled[i] && s.lfoTarget[i] > 0 && s.lfoTarget[i] < len(mod) {
 			mod[s.lfoTarget[i]] += float64(lfo.Process()) * s.lfoDepth[i]
@@ -411,7 +411,8 @@ func (s *DualSynth) next() float32 {
 			s.frequency[4] = s.frequency[0] / spread
 			s.unisonGain = 1 / math.Sqrt(1+2*unison*unison)
 		}
-		cutoff := max(0, min(1, s.current[dCutoff]+mod[1]*.5+env*s.current[dEnv]*.6+(s.note-36)*s.current[dKeytrack]/108))
+		envAmount := max(-1, min(1, s.current[dEnv]+mod[12]))
+		cutoff := max(0, min(1, s.current[dCutoff]+mod[1]*.5+env*envAmount*.6+(s.note-36)*s.current[dKeytrack]/108))
 		hz := min(s.rate*.4, 30*math.Exp2(cutoff*9))
 		g := math.Tan(math.Pi * hz / (s.rate * 2))
 		k := 2 - 1.85*max(0, min(1, s.current[dResonance]+mod[2]*.5))

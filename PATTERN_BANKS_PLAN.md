@@ -48,7 +48,14 @@ Undo keeps 64 whole-project snapshots. Each 10-track project with 64 slots of
 16 steps is about 0.75 MB, so roughly 50 MB at most. That is acceptable. If it
 ever isn't, share unchanged pattern slices between snapshots.
 
-## Phase 2: Jam → Song (next)
+## Phase 2: Rolling Jam capture (alpha.64)
+
+Pattern playback keeps the last 16 complete bars. Append uses unedited
+slots outside the selected pad and song, deduplicates identical bars,
+and stores mute changes as section overrides. If space runs out, the
+edit fails intact. See [development](docs/DEVELOPMENT.md#live-performance).
+
+### Future longer recordings
 
 - A **Record** toggle sits beside Jam. While it's on, each Jam change is
   captured with the bar it happened at. Stopping shows a card ("12 changes
@@ -72,3 +79,5 @@ ever isn't, share unchanged pattern slices between snapshots.
     - Tests: `TestPatternPadsAndNumberKeys` covers banks, the view following the pattern and Variation wrapping; the Grow test checks bank A only.
   - **Measured** with 10 tracks and a grown song: Clone 0.28 ms and 0.87 MB, Publish 0.24 ms, a session edit 1.4 ms.
   - **Naming:** slot names ("A1") look like the note names in the 303's step cells. Context keeps them apart ("Pattern A1"); revisit if it confuses.
+- **2026-12-20 (alpha.65)** Fixed buffered positions across all eight banks. Six bits each for step and slot keep the slot out of the frame field.
+- **2026-12-20 (alpha.66)** Jam capture retains the immutable Conductor frame per bar. Recall writes ordinary steps and track state into unused pads without a format change.

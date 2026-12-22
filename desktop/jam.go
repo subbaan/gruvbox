@@ -14,14 +14,21 @@ import (
 // jamMode is the UI side of Jam: groove.Jam picks each move; this decides
 // when, from the render's bar clock.
 type jamMode struct {
-	on     bool
-	every  int     // bars between moves
-	next   float64 // bar clock of the next move; 0 = not scheduled
-	state  groove.JamState
-	rand   *rand.Rand
-	button *widget.Button
-	amount *widget.Select
-	label  *widget.Label
+	macros    []*macroFader
+	cue       string
+	due       float64
+	controls  []*widget.Button
+	capture   *widget.Button
+	length    *widget.Select
+	indicator *widget.Label
+	on        bool
+	every     int     // bars between moves
+	next      float64 // bar clock of the next move; 0 = not scheduled
+	state     groove.JamState
+	rand      *rand.Rand
+	button    *widget.Button
+	amount    *widget.Select
+	label     *widget.Label
 }
 
 // jamLead is how early, in bars, a move is applied so it is in place for the
@@ -56,14 +63,32 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	amount.OnChanged = func(string) { u.jam.state.Amount = groove.JamAmount(amount.SelectedIndex()) }
 	u.jam.amount = amount
 	u.jam.label = widget.NewLabel("")
-	u.jam.label.Wrapping = fyne.TextWrapWord
-	help := u.helpButton("Jam changes the groove every few bars while a pattern loops.\n\nGentle: one small move: a couple of steps of one part, a part dropped out or brought back, or a 303's cutoff, resonance, decay or envelope nudged.\n\nEvolving: one or two moves, which can also give a drum a new pattern or sound, write a new phrase into part of a 303 line (in key, keeping its opening), bring in a silent track (clap, rimshot, tom, crash…) and ride echo and reverb mixes. It builds for six changes (parts come in, filters open) then releases for six (parts drop out, it gets wetter), so it rises and falls.\n\nWild: two or three moves at a time and bigger nudges.\n\nEach change lands just before a bar and is a normal edit, so undo steps back through them. Held tracks (H) are never touched, and Jam waits while Song mode plays or you are dragging a control.")
+	u.jam.label.Truncation = fyne.TextTruncateEllipsis
+	help := u.helpButton("J toggles automatic changes. D drops a part, B brings one back or adds a new part, N makes one change. X in Perform brings back all parts dropped by Jam. Press again to cancel. These work with Jam off too.\n\nGentle: one small move: a couple of steps of one part, a part dropped out or brought back, or a 303's cutoff, resonance, decay or envelope nudged.\n\nEvolving: one or two moves, which can also give a drum a new pattern or sound, write a new phrase into part of a 303 line (in key, keeping its opening), bring in a silent track (clap, rimshot, tom, crash…) and ride echo and reverb mixes. It builds for six changes (parts come in, filters open) then releases for six (parts drop out, it gets wetter), so it rises and falls.\n\nWild: two or three moves at a time and bigger nudges.\n\nEach change is prepared just before the bar, plays on the downbeat and is a normal edit, so undo steps back through them. Held tracks (H) are never touched, and Jam waits while Song mode plays or you are dragging a control.")
+	u.jam.controls = nil
+	buttons := container.NewGridWithColumns(4)
+	for _, name := range []string{layerOut, oneMove, layerIn, dropAll} {
+		button := widget.NewButton(name, func() {
+			if name == dropAll {
+				u.cueConductor(groove.Drop)
+			} else {
+				u.queueJam(name)
+			}
+		})
+		u.jam.controls = append(u.jam.controls, button)
+		buttons.Add(button)
+	}
+	u.jam.length = widget.NewSelect([]string{"1 bar", "4 bars", "8 bars", "16 bars"}, func(string) { u.updateJam() })
+	u.jam.length.SetSelectedIndex(3)
+	u.jam.capture = widget.NewButton("Append to Song", u.keepJam)
+	captureHelp := u.helpButton("Pattern playback remembers the last 16 complete bars, even with Jam off. Append copies up to the selected length into unused pads and adds sections at the end of Song. Undo removes the whole capture. Starting Pattern playback again clears the window.\n\nEach bar uses the notes, fills, sound and mix at the downbeat. Mid-bar gestures and audio tails are not recorded. Probability runs again on playback.")
 	u.updateJam()
-	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(u.jam.button, every, amount), help, u.jam.label))
+	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(u.jam.button, every, amount), help, u.jam.label),
+		buttons, widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Keep last"), u.jam.length), captureHelp, u.jam.capture))
 }
 
 func (u *UI) setJam(on bool) {
-	u.jam.on, u.jam.next = on, 0
+	u.jam.on, u.jam.next, u.jam.cue = on, 0, ""
 	if on && u.jam.rand == nil {
 		u.jam.rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	}
@@ -88,6 +113,8 @@ func (u *UI) updateJam() {
 			text = "On · waits while Song mode plays (choose Pattern)"
 		case !u.player.Playing():
 			text = "On · starts when you play"
+		case u.conducting():
+			text = "On · waiting for Conductor Drop"
 		case u.jam.next > 0:
 			bars := int(math.Ceil(u.jam.next - u.player.BarClock()))
 			text = fmt.Sprintf("On · next change in %d bar%s", bars, plural(bars))
@@ -98,6 +125,48 @@ func (u *UI) updateJam() {
 			text = "On"
 		}
 	}
+	if u.jam.cue != "" {
+		text = "Queued · " + u.jam.cue + " · next bar"
+	}
+	if u.jam.indicator != nil {
+		hint := u.session.Project.Style
+		if key := u.session.Project.Key; key != nil {
+			if hint != "" {
+				hint += " · "
+			}
+			hint += key.Name()
+		}
+		if u.jam.cue != "" {
+			hint = u.jam.cue + " → next bar"
+		} else if u.jam.on {
+			hint = "Jam · " + text + "    " + hint
+		}
+		if u.jam.indicator.Text != hint {
+			u.jam.indicator.SetText(hint)
+		}
+	}
+	for _, button := range u.jam.controls {
+		setButtonEnabled(button, u.player.Playing() && !u.player.SongMode())
+		level := widget.MediumImportance
+		if button.Text == u.jam.cue {
+			level = widget.HighImportance
+		}
+		if button.Importance != level {
+			button.Importance = level
+			button.Refresh()
+		}
+	}
+	if u.jam.capture != nil {
+		bars := min(u.player.JamBars(), u.captureLength())
+		title := fmt.Sprintf("Append %d bar%s to Song", bars, plural(bars))
+		if bars == 0 {
+			title = "Append to Song"
+		}
+		if title != u.jam.capture.Text {
+			u.jam.capture.SetText(title)
+		}
+		setButtonEnabled(u.jam.capture, bars > 0)
+	}
 	if u.jam.button.Importance != importance {
 		u.jam.button.Importance = importance
 		u.jam.button.Refresh()
@@ -107,48 +176,118 @@ func (u *UI) updateJam() {
 	}
 }
 
-// jamTick runs on the UI ticker. Moves fall on multiples of every bars from
-// Play, applied jamLead bars early.
-func (u *UI) jamTick() {
-	if !u.jam.on {
-		return
+const (
+	layerOut = "Thin out  [D]"
+	oneMove  = "Jam move  [N]"
+	layerIn  = "Build up  [B]"
+	dropAll  = "Drop  [X]"
+)
+
+func (u *UI) captureLength() int {
+	switch u.jam.length.SelectedIndex() {
+	case 0:
+		return 1
+	case 1:
+		return 4
+	case 2:
+		return 8
 	}
-	defer u.updateJam()
-	if !u.player.Playing() || u.player.SongMode() {
-		u.jam.next = 0
-		return
-	}
-	every := float64(u.jam.every)
-	clock := u.player.BarClock()
-	if u.jam.next == 0 || clock < u.jam.next-every-1 {
-		// First move, or playback restarted: the next multiple of every.
-		u.jam.next = (math.Floor((clock+jamLead)/every) + 1) * every
-		return
-	}
-	if clock < u.jam.next-jamLead {
-		return
-	}
-	u.jam.next += every
-	if u.liveSlider != nil || len(u.modals) > 0 {
-		return // never edit under a drag or an open card
-	}
-	u.jamMove()
+	return groove.JamWindow
 }
 
-// jamMove applies one move as an undoable edit. The move is worked out on a
-// copy first so the edit, its label and the jam's memory agree.
-func (u *UI) jamMove() {
+func (u *UI) keepJam() {
+	u.finishLiveSlider()
 	preview := u.session.Project.Clone()
-	state := u.jam.state.Clone()
-	seed1, seed2 := u.jam.rand.Uint64(), u.jam.rand.Uint64()
-	info := groove.Jam(&preview, rand.New(rand.NewPCG(seed1, seed2)), &state)
-	if info == "" {
+	info, err := u.player.AppendJam(&preview, u.captureLength())
+	if err != nil {
+		u.showError(err)
 		return
 	}
-	u.edit("Jam · "+info, func(p *groove.Project) error {
-		*p = preview
-		return nil
-	})
+	u.edit("Keep Jam · "+info, func(p *groove.Project) error { *p = preview; return nil })
+}
+
+// A manual cue wins over the automatic move on the same bar. Pressing
+// its key again cancels it without changing the automatic clock.
+func (u *UI) queueJam(name string) {
+	if !u.player.Playing() || u.player.SongMode() {
+		u.status.SetText("Play a pattern to cue a Jam move")
+		return
+	}
+	if u.jam.cue == name {
+		u.jam.cue = ""
+	} else {
+		u.jam.cue = name
+		u.jam.due = math.Floor(u.player.BarClock()) + 1
+	}
+	u.updateJam()
+}
+
+func (u *UI) jamTick() {
+	defer u.updateJam()
+	if !u.player.Playing() || u.player.SongMode() {
+		u.jam.next, u.jam.cue = 0, ""
+		return
+	}
+	clock := u.player.BarClock()
+	automatic := false
+	if u.conducting() {
+		u.jam.next = 0
+	} else if u.jam.on {
+		every := float64(u.jam.every)
+		if u.jam.next == 0 || clock < u.jam.next-every-1 {
+			u.jam.next = (math.Floor((clock+jamLead)/every) + 1) * every
+		}
+		automatic = clock >= u.jam.next-jamLead
+		if automatic {
+			u.jam.next += every
+		}
+	}
+	manual := u.jam.cue != "" && clock >= u.jam.due-jamLead
+	if !manual && !automatic {
+		return
+	}
+	if u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 {
+		if manual {
+			u.jam.due = math.Max(u.jam.due+1, math.Floor(clock)+1)
+		}
+		return
+	}
+	cue := oneMove
+	if manual {
+		cue, u.jam.cue = u.jam.cue, ""
+	}
+	u.jamMove(cue, uint64(math.Floor(clock)+1))
+}
+
+func (u *UI) jamMove(cue string, bar uint64) {
+	preview := u.session.Project.Clone()
+	state := u.jam.state.Clone()
+	if u.jam.rand == nil {
+		u.jam.rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
+	info := ""
+	if cue == dropAll {
+		for i := range preview.Tracks {
+			t := &preview.Tracks[i]
+			if !t.Hold && t.Mute && state.Dropped[t.ID] {
+				t.Mute = false
+				delete(state.Dropped, t.ID)
+				info = "Drop"
+			}
+		}
+		state.Moves = 0
+	} else if cue == oneMove {
+		info = groove.Jam(&preview, u.jam.rand, &state)
+	} else {
+		info = groove.JamLayer(&preview, u.jam.rand, &state, cue == layerIn)
+	}
+	if info == "" {
+		u.status.SetText("Jam · no eligible part for " + cue)
+		return
+	}
+	if !u.editAtBeat("Jam · "+info, bar*4, func(p *groove.Project) error { *p = preview; return nil }) {
+		return
+	}
 	u.regenerated = true
 	u.jam.state = state
 }
