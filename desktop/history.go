@@ -117,7 +117,7 @@ func (u *UI) keepCurrentGroove() {
 	if !strings.Contains(label, " groove · ") {
 		label = u.plainGrooveLabel()
 	}
-	u.toggleFavourite(groove.CaptureGroove(u.session.Project, label))
+	u.toggleFavourite(groove.CaptureGroove(u.heard(), label))
 }
 
 // plainGrooveLabel names the selected pattern by number, tempo and key.

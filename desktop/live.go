@@ -36,6 +36,11 @@ func (u *UI) layoutPerformance() {
 	if u.workspace == nil {
 		return
 	}
+	if u.performing() {
+		for _, m := range u.jam.macros { // they are not drawn on other tabs
+			u.drawMacro(m)
+		}
+	}
 	if u.performing() && u.activeDrawer == nil {
 		u.workspace.Trailing.Hide()
 		u.window.Canvas().Unfocus()

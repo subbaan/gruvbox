@@ -342,7 +342,7 @@ func (u *UI) useRecordedSample(session *groove.Session, id string, sample *groov
 	}
 	delete(u.sampleViews, id)
 	u.player.StopAudition()
-	u.player.Publish(session.Project)
+	u.publish(0)
 	u.refresh()
 	return nil
 }

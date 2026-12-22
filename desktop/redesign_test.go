@@ -256,7 +256,12 @@ func TestScreenshots(t *testing.T) {
 	for range 360 {
 		u.player.Render(block[:])
 	}
+	u.auto.faders = true
 	u.setJam(true)
+	for range 600 { // the faders set off; the kick is out by now
+		u.player.Render(block[:])
+		u.autoTick()
+	}
 	u.jamTick()
 	u.cueMute(u.session.Project.Tracks[4].ID)
 	u.drawLiveClock()
@@ -265,6 +270,7 @@ func TestScreenshots(t *testing.T) {
 	u.mapMacro(0)
 	shot("map-macro")
 	u.modals["Map Brightness"].Close()
+	u.auto.faders = false
 	u.setJam(false)
 	u.togglePlay()
 	u.openSampler()

@@ -24,7 +24,7 @@ func (u *UI) updatePlaybackLabel() {
 				return
 			}
 			u.selectedStep, u.page = 0, 0
-			u.player.Publish(u.session.Project)
+			u.publish(0)
 			u.refresh()
 		}
 	} else {

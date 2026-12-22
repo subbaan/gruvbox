@@ -443,17 +443,17 @@ func TestSamplerInspectorControlsAndMacros(t *testing.T) {
 			t.Errorf("no control for %s", p.Name)
 		}
 	}
-	if !assignable(groove.Sampler, "filter") || assignable(groove.Kick, "filter") || assignable(groove.Sampler, "cutoff") || !assignable(groove.Acid, "cutoff") {
+	if !groove.MacroAssignable(groove.Sampler, "filter") || groove.MacroAssignable(groove.Kick, "filter") || groove.MacroAssignable(groove.Sampler, "cutoff") || !groove.MacroAssignable(groove.Acid, "cutoff") {
 		t.Fatal("macro targets")
 	}
-	m := &macroFader{}
-	m.add(*track(), "filter", .5)
-	if len(m.targets) != 1 {
+	p := u.session.Project.Clone()
+	p.Track(id).Routes = []groove.MacroRoute{{Slot: 0, Target: "filter", Depth: .5}}
+	targets, custom := groove.MacroTargets(p, 0)
+	if len(targets) != 1 || !custom {
 		t.Fatal("filter not mapped")
 	}
-	p := u.session.Project.Clone()
 	for v, want := range map[float64]float64{-100: -1, 50: .5, 0: 0} {
-		if err := m.apply(&p, v); err != nil || p.Track(id).Parameters["filter"] != want {
+		if groove.ApplyMacro(&p, targets, v); p.Track(id).Parameters["filter"] != want {
 			t.Fatalf("macro at %v set the filter to %v", v, p.Track(id).Parameters["filter"])
 		}
 	}

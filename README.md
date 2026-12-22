@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.74
+Version: 3.0.0-alpha.75
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -316,6 +316,7 @@ in Perform.
   out and it gets wetter. New sounds are matched to the loudness of the old
   ones, so changes keep their place in the mix and your faders do not move.
   Each change can be undone, and held tracks are left alone.
+  [Auto](#let-the-faders-move) adds slow fader movement and builds and drops.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
 
@@ -381,6 +382,31 @@ Automatic Jam waits during a move and resumes after Drop. Conductor leaves
 your patterns untouched. Stop or enter Song mode to clear it. Use **Keep
 last → Append to Song** to save the bars you played, then export the song
 if you want those changes in your stems.
+
+### Let the faders move
+
+For music that keeps changing while you do something else, switch Jam on
+(**J**) and press one or both **Auto** buttons in Perform.
+
+- **Live macros · Auto** glides two or three faders at a time, each over 8 to
+  16 bars, then leaves them there or brings them back. While Jam builds they
+  lean towards brighter and more driven, and while it releases towards more
+  echo and reverb. Gentle moves them about a quarter of the way, Evolving
+  nearly half and Wild further.
+- **Conductor · Auto** makes a move by itself, about every 50 to 90 bars on
+  Evolving, then drops back to the groove a few bars later. Wild does it more
+  often. Gentle does it less often and never takes the kick out.
+
+Your own settings stay underneath, so **Ctrl+Z** and **Ctrl+S** ignore the
+movement. **Keep last** and starring a groove keep what you hear. Drag a
+moving fader to take it over: your change stays, and Auto leaves that fader
+alone for 16 bars. To keep Auto off a fader for good, click its name and clear
+**Moves with Auto**. **H** protects a whole track. Cueing a Conductor move
+yourself ends an automatic one.
+
+Switching Auto or Jam off eases the faders back over two bars. Song mode
+plays without them. Gruvbox remembers both buttons, the amount and how often
+Jam changes, but always starts with Jam off.
 
 ### Play the mute pads
 
@@ -501,6 +527,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.75** adds [Auto](#let-the-faders-move) to the live macros and
+the Conductor, so a Jam left running keeps moving by itself.
 
 **3.0.0-alpha.74** gives [vocals rests](#give-vocals-a-rest), so a loop with
 words does not wear out. Files such as `vox_somename.wav` are tagged for you.

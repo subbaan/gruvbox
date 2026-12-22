@@ -86,6 +86,7 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 	u.player.ResetJamCapture()
 	u.jam.on, u.jam.next, u.jam.cue = false, 0, ""
 	u.jam.state = groove.JamState{Amount: u.jam.state.Amount}
+	u.resetAuto()
 	u.updateJam()
 	u.player.Publish(p)
 	u.refresh()

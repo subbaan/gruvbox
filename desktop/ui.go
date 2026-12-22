@@ -68,6 +68,7 @@ type UI struct {
 	performanceActions                 []*widget.Button
 	performanceCancel, performanceKeep *widget.Button
 	jam                                jamMode
+	auto                               autoMode
 	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
@@ -148,6 +149,7 @@ func Run(themeDir string, noAudio bool) error {
 				fyne.Do(func() {
 					defer pending.Store(false)
 					u.updatePlaybackLabel()
+					u.autoTick()
 					u.jamTick()
 					u.muteTick()
 					u.drawLiveClock()
@@ -205,7 +207,7 @@ func (u *UI) commitEdit(label, key string, beat uint64, fn func(*groove.Project)
 		u.showError(err)
 		return false
 	}
-	u.player.PublishAtBeat(u.session.Project, beat)
+	u.publish(beat)
 	if !u.liveEdit {
 		u.refresh()
 	} else {
@@ -287,6 +289,7 @@ func (u *UI) content() fyne.CanvasObject {
 	u.songScroll = container.NewVScroll(u.songPanel)
 	editorTabs.Append(container.NewTabItem("Song", container.NewBorder(container.NewVBox(container.NewHScroll(u.songTimeline), widget.NewSeparator()), nil, nil, nil, u.songScroll)))
 	editorTabs.Append(container.NewTabItem("Mixer", container.NewScroll(u.mixer)))
+	u.loadJamSettings()
 	editorTabs.Append(container.NewTabItem("Perform", container.NewVScroll(u.performancePanel())))
 	editorTabs.Append(container.NewTabItem(samplerTab, u.samplerPanel()))
 	u.editorTabs = editorTabs
@@ -372,6 +375,7 @@ func (u *UI) setSongMode(on bool) {
 	}
 	u.player.SetSongMode(on)
 	u.syncMutePads()
+	u.autoTick()
 	u.jamTick()
 	u.updatePlaybackLabel()
 }
@@ -430,7 +434,7 @@ func (u *UI) refresh() {
 	u.syncSampler()
 	for _, m := range u.jam.macros {
 		if u.liveSlider != m.slider {
-			m.sync(*p)
+			u.syncMacro(m)
 		}
 	}
 	u.refreshSong()
@@ -511,6 +515,7 @@ func (u *UI) togglePlay() {
 	clear(u.surface.pending)
 	u.player.SetPlaying(!u.player.Playing())
 	u.jam.next, u.jam.cue = 0, ""
+	u.stopConducting()
 	u.updateJam()
 	u.refresh()
 }
@@ -518,7 +523,7 @@ func (u *UI) undo() {
 	u.finishLiveSlider()
 	if u.session.Undo() {
 		clear(u.surface.pending)
-		u.player.Publish(u.session.Project)
+		u.publish(0)
 		u.refresh()
 	}
 }
@@ -526,7 +531,7 @@ func (u *UI) redo() {
 	u.finishLiveSlider()
 	if u.session.Redo() {
 		clear(u.surface.pending)
-		u.player.Publish(u.session.Project)
+		u.publish(0)
 		u.refresh()
 	}
 }

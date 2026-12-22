@@ -25,7 +25,7 @@ func focusTint(r theme.Roles) string {
 	return readableMix(r, r.Focus, .5)
 }
 
-// readableFill keeps a fill the text is drawn on (hover, selection) if the
+// readableFill keeps a fill the text is drawn on (pressed, selection) if the
 // text reads on it, otherwise moves it towards the panel or background
 // until it does.
 func readableFill(r theme.Roles, fill string) string {
@@ -33,6 +33,24 @@ func readableFill(r theme.Roles, fill string) string {
 		return fill
 	}
 	return readableMix(r, fill, 1)
+}
+
+// hoverTint is laid over whatever the pointer is on: a plain button, a list
+// row, or one lit in the accent or red. It is the text colour, see-through
+// enough that the highlight and the text on it both still show.
+func hoverTint(r theme.Roles, on func(string) string) color.Color {
+	for alpha := 40; alpha > 10; alpha -= 2 {
+		readable := true
+		for _, pair := range [][2]string{{r.Text, r.Panel}, {r.Text, r.Background}, {r.SelectedText, r.Focus}, {on(r.Error), r.Error}} {
+			// A theme with dim text to begin with must not lose much more.
+			least := min(4.5, .9*theme.Contrast(pair[0], pair[1]))
+			readable = readable && theme.Contrast(pair[0], mixHex(pair[1], r.Text, float64(alpha)/255)) >= least
+		}
+		if readable {
+			return translucent(r.Text, uint8(alpha))
+		}
+	}
+	return translucent(r.Text, 10)
 }
 
 // readableMix mixes colour into a base (panel or background) by the largest
@@ -106,7 +124,9 @@ func (t paletteTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color
 		value = t.scheme.TextOn(r.Warning)
 	case ftheme.ColorNameInputBorder, ftheme.ColorNameSeparator, ftheme.ColorNameScrollBar:
 		value = r.Border
-	case ftheme.ColorNameHover, ftheme.ColorNamePressed, ftheme.ColorNameSelection:
+	case ftheme.ColorNameHover:
+		return hoverTint(r, t.scheme.TextOn)
+	case ftheme.ColorNamePressed, ftheme.ColorNameSelection:
 		value = readableFill(r, r.Selection)
 	case ftheme.ColorNameScrollBarBackground:
 		value = r.Panel

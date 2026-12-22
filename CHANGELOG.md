@@ -3,6 +3,24 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.75
+
+- **Faders that move by themselves.** Press **Auto** beside **Live macros** in
+  Perform and, while Jam is on, two or three faders at a time glide somewhere
+  new over 8 to 16 bars. They follow Jam as it builds and releases, and go
+  further on Evolving and Wild. Held tracks stay as they are.
+- The movement sits on top of your sounds. Undo and Save ignore it, and
+  **Keep last** records it. Drag a fader to take it over without a jump. To
+  leave a fader out, click its name and clear **Moves with Auto**.
+- **A Conductor that plays itself.** Its own **Auto** button makes a Build,
+  Rise, Break or Strip now and then, holds it for a few bars and drops back to
+  the groove. Gentle never takes the kick out. Cue a move yourself and Auto
+  leaves it to you.
+- Both are off to begin with. How you set up Jam is now remembered between
+  runs: both Autos, the amount and how often it changes.
+- Lit buttons stay readable under the pointer. **Stop**, **Jam** and other
+  highlighted buttons used to turn dark with dark text, as if switched off.
+
 ## 3.0.0-alpha.74
 
 - **Vocals take rests.** Tick **Vocal** on a sampler track and, in Pattern

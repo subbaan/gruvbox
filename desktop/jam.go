@@ -38,10 +38,6 @@ const jamLead = 1. / 8
 var jamChoices = []int{4, 8, 16}
 
 func (u *UI) jamPanel() fyne.CanvasObject {
-	if u.jam.every == 0 {
-		u.jam.every = 8
-		u.jam.state.Amount = groove.JamEvolving
-	}
 	u.jam.button = widget.NewButton("Jam", func() { u.setJam(!u.jam.on) })
 	options := []string{}
 	for _, bars := range jamChoices {
@@ -56,11 +52,15 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	every.OnChanged = func(string) {
 		u.jam.every = jamChoices[every.SelectedIndex()]
 		u.jam.next = 0
+		u.saveJamSettings()
 		u.updateJam()
 	}
 	amount := widget.NewSelect(groove.JamAmounts, nil)
 	amount.SetSelectedIndex(int(u.jam.state.Amount))
-	amount.OnChanged = func(string) { u.jam.state.Amount = groove.JamAmount(amount.SelectedIndex()) }
+	amount.OnChanged = func(string) {
+		u.jam.state.Amount = groove.JamAmount(amount.SelectedIndex())
+		u.saveJamSettings()
+	}
 	u.jam.amount = amount
 	u.jam.label = widget.NewLabel("")
 	u.jam.label.Truncation = fyne.TextTruncateEllipsis
@@ -90,8 +90,9 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 func (u *UI) setJam(on bool) {
 	u.jam.on, u.jam.next, u.jam.cue = on, 0, ""
 	if on && u.jam.rand == nil {
-		u.jam.rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+		u.jam.rand = newRand()
 	}
+	u.drawAuto()
 	if on {
 		u.status.SetText(fmt.Sprintf("Jam on (%s): a change every %d bars while playing", groove.JamAmounts[u.jam.state.Amount], u.jam.every))
 	} else {
@@ -115,6 +116,9 @@ func (u *UI) updateJam() {
 			text = "On · starts when you play"
 		case u.conducting():
 			text = "On · waiting for Conductor Drop"
+			if u.auto.gesture != nil {
+				text = "On · carries on after the Drop"
+			}
 		case u.jam.next > 0:
 			bars := int(math.Ceil(u.jam.next - u.player.BarClock()))
 			text = fmt.Sprintf("On · next change in %d bar%s", bars, plural(bars))
@@ -263,7 +267,7 @@ func (u *UI) jamMove(cue string, bar uint64) {
 	preview := u.session.Project.Clone()
 	state := u.jam.state.Clone()
 	if u.jam.rand == nil {
-		u.jam.rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+		u.jam.rand = newRand()
 	}
 	info := ""
 	if cue == dropAll {

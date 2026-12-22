@@ -123,7 +123,17 @@ operations belong in either render loop. Test alignment with
   and the phase using atomics, with one spare cell. Readers retry if the
   count changes. Keep all slicing, comparison and slot allocation on the
   control thread. Identical patterns share slots. Mutes live in sections.
-- `desktop/macros.go` binds relative sliders to live controls by ID.
+- `desktop/auto.go` runs the two Auto buttons from the UI ticker, before
+  `jamTick`. `groove/drift.go` decides where the faders go (`Drift`) and which
+  Conductor move comes next (`PickGesture`). Fader movement is an overlay, not
+  an edit: `u.heard()` is the session's project with `MacroValues.Over` laid on
+  it. Send session changes to the player with `u.publish`, never
+  `player.Publish(u.session.Project)`, or the faders jump back until the next
+  step. `heard` is also what to use for anything that keeps what is playing.
+  `TestAutoFadersKeepTheMixSteady` holds the ranges to a 3 dB lift.
+- `jam.json`, beside the favourites, holds the Jam settings (`jamSettings`).
+- `groove/macros.go` lists what each fader moves (`MacroTargets`) and
+  `desktop/macros.go` binds relative sliders to it by ID.
   Each drag uses fixed starting values, then refresh resets the handle.
   `desktop/macro_routes.go` edits signed per-track routes. A fader with
   any custom route skips its defaults, even when all targets are held.
@@ -206,6 +216,8 @@ names a directory:
 | `GRUVBOX_MONO_WAVS` | `go test ./groove -run TestWriteMonoPartSamples` | Dual and SH-101 parts in every style, full and solo |
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
+| `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
+| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 128 bars with Jam and both Auto buttons on, with a log |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and
@@ -218,6 +230,9 @@ xvfb-run -a -s '-screen 0 1440x1000x24' bash scripts/gui-smoke.sh
 `sampler-smoke.sh` also runs a private PulseAudio server with a null sink, so
 it exercises the audio device without making a sound. It is the only check of
 pad keys, mouse holds and latency changes in the real window.
+
+`jam-smoke.sh` leaves the app jamming with both Auto buttons on, in the same
+silent setup.
 
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other

@@ -38,13 +38,29 @@ func TestThemeTextStaysReadableOnHighlights(t *testing.T) {
 			min    float64
 		}{
 			{ftheme.ColorNameForeground, ftheme.ColorNameFocus, 4.5},
-			{ftheme.ColorNameForeground, ftheme.ColorNameHover, 4.5},
 			{ftheme.ColorNameForeground, ftheme.ColorNameSelection, 4.5},
 			{ftheme.ColorNameForegroundOnPrimary, ftheme.ColorNamePrimary, 4.5},
 		} {
 			fg, bg := hexOf(th.Color(pair.fg, 0)), hexOf(th.Color(pair.bg, 0))
 			if c := theme.Contrast(fg, bg); c < pair.min {
 				t.Errorf("%s: %s on %s is %.1f:1 (text %s)", name, pair.fg, pair.bg, c, text)
+			}
+		}
+		// The hover tint goes over plain and lit buttons alike.
+		hover := color.NRGBAModel.Convert(th.Color(ftheme.ColorNameHover, 0)).(color.NRGBA)
+		for _, pair := range [][2]fyne.ThemeColorName{
+			{ftheme.ColorNameForeground, ftheme.ColorNameButton},
+			{ftheme.ColorNameForeground, ftheme.ColorNameBackground},
+			{ftheme.ColorNameForegroundOnPrimary, ftheme.ColorNamePrimary},
+			{ftheme.ColorNameForegroundOnError, ftheme.ColorNameError},
+		} {
+			fg, bg := hexOf(th.Color(pair[0], 0)), hexOf(th.Color(pair[1], 0))
+			under := mixHex(bg, hexOf(hover), float64(hover.A)/255)
+			if plain, c := theme.Contrast(fg, bg), theme.Contrast(fg, under); c < min(4.5, .85*plain) {
+				t.Errorf("%s: %s on a hovered %s is %.1f:1, from %.1f", name, pair[0], pair[1], c, plain)
+			}
+			if under == bg && bg != text { // "dim" has its accent and text alike
+				t.Errorf("%s: hovering %s shows nothing", name, pair[1])
 			}
 		}
 	}

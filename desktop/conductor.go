@@ -33,13 +33,14 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	c.status.Truncation = fyne.TextTruncateEllipsis
 	title := widget.NewLabelWithStyle("Conductor", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	c.buttons = map[groove.ConductorCue]*widget.Button{}
-	pads := container.NewHBox(title, widget.NewLabel("Transition"), c.length)
+	u.auto.conductor = widget.NewButton("Auto", u.toggleAutoConductor)
+	pads := container.NewHBox(title, u.auto.conductor, widget.NewLabel("Transition"), c.length)
 	for _, item := range conductorKeys {
 		b := widget.NewButton(fmt.Sprintf("%s  [%s]", item.cue, item.key), func() { u.cueConductor(item.cue) })
 		c.buttons[item.cue] = b
 		pads.Add(b)
 	}
-	help := u.helpButton("Play a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
+	help := u.helpButton("Auto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
 	faders := container.NewGridWithColumns(4)
 	for i, name := range []string{"Energy", "Density", "Tension", "Evolution"} {
 		s := widget.NewSlider(0, 100)
@@ -56,6 +57,7 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 			if u.jam.cue == dropAll {
 				u.jam.cue = ""
 			}
+			u.stopConducting()
 			u.player.QueueConductor(groove.Manual, 1, target)
 			u.syncConductor()
 		}
@@ -65,7 +67,15 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	return container.NewVBox(container.NewBorder(nil, nil, pads, help, c.status), faders)
 }
 
+// cueConductor is a move the user asked for, which ends any Auto is making.
 func (u *UI) cueConductor(cue groove.ConductorCue) {
+	u.stopConducting()
+	u.cue(cue, [...]int{1, 4, 8, 16}[u.conductor.length.SelectedIndex()])
+}
+
+// cue queues a move over some bars for the next downbeat, or cancels it if it
+// is already queued.
+func (u *UI) cue(cue groove.ConductorCue, bars int) {
 	if !u.player.Playing() || u.player.SongMode() {
 		u.status.SetText("Play a pattern to use Conductor")
 		return
@@ -87,7 +97,6 @@ func (u *UI) cueConductor(cue groove.ConductorCue) {
 		} else if u.jam.cue == dropAll {
 			u.jam.cue = ""
 		}
-		bars := [...]int{1, 4, 8, 16}[u.conductor.length.SelectedIndex()]
 		u.player.QueueConductor(cue, bars, groove.ConductorLevels{})
 	}
 	u.updateJam()
@@ -118,6 +127,9 @@ func (u *UI) syncConductor() {
 		hint = "Manual · X to reset"
 	case active.Cue != "":
 		hint = fmt.Sprintf("%s · bar %d / %d", active.Cue, active.Bar, active.Bars)
+	}
+	if auto := u.autoConductorHint(active, queued); ready && auto != "" {
+		hint = auto
 	}
 	setLabel(c.status, hint)
 	for cue, b := range c.buttons {

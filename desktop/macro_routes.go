@@ -43,7 +43,7 @@ func (u *UI) mapMacro(slot int) {
 		options := []string{"level", "pan", "space"}
 		options = append(options, "movement")
 		for _, id := range []string{"cutoff", "resonance", "drive", "accent", "env", "sweep", "filter", "offset", "scramble", "decay"} {
-			if assignable(t.Kind, id) {
+			if groove.MacroAssignable(t.Kind, id) {
 				options = append(options, id)
 			}
 		}
@@ -88,12 +88,16 @@ func (u *UI) mapMacro(slot int) {
 	help.Wrapping = fyne.TextWrapWord
 	list := container.NewVScroll(rows)
 	list.SetMinSize(fyne.NewSize(0, 128))
-	content := container.NewVBox(help, container.NewGridWithColumns(2, track, target), container.NewBorder(nil, nil, widget.NewLabel("Depth"), amount, depth), container.NewHBox(add, reset), list)
-	u.confirm("Map "+macroNames[slot], "Apply", "Cancel", content, func(ok bool) {
+	auto := widget.NewCheck("Moves with Auto", nil)
+	auto.SetChecked(!u.auto.still[slot])
+	content := container.NewVBox(help, container.NewGridWithColumns(2, track, target), container.NewBorder(nil, nil, widget.NewLabel("Depth"), amount, depth), container.NewHBox(add, reset, auto), list)
+	u.confirm("Map "+groove.MacroNames[slot], "Apply", "Cancel", content, func(ok bool) {
 		if !ok {
 			return
 		}
-		u.edit("Map "+macroNames[slot], func(q *groove.Project) error {
+		u.auto.still[slot] = !auto.Checked
+		u.saveJamSettings()
+		u.edit("Map "+groove.MacroNames[slot], func(q *groove.Project) error {
 			for i := range q.Tracks {
 				t := &q.Tracks[i]
 				var keep []groove.MacroRoute
