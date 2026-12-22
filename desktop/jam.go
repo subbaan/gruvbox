@@ -29,6 +29,7 @@ type jamMode struct {
 	button    *widget.Button
 	amount    *widget.Select
 	label     *widget.Label
+	themeNow  *widget.Button
 }
 
 // jamLead is how early, in bars, a move is applied so it is in place for the
@@ -84,7 +85,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	captureHelp := u.helpButton("Pattern playback remembers the last 16 complete bars, even with Jam off. Append copies up to the selected length into unused pads and adds sections at the end of Song. Undo removes the whole capture. Starting Pattern playback again clears the window.\n\nEach bar uses the notes, fills, sound and mix at the downbeat. Mid-bar gestures and audio tails are not recorded. Probability runs again on playback.")
 	u.updateJam()
 	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(u.jam.button, every, amount), help, u.jam.label),
-		buttons, widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Keep last"), u.jam.length), captureHelp, u.jam.capture))
+		buttons, u.themeRow(), widget.NewSeparator(), container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Keep last"), u.jam.length), captureHelp, u.jam.capture))
 }
 
 func (u *UI) setJam(on bool) {
@@ -94,6 +95,7 @@ func (u *UI) setJam(on bool) {
 	}
 	u.drawAuto()
 	if on {
+		u.setTheme()
 		u.status.SetText(fmt.Sprintf("Jam on (%s): a change every %d bars while playing", groove.JamAmounts[u.jam.state.Amount], u.jam.every))
 	} else {
 		u.status.SetText("Jam off")
@@ -122,7 +124,9 @@ func (u *UI) updateJam() {
 		case u.jam.next > 0:
 			bars := int(math.Ceil(u.jam.next - u.player.BarClock()))
 			text = fmt.Sprintf("On · next change in %d bar%s", bars, plural(bars))
-			if u.jam.state.Amount != groove.JamGentle {
+			if part, due := u.session.Theme.Due(u.session.Project, u.jam.state); due {
+				text += map[groove.GroovePart]string{groove.SynthParts: " · melody returns", groove.DrumParts: " · drums return"}[part]
+			} else if u.jam.state.Amount != groove.JamGentle {
 				text += map[bool]string{true: " · building", false: " · releasing"}[u.jam.state.Rising()]
 			}
 		default:
@@ -150,7 +154,11 @@ func (u *UI) updateJam() {
 		}
 	}
 	for _, button := range u.jam.controls {
-		setButtonEnabled(button, u.player.Playing() && !u.player.SongMode())
+		ready := u.player.Playing() && !u.player.SongMode()
+		if button == u.jam.themeNow {
+			ready = ready && u.hasTheme()
+		}
+		setButtonEnabled(button, ready)
 		level := widget.MediumImportance
 		if button.Text == u.jam.cue {
 			level = widget.HighImportance
@@ -232,6 +240,9 @@ func (u *UI) jamTick() {
 		u.jam.next, u.jam.cue = 0, ""
 		return
 	}
+	if u.jam.on && !u.hasTheme() { // another pad, or undone to before Jam
+		u.setTheme()
+	}
 	clock := u.player.BarClock()
 	automatic := false
 	if u.conducting() {
@@ -265,12 +276,25 @@ func (u *UI) jamTick() {
 
 func (u *UI) jamMove(cue string, bar uint64) {
 	preview := u.session.Project.Clone()
-	state := u.jam.state.Clone()
 	if u.jam.rand == nil {
 		u.jam.rand = newRand()
 	}
+	if !u.hasTheme() {
+		u.setTheme()
+	}
+	state := u.jam.state.Clone()
 	info := ""
-	if cue == dropAll {
+	if cue == returnNow {
+		if u.jam.on {
+			info = u.session.Theme.Recall(&preview, &state)
+		} else { // no next change for the drums to wait for
+			info = u.session.Theme.Return(&preview, &state, groove.AllParts)
+		}
+		if info == "" {
+			u.status.SetText("Jam · already on its theme")
+			return
+		}
+	} else if cue == dropAll {
 		for i := range preview.Tracks {
 			t := &preview.Tracks[i]
 			if !t.Hold && t.Mute && state.Dropped[t.ID] {
@@ -281,7 +305,7 @@ func (u *UI) jamMove(cue string, bar uint64) {
 		}
 		state.Moves = 0
 	} else if cue == oneMove {
-		info = groove.Jam(&preview, u.jam.rand, &state)
+		info = groove.JamTheme(&preview, u.jam.rand, &state, u.session.Theme)
 	} else {
 		info = groove.JamLayer(&preview, u.jam.rand, &state, cue == layerIn)
 	}
@@ -289,7 +313,9 @@ func (u *UI) jamMove(cue string, bar uint64) {
 		u.status.SetText("Jam · no eligible part for " + cue)
 		return
 	}
-	if !u.editAtBeat("Jam · "+info, bar*4, func(p *groove.Project) error { *p = preview; return nil }) {
+	if !u.commitEdit(bar*4, func() error {
+		return u.session.DoJam("Jam · "+info, func(p *groove.Project) error { *p = preview; return nil })
+	}) {
 		return
 	}
 	u.regenerated = true

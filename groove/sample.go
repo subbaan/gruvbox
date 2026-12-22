@@ -191,7 +191,7 @@ func (s *Session) boundUndoAudio() {
 			}
 		}
 		if total > maxUndoAudio && i < len(s.undo)-1 {
-			s.undo = append([]Project(nil), s.undo[i+1:]...)
+			s.undo = append([]undoStep(nil), s.undo[i+1:]...)
 			return
 		}
 	}

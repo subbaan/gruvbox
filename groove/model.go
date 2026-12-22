@@ -393,12 +393,22 @@ func (p Project) Validate() error {
 // separate deep snapshot; audio never reads this mutable project.
 type Session struct {
 	Project    Project
-	undo, redo []Project
+	Theme      *Theme // what a jam returns to, or nil; edits go into it, a jam's changes do not (DoJam)
+	undo, redo []undoStep
 	saved      Project
 	LastAction string
-	gesture    *Project
+	gesture    *undoStep
 	merge      string // see DoMerged
 }
+
+// undoStep is a project to go back to, with the theme it had, so that undoing
+// an edit takes it out of the theme too.
+type undoStep struct {
+	Project
+	theme *Theme
+}
+
+func (s *Session) step() undoStep { return undoStep{s.Project, s.Theme} }
 
 func NewSession(p Project) *Session { return &Session{Project: p.Clone(), saved: p.Clone()} }
 
@@ -421,6 +431,14 @@ func (s *Session) DoMerged(label, key string, edit func(*Project) error) error {
 	return s.do(label, key, edit)
 }
 
+// DoJam is Do for a change the jam makes, which leaves the theme as it was.
+func (s *Session) DoJam(label string, edit func(*Project) error) error {
+	theme := s.Theme
+	err := s.do(label, "", edit)
+	s.Theme = theme
+	return err
+}
+
 func (s *Session) do(label, key string, edit func(*Project) error) error {
 	next := s.Project.Clone()
 	if err := edit(&next); err != nil {
@@ -438,15 +456,16 @@ func (s *Session) do(label, key string, edit func(*Project) error) error {
 		return nil
 	}
 	if s.gesture == nil && (key == "" || key != s.merge) {
-		s.pushUndo(s.Project)
+		s.pushUndo(s.step())
 	}
 	s.redo, s.merge = nil, key
+	s.Theme = s.Theme.follow(s.Project, next)
 	s.Project, s.LastAction = next, label
 	return nil
 }
 
-func (s *Session) pushUndo(p Project) {
-	s.undo = append(s.undo, p)
+func (s *Session) pushUndo(step undoStep) {
+	s.undo = append(s.undo, step)
 	if len(s.undo) > 64 {
 		s.undo = s.undo[1:]
 	}
@@ -457,8 +476,7 @@ func (s *Session) pushUndo(p Project) {
 // history boundary. Undo/redo safely finalise an interrupted gesture first.
 func (s *Session) BeginGesture() {
 	if s.gesture == nil {
-		before := s.Project.Clone()
-		s.gesture = &before
+		s.gesture = &undoStep{s.Project.Clone(), s.Theme}
 	}
 }
 func (s *Session) EndGesture() {
@@ -467,7 +485,7 @@ func (s *Session) EndGesture() {
 	}
 	before := *s.gesture
 	s.gesture = nil
-	if !reflect.DeepEqual(before, s.Project) {
+	if !reflect.DeepEqual(before.Project, s.Project) {
 		s.pushUndo(before)
 	}
 }
@@ -477,8 +495,8 @@ func (s *Session) Undo() bool {
 		return false
 	}
 	s.merge = ""
-	s.redo = append(s.redo, s.Project)
-	s.Project = s.undo[len(s.undo)-1]
+	s.redo = append(s.redo, s.step())
+	s.Project, s.Theme = s.undo[len(s.undo)-1].Project, s.undo[len(s.undo)-1].theme
 	s.undo = s.undo[:len(s.undo)-1]
 	s.LastAction = "Undo"
 	return true
@@ -489,8 +507,8 @@ func (s *Session) Redo() bool {
 		return false
 	}
 	s.merge = ""
-	s.undo = append(s.undo, s.Project)
-	s.Project = s.redo[len(s.redo)-1]
+	s.undo = append(s.undo, s.step())
+	s.Project, s.Theme = s.redo[len(s.redo)-1].Project, s.redo[len(s.redo)-1].theme
 	s.redo = s.redo[:len(s.redo)-1]
 	s.LastAction = "Redo"
 	return true

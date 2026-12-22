@@ -146,6 +146,9 @@ func (u *UI) restoreGroove(s groove.GrooveSnapshot) {
 		_, err := groove.RestoreGroove(p, s)
 		return err
 	})
+	if u.session.LastAction == label {
+		u.renewTheme(groove.AllParts)
+	}
 	u.regenerated = true
 }
 

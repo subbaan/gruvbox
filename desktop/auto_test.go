@@ -262,8 +262,9 @@ func TestJamSettingsAreRemembered(t *testing.T) {
 	}
 }
 
-// TestWriteAutoJams plays a random groove for 128 bars with Jam and both Auto
-// buttons on, at each amount, with a log of what happened beside each WAV:
+// TestWriteAutoJams plays a random groove for 160 bars with Jam and both Auto
+// buttons on and the theme back every 6 changes, at each amount, with a log of
+// what happened beside each WAV:
 // GRUVBOX_JAM_WAVS=<dir> go test ./desktop -run TestWriteAutoJams
 func TestWriteAutoJams(t *testing.T) {
 	dir := os.Getenv("GRUVBOX_JAM_WAVS")
@@ -276,7 +277,7 @@ func TestWriteAutoJams(t *testing.T) {
 			p, info := randomStartup()
 			u.replaceProject(p, info)
 			u.auto.faders, u.auto.conduct = true, true
-			u.jam.state.Amount = groove.JamAmount(i)
+			u.jam.state.Amount, u.jam.state.Return = groove.JamAmount(i), 6
 			u.setJam(true)
 			u.togglePlay()
 			log := []string{info}
@@ -286,7 +287,7 @@ func TestWriteAutoJams(t *testing.T) {
 			var pcm []byte
 			block := make([]float32, groove.BlockSize*2)
 			action, cue, shown := u.session.LastAction, groove.ConductorCue(""), groove.MacroValues{}
-			for bar := 0; bar < 128; {
+			for bar := 0; bar < 160; {
 				u.player.Render(block)
 				for _, v := range block {
 					pcm = binary.LittleEndian.AppendUint16(pcm, uint16(int16(max(-1, min(1, v))*32767)))

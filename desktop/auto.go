@@ -256,6 +256,7 @@ type jamSettings struct {
 	AutoMacros    bool   `json:"auto_macros"`
 	AutoConductor bool   `json:"auto_conductor"`
 	StillMacros   []int  `json:"still_macros,omitempty"`
+	ThemeEvery    int    `json:"theme_every_changes,omitempty"` // 0 = never
 }
 
 func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.json") }
@@ -282,6 +283,9 @@ func (u *UI) loadJamSettings() {
 	if i := slices.Index(groove.JamAmounts, s.Amount); i >= 0 {
 		u.jam.state.Amount = groove.JamAmount(i)
 	}
+	if slices.Contains(themeChoices, s.ThemeEvery) {
+		u.jam.state.Return = s.ThemeEvery
+	}
 	u.auto.faders, u.auto.conduct = s.AutoMacros, s.AutoConductor
 	for _, slot := range s.StillMacros {
 		if slot >= 0 && slot < groove.MacroCount {
@@ -295,7 +299,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, ThemeEvery: u.jam.state.Return}
 	for slot, still := range u.auto.still {
 		if still {
 			s.StillMacros = append(s.StillMacros, slot)

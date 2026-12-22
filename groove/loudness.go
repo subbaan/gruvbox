@@ -2,8 +2,6 @@ package groove
 
 import (
 	"math"
-	"runtime"
-	"sync"
 )
 
 // Loudness matching: how loud a part sounds, measured offline, so a change of
@@ -195,10 +193,7 @@ const (
 // a style gives the part, so a fader you moved still counts. Tracks that chosen
 // rejects, samplers and synths with no notes yet stay as they are.
 func Balance(p *Project, chosen func(Track) bool) {
-	var wait sync.WaitGroup
-	// Half the processors, as this can run while a groove plays.
-	slots := make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
-	for i := range p.Tracks {
+	alongside(len(p.Tracks), func(i int) {
 		t := &p.Tracks[i]
 		place, ok := mixPlaces[t.Kind]
 		if t.Kind.synthPart() {
@@ -206,26 +201,20 @@ func Balance(p *Project, chosen func(Track) bool) {
 			ok = ok && hasNotes(t.Patterns[p.Pattern])
 		}
 		if !ok || !chosen(*t) {
-			continue
+			return
 		}
-		wait.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer func() { <-slots; wait.Done() }()
-			room := mixRoomDB
-			if t.Kind == Kick {
-				room = kickRoomDB
-			}
-			probe := *t
-			probe.Level, probe.Trim = styleLevel(p.Style, *t), 0
-			now := partLoudness(p, &probe, p.Pattern, 0)
-			t.Trim = 0
-			if want := max(place-room, min(place+room, now)); want != now {
-				trimBy(t, min(want, now+maxLiftDB), now)
-			}
-		}()
-	}
-	wait.Wait()
+		room := mixRoomDB
+		if t.Kind == Kick {
+			room = kickRoomDB
+		}
+		probe := *t
+		probe.Level, probe.Trim = styleLevel(p.Style, *t), 0
+		now := partLoudness(p, &probe, p.Pattern, 0)
+		t.Trim = 0
+		if want := max(place-room, min(place+room, now)); want != now {
+			trimBy(t, min(want, now+maxLiftDB), now)
+		}
+	})
 }
 
 // styleLevel is the fader level a new groove gives a part.

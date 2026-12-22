@@ -131,6 +131,14 @@ operations belong in either render loop. Test alignment with
   `player.Publish(u.session.Project)`, or the faders jump back until the next
   step. `heard` is also what to use for anything that keeps what is playing.
   `TestAutoFadersKeepTheMixSteady` holds the ranges to a 3 dB lift.
+- `groove/theme.go` holds what a jam returns to: every track's notes in one
+  slot. `Session.Theme` is stored with each undo step, so never change a
+  `Theme` in place. `Session.Do` takes edits into it (`follow`): up to
+  `themeTouch` steps are merged one by one, anything bigger replaces the part.
+  Make Jam's own changes with `Session.DoJam`, which leaves it alone. After
+  writing a whole new groove or group of parts, call `u.renewTheme`.
+  `JamTheme` decides when a return is due, and `Theme.Return` keeps each part
+  within `jamSteadyDB` of what it replaces.
 - `jam.json`, beside the favourites, holds the Jam settings (`jamSettings`).
 - `groove/macros.go` lists what each fader moves (`MacroTargets`) and
   `desktop/macros.go` binds relative sliders to it by ID.
@@ -217,7 +225,7 @@ names a directory:
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
 | `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
-| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 128 bars with Jam and both Auto buttons on, with a log |
+| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and

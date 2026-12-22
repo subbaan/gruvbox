@@ -85,7 +85,7 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 	u.grid.drag, u.roll.drag = nil, nil
 	u.player.ResetJamCapture()
 	u.jam.on, u.jam.next, u.jam.cue = false, 0, ""
-	u.jam.state = groove.JamState{Amount: u.jam.state.Amount}
+	u.jam.state = groove.JamState{Amount: u.jam.state.Amount, Return: u.jam.state.Return}
 	u.resetAuto()
 	u.updateJam()
 	u.player.Publish(p)
@@ -120,6 +120,7 @@ func (u *UI) randomiseParts(part groove.GroovePart) {
 	})
 	u.regenerated = true
 	if strings.HasPrefix(u.session.LastAction, partLabels[part]+" · ") {
+		u.renewTheme(part)
 		u.recordGroove(u.session.LastAction)
 	}
 }
@@ -137,6 +138,7 @@ func (u *UI) randomiseLineup() {
 	})
 	if u.session.LastAction == label {
 		u.regenerated = true
+		u.renewTheme(groove.AllParts)
 		u.recordGroove(label)
 	}
 }

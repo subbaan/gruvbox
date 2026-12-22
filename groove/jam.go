@@ -33,6 +33,9 @@ type JamState struct {
 	Dropped map[string]bool
 	Amount  JamAmount
 	Moves   int
+	Return  int             // changes between returns to the theme; 0 = never (see JamTheme)
+	Since   int             // changes since the theme
+	drums   bool            // the theme's synths are back and its drums come next
 	touched map[string]bool // tracks changed by this change's moves
 	was     Track           // the last track picked, as it was before its move
 }
@@ -124,6 +127,7 @@ func Jam(p *Project, r *rand.Rand, state *JamState) string {
 		return ""
 	}
 	state.Moves++
+	state.Since++
 	return strings.Join(infos, " · ")
 }
 
@@ -141,20 +145,35 @@ func jamJump(p *Project, state *JamState) (was, now float64) {
 	if t == nil || len(old.Patterns) == 0 {
 		return silentLoudness, silentLoudness
 	}
-	before, after := old.Patterns[slot], t.Patterns[slot]
-	measure, bar := soundLoudness, 0
-	for i := range min(len(before.Steps), len(after.Steps)) {
-		if !reflect.DeepEqual(before.Steps[i], after.Steps[i]) {
-			bar = i / after.Resolution
-			measure = func(p *Project, t *Track, slot int) float64 { return partLoudness(p, t, slot, bar) }
-			break
-		}
-	}
+	measure := jamMeasure(old.Patterns[slot], t.Patterns[slot])
 	// Side by side, as the beat is near.
 	done := make(chan float64)
 	go func() { done <- measure(p, &old, slot) }()
 	now = measure(p, t, slot)
 	return <-done, now
+}
+
+// jamMeasure is how to compare a part's loudness before and after a change:
+// over the first bar whose notes changed, or by its sound if none did.
+func jamMeasure(before, after Pattern) func(*Project, *Track, int) float64 {
+	for i := range min(len(before.Steps), len(after.Steps)) {
+		if !reflect.DeepEqual(before.Steps[i], after.Steps[i]) {
+			bar := i / after.Resolution
+			return func(p *Project, t *Track, slot int) float64 { return partLoudness(p, t, slot, bar) }
+		}
+	}
+	return soundLoudness
+}
+
+// keepSteady trims a part that a change made more than jamSteadyDB louder,
+// and gives back what an earlier change took once there is room.
+func keepSteady(t *Track, was, now float64) {
+	switch {
+	case now > was+jamSteadyDB:
+		trimBy(t, was+jamSteadyDB, now)
+	case now < was && t.Trim < 0:
+		trimBy(t, min(was, now-t.Trim), now)
+	}
 }
 
 // jamOne makes one move, chosen by weight, falling back to any move that can
@@ -179,15 +198,12 @@ func jamOne(p *Project, r *rand.Rand, state *JamState) string {
 		}
 		if jamMoves[n].steady {
 			t := p.Track(state.was.ID)
-			switch was, now := jamJump(p, state); {
-			case now > was+jamSteadyDB && !retried: // once, as measuring takes time
+			was, now := jamJump(p, state)
+			if now > was+jamSteadyDB && !retried { // once, as measuring takes time
 				*t, retried = state.was, true
 				continue
-			case now > was+jamSteadyDB:
-				trimBy(t, was+jamSteadyDB, now)
-			case now < was && t.Trim < 0: // give back what an earlier move took
-				trimBy(t, min(was, now-t.Trim), now)
 			}
+			keepSteady(t, was, now)
 		}
 		return info
 	}
@@ -795,12 +811,17 @@ func JamLayer(p *Project, r *rand.Rand, state *JamState, add bool) string {
 		}); t != nil {
 			t.Mute = false
 			delete(state.Dropped, t.ID)
+			state.Since++
 			return "brought back " + t.Name
 		}
-		if !solo {
-			return jamBringIn(p, r, state)
+		if solo {
+			return ""
 		}
-		return ""
+		info := jamBringIn(p, r, state)
+		if info != "" {
+			state.Since++
+		}
+		return info
 	}
 	sounding := 0
 	for _, t := range p.Tracks {
@@ -816,6 +837,7 @@ func JamLayer(p *Project, r *rand.Rand, state *JamState, add bool) string {
 		return ""
 	}
 	state.Moves = jamWave / 2
+	state.Since++
 	t.Mute = true
 	state.Dropped[t.ID] = true
 	return "dropped " + t.Name

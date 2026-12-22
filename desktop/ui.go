@@ -191,19 +191,21 @@ func (u *UI) edit(label string, fn func(*groove.Project) error) {
 	u.editAtBeat(label, 0, fn)
 }
 func (u *UI) editAtBeat(label string, beat uint64, fn func(*groove.Project) error) bool {
-	return u.commitEdit(label, "", beat, fn)
+	return u.commitEdit(beat, func() error { return u.session.Do(label, fn) })
 }
 
 // editMerged is one edit of a longer take: edits in a row with the same key
 // undo together.
 func (u *UI) editMerged(label, key string, fn func(*groove.Project) error) bool {
-	return u.commitEdit(label, key, 0, fn)
+	return u.commitEdit(0, func() error { return u.session.DoMerged(label, key, fn) })
 }
-func (u *UI) commitEdit(label, key string, beat uint64, fn func(*groove.Project) error) bool {
+
+// commitEdit makes a session edit and sends the result to the player.
+func (u *UI) commitEdit(beat uint64, do func() error) bool {
 	if !u.liveEdit {
 		u.finishLiveSlider()
 	}
-	if err := u.session.DoMerged(label, key, fn); err != nil {
+	if err := do(); err != nil {
 		u.showError(err)
 		return false
 	}

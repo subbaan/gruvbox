@@ -42,6 +42,8 @@ click() { xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .25; }
 region() { magick "$out/jam-$1.png" -crop "$4x$5+$2+$3" +repage rgba:- | cksum; }
 fail() { echo "jam smoke: $1" >&2; exit 1; }
 xdotool windowfocus "$window"
+xdotool windowsize "$window" 1320 960 # room for the whole Perform tab
+sleep .5
 xdotool key space
 click 282 125
 shot start
@@ -78,6 +80,23 @@ shot dragged
 for setting in auto_macros auto_conductor; do
     grep -q "\"$setting\": true" "$data/jam.json" || fail "$setting was not saved"
 done
+# Drop a part, ask for the theme back twice (the synths and the drums), then
+# choose how often.
+xdotool key d
+sleep 3
+shot dropped
+click 290 $((700 + row))
+shot returning
+sleep 3
+click 290 $((700 + row))
+sleep 3
+shot returned
+click 135 $((700 + row))
+shot choices
+xdotool key Down Down Return
+sleep .5
+shot chosen
+grep -q '"theme_every_changes": ' "$data/jam.json" || fail "the theme setting was not saved"
 xdotool key space
 sleep .5
 kill -0 "$gui_pid" 2>/dev/null || fail "the app stopped"

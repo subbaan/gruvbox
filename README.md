@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.75
+Version: 3.0.0-alpha.76
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -317,6 +317,7 @@ in Perform.
   ones, so changes keep their place in the mix and your faders do not move.
   Each change can be undone, and held tracks are left alone.
   [Auto](#let-the-faders-move) adds slow fader movement and builds and drops.
+  [Theme](#return-to-the-theme) brings the original tune back now and then.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
 
@@ -382,6 +383,27 @@ Automatic Jam waits during a move and resumes after Drop. Conductor leaves
 your patterns untouched. Stop or enter Song mode to clear it. Use **Keep
 last → Append to Song** to save the bars you played, then export the song
 if you want those changes in your stems.
+
+### Return to the theme
+
+A long Jam can end up far from the tune you liked. **Theme**, in the Jam panel,
+brings it back every 6, 12 or 24 changes, then varies it again. It starts at
+**never returns**.
+
+The theme is the groove as it was when you switched Jam on. When a return is
+due, the synth lines come back first and the drum patterns at the change
+after. Only the notes return: sounds, effects and faders stay where Jam has
+taken them. Parts Jam dropped play again, parts it added to silent tracks go,
+and held tracks and parts you muted stay as they are.
+
+- **Return now** brings the synth lines back at the next bar. The drums follow
+  at Jam's next change, or at once if you press it again. With Jam off, both
+  come back together, so it also works after a Jam.
+- **Set theme** makes the groove as it is now the one to return to.
+
+Notes you edit while Jam runs become part of the theme, and undoing the edit
+takes them out again. Randomising, restoring a groove or choosing another
+pattern pad starts a new theme. The theme is not saved with the project.
 
 ### Let the faders move
 
@@ -527,6 +549,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.76** lets a Jam [return to its theme](#return-to-the-theme): the
+original tune comes back now and then, first the synths, then the drums.
 
 **3.0.0-alpha.75** adds [Auto](#let-the-faders-move) to the live macros and
 the Conductor, so a Jam left running keeps moving by itself.

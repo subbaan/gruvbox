@@ -187,3 +187,7 @@ restores it as an undoable edit.
   - Faders: `groove/drift.go`. Glides of 8 to 16 bars, two or three at once, leaning with `Rising()`. An overlay (`MacroValues.Over`) rather than edits, because eight edits a bar would flush the 64 undo steps in seconds. Drifting controls stay inside `jamRanges` and levels only dip.
   - Conductor: `PickGesture`, on 8-bar phrases, waiting up to three phrases for the wave to turn.
   - Measured over 40 grooves with every fader at its loudest: the mix rises 0.2 dB (median) and 1.3 dB at most on Evolving, 1.9 dB on Wild. One part alone can rise 4.8 dB (Evolving) or 6.5 dB (Wild), over at least 8 bars.
+- **2026-12-22 (alpha.76)** Return to theme (`groove/theme.go`, `desktop/jam_theme.go`). User's choice: melody first, then drums at the next change. Notes only, so the jam's sounds carry on.
+  - Returns do not advance `Moves`, so with 12 or 24 changes a return falls at the start of a build. A return with nothing to bring back is skipped and the change is used for a variation.
+  - The theme lives in the undo history. Undoing a hand edit takes it out of the theme, and undoing a jam change leaves the theme alone.
+  - Measured in three 160-bar jams: the mix moved 1 dB or less at each of the 9 returns. A return takes 20 to 90 ms to prepare, against 250 ms available at 120 BPM.

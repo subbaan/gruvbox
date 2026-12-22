@@ -3,6 +3,19 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.76
+
+- **Jam can return to its theme.** The new **Theme** row in the Jam panel
+  brings back the groove Jam started from every 6, 12 or 24 changes: the synth
+  lines first, the drum patterns at the change after. Then Jam varies them
+  again. It is off to begin with and remembered between runs.
+- Only the notes return. Sounds, effects and faders stay where Jam has taken
+  them, and a part that would now stand out is turned down. Held tracks and
+  parts you muted stay as they are.
+- **Return now** does it at the next bar, also after Jam is switched off.
+  **Set theme** makes the groove as it is now the one to return to.
+- Notes you edit during a Jam join the theme. Undoing the edit takes them out.
+
 ## 3.0.0-alpha.75
 
 - **Faders that move by themselves.** Press **Auto** beside **Live macros** in
