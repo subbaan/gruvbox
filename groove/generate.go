@@ -208,7 +208,7 @@ func generate(t *Track, slot int, action string, key *Key, r *rand.Rand) {
 		}
 		if t.Kind == Tom && step.Active && (action == "Toms" || action == "Fill") {
 			multiplier := []float64{1.5, 1.25, 1, .8}[i%4]
-			step.Locks = map[string]float64{"pitch": max(40, min(300, t.Parameters["pitch"]*multiplier))}
+			step.Locks = map[string]float64{"pitch": tomRun(t, multiplier, 1.5)}
 		}
 		if t.Kind.synthPart() || (t.Kind == Tom && action == "Bassline") {
 			step.Note = root + scale[r.IntN(len(scale))]

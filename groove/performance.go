@@ -243,7 +243,7 @@ func fillPattern(track Track, pattern Pattern) Pattern {
 			if step.Locks == nil {
 				step.Locks = map[string]float64{}
 			}
-			step.Locks["pitch"] = max(40, min(300, track.Parameters["pitch"]*(1.5-.7*float64(i%beat)/float64(max(1, beat-1)))))
+			step.Locks["pitch"] = tomRun(&track, 1.5-.7*float64(i%beat)/float64(max(1, beat-1)), 1.5)
 		}
 		pattern.Steps[i] = step
 	}

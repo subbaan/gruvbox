@@ -157,7 +157,7 @@ func (u *UI) updateJam() {
 		}
 		if u.jam.cue != "" {
 			hint = u.jam.cue + " → next bar"
-		} else if u.mixedInto() != "" { // what plays now matters more than what is next
+		} else if u.mixedInto() != "" || u.mix.run != nil { // what plays now matters more than what is next
 			if u.jam.on || u.mix.run != nil {
 				hint += "    Jam · " + text
 			}

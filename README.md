@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.88
+Version: 3.0.0-alpha.89
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -121,7 +121,8 @@ around them, and the one in the top bar lists every shortcut.
   built-in sounds.
 - **Drums**: analog-modelled kick, snare, clap, rimshot, closed and open hat,
   tom and crash, each with five to eight built-in sounds. Toms can play
-  pitched notes, down to a bassline.
+  pitched notes, down to a bassline. Gruvbox keeps the toms it chooses under
+  150 Hz; the **Root pitch** knob still goes to 300.
 - **Sampler**: load, drop or record a WAV, or grab the last bars you heard.
   Edit it, cut it into slices, keep it in time with the groove and play it on
   pads. See [Using the sampler](#using-the-sampler).
@@ -455,6 +456,22 @@ A mix takes 16 bars, and parts fade in and out as on a DJ's mixer:
 The new groove is matched to the loudness of the old one, and then becomes
 Jam's theme.
 
+#### Vary the mixes
+
+That is a **blend**. Set **Mix style** under the Mix row to **varied** and Gruvbox
+picks one of four ways each time, never the same one twice running:
+
+| Mix | Length | What you hear |
+|---|---|---|
+| **Blend** | 16 bars | as above |
+| **Bass-kill blend** | 16 bars | the same, with the bass out for the two bars before the change |
+| **Echo-out cut** | 8 bars | the old groove plays four more bars, its last beat echoes away, and the whole new groove lands on the one |
+| **Breakdown mix** | 16 bars | the drums fall away, the new melody comes in alone from bar 9, then its kick and bass land on bar 13 |
+
+A cut is at most one mix in four, and more likely when the two keys do not go
+together. The status line says which one is under way. Mix style starts at
+**blends only**, and your choice is remembered.
+
 **The tempo stays put during a mix.** A DJ matches the next record's speed to
 the one playing, and so does Gruvbox. Afterwards the tempo creeps to the new
 groove's own, by half a BPM every 8 bars. The BPM box shows what is playing.
@@ -467,8 +484,9 @@ marked **NEW**, for example *NEW · Acid · A minor · 128 BPM*:
 - **☆ Keep** adds the groove to your favourites as you hear it at that moment,
   with everything Jam has done to it, and then says **★ Kept**. Once Jam or you
   change something it says ☆ Keep again, so you can keep that version too.
-  During a mix it is for the old groove until the bass changes, and for the new
-  one after that. **≡ → Groove history** lists your favourites and takes them
+  During a mix it is for the old groove until that stops (when the bass changes,
+  or in a breakdown when the new melody comes in), and for the new one after
+  that. **≡ → Groove history** lists your favourites and takes them
   out again.
 - **Save as…** saves the project as it is now.
 
@@ -481,7 +499,7 @@ in Groove history.
 
 Tracks you hold with **H** play on. A held synth keeps the key and any held
 track keeps the tempo and swing. Your other pattern pads are not touched.
-Sampler tracks are muted when the bass changes, and samples inside saved
+Sampler tracks are muted when the old groove stops, and samples inside saved
 projects are not brought in. A mix waits while the Conductor is making a move
 or a card is open.
 
@@ -731,6 +749,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.89** can [mix in four ways](#vary-the-mixes) instead of one, and
+keeps the toms it chooses low.
 
 **3.0.0-alpha.88** shows [what is cued and what is running](#see-what-is-cued):
 buttons pulse on the beat until their move begins, then light up, whether you

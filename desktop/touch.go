@@ -131,10 +131,10 @@ func (u *UI) dropTouch() {
 
 // touchHint counts down to the end of a touch that is playing, or is "".
 func (u *UI) touchHint(clock float64) string {
-	t := &u.touch
-	if !t.sent || clock < t.run.Start() || clock >= t.run.End {
+	t, sent := u.touchUp()
+	if !sent || clock < t.Start() || clock >= t.End {
 		return ""
 	}
-	beats := int(math.Ceil((t.run.End - clock) * 4))
-	return fmt.Sprintf("%s · back in %d beat%s", t.run.Name(), beats, plural(beats))
+	beats := int(math.Ceil((t.End - clock) * 4))
+	return fmt.Sprintf("%s · back in %d beat%s", t.Name(), beats, plural(beats))
 }

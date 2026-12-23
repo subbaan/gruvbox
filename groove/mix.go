@@ -9,9 +9,10 @@ import (
 )
 
 // Auto-mix (alpha.78): a jam moves on to another groove of a similar style, as
-// a DJ would, over sixteen bars. The new drums fade in while the old ones fade
-// out, the kick, bass and key change together on one downbeat, and the rest
-// fades in last. The tempo stands still throughout. See TRACK_BUILDER_PLAN.md.
+// a DJ would. In a blend, the new drums fade in over the old ones, the kick, bass
+// and key change together on one downbeat, and the rest fades in last;
+// mix_style.go has the other ways. The tempo stands still throughout. See
+// TRACK_BUILDER_PLAN.md.
 
 // MixSource is a groove to mix into.
 type MixSource struct {
@@ -137,22 +138,12 @@ func NewMixGroove(r *rand.Rand, p Project, any bool) MixSource {
 	return MixSource{Groove: s, Name: "New groove", ID: s.ID, New: true}
 }
 
-// MixBars is how long a mix takes, and mixStages the bars, counted from its
-// start, on whose downbeats something changes. Kick, bass and key change at
-// MixSwap; MixFill is the bar before it, for a drum fill.
-const (
-	MixBars = 16
-	MixSwap = 8
-	MixFill = MixSwap - 1
-)
-
-var mixStages = [...]int{0, 4, MixSwap, 12, MixBars}
-
 // Mix is one move from the groove in a pattern to another. PlanMix prepares it
 // aside, as that takes a moment, and Step then makes the changes one by one,
 // while the Ride moves the faders.
 type Mix struct {
 	Source   MixSource
+	Style    MixStyle
 	Slot     int
 	BPM      float64         // the new groove's own tempo; once begun, the project's if a track is held
 	Key      *Key            // the key it arrives in; likewise with a held synth
@@ -160,15 +151,17 @@ type Mix struct {
 	parts    []Track         // the new groove's tracks, with their notes in Slot
 	leaving  map[string]bool // the old groove's tracks, by ID
 	emptied  map[string]bool // of those, the ones that have had their last note
-	early    string          // the new part that comes in under the old groove, if their keys go together
+	early    string          // the new melody that comes in before the bass: under the old one if their keys go together, or alone
+	lift     float64         // how much an alone one is turned up, as a gain
 	channels map[string]int  // every track's, for the ride
 }
 
 // PlanMix prepares a mix from the groove in p's selected pattern, at the tempo
 // it is playing at. It matches the new groove's loudness to the old one's, near
-// enough: a groove keeps up to mixLoudnessRoom of its own level.
-func PlanMix(p Project, source MixSource, state JamState) (*Mix, error) {
-	m := &Mix{Source: source, Slot: p.Pattern, BPM: source.Groove.BPM, Key: source.Groove.Key}
+// enough: a groove keeps up to mixLoudnessRoom of its own level. A breakdown
+// needs a melody, so without one it becomes a blend.
+func PlanMix(p Project, source MixSource, state JamState, style MixStyle) (*Mix, error) {
+	m := &Mix{Source: source, Style: style, Slot: p.Pattern, BPM: source.Groove.BPM, Key: source.Groove.Key}
 	q := NewProject()
 	q.Tracks, q.Pattern = nil, p.Pattern
 	unmixed := false
@@ -215,6 +208,7 @@ func PlanMix(p Project, source MixSource, state JamState) (*Mix, error) {
 		}
 	}
 	m.parts = q.Tracks
+	m.bareMelody(q)
 	return m, nil
 }
 
@@ -246,10 +240,10 @@ func (m *Mix) Blocked(p Project) string {
 }
 
 // NextBar is the bar, counted from the mix's start, of the next Step.
-func (m *Mix) NextBar() int { return mixStages[min(m.stage, len(mixStages)-1)] }
+func (m *Mix) NextBar() int { return m.form().stages[min(m.stage, mixClear)] }
 
 // Done reports whether every Step has been made.
-func (m *Mix) Done() bool { return m.stage >= len(mixStages) }
+func (m *Mix) Done() bool { return m.stage > mixClear }
 
 // Leaving reports whether a track has had its last note and is only ringing out.
 func (m *Mix) Leaving(id string) bool { return m.emptied[id] }
@@ -270,8 +264,9 @@ func (m *Mix) Replaces(p Project, gone Track) *Track {
 	return nil
 }
 
-// The stages a part can arrive at. All of the old groove leaves at the drop, as
-// by then what is not its kick or bass has faded away.
+// The stages of a mix, with what arrives in a blend. All of the old groove
+// leaves at the drop, as by then what is not its kick or bass has faded away. In
+// a breakdown its kick goes at mixBacks, and the new one lands at mixRest.
 const (
 	mixTops  = iota // hats and cymbals
 	mixBacks        // snare and clap; a melody, if it goes with the old one
@@ -280,7 +275,7 @@ const (
 	mixClear        // what is left of the old tracks
 )
 
-// The channels of a mix. The old kick and the new kick and toms need none.
+// The channels of a mix. The new kick and toms need none.
 const (
 	oldDrums = 1 + iota
 	oldMelody
@@ -290,6 +285,7 @@ const (
 	newBass
 	newMelody
 	newRest
+	oldKick
 )
 
 // mixDark is how far, in Hz, the high cut has closed on the bass at the drop,
@@ -299,21 +295,10 @@ const (
 	mixThin = 280
 )
 
-var mixLanes = [rideChannels + 1]lane{
-	oldDrums:  {{4, 1, openLow, openHigh}, {8, 0, openLow, openHigh}},
-	oldMelody: {{2, 1, openLow, openHigh}, {8, .25, openLow, mixDark}, {12, 0, openLow, mixDark}},
-	oldBass:   {{4, 1, openLow, openHigh}, {8, 1, openLow, mixDark}, {12, 0, openLow, mixDark}},
-	newTops:   {{0, 0, openLow, openHigh}, {4, 1, openLow, openHigh}},
-	newBacks:  {{4, 0, openLow, openHigh}, {8, 1, openLow, openHigh}},
-	newBass:   {{8, 1, openLow, mixDark}, {12, 1, openLow, openHigh}},
-	newMelody: {{4, 0, mixThin, openHigh}, {8, .8, mixThin, openHigh}, {9, 1, openLow, openHigh}},
-	newRest:   {{12, 0, openLow, openHigh}, {16, 1, openLow, openHigh}},
-}
-
 // Ride is how the faders and filters move during the mix, from a bar on. Ask
 // for it after the first Step.
 func (m *Mix) Ride(bar uint64) *Ride {
-	return &Ride{start: float64(bar), channels: m.channels, lanes: mixLanes}
+	return &Ride{start: float64(bar), channels: m.channels, lanes: m.lanes()}
 }
 
 // lowSynths lists the synths that hold the low end: the bass, or without one
@@ -354,15 +339,38 @@ func mainSynths(tracks []Track, slot int) map[string]bool {
 	return main
 }
 
+// melody is the new groove's first part that plays above its bass, or "".
+func (m *Mix) melody() string {
+	low := lowSynths(m.parts, m.Slot)
+	for _, t := range m.parts {
+		// A layer doubles the lead an octave down, so it is no melody.
+		if t.Kind.synthPart() && !low[t.ID] && t.Role != "layer" && !t.Mute && hasNotes(t.Patterns[m.Slot]) {
+			return t.ID
+		}
+	}
+	return ""
+}
+
 func (m *Mix) arrives(t Track, main map[string]bool) int {
+	silent := t.Mute || !hasNotes(t.Patterns[m.Slot])
+	drums := !t.Kind.synthPart() && t.Kind != Kick && t.Kind != Tom
+	switch m.Style {
+	case MixCut:
+		return mixDrop
+	case MixBreakdown:
+		if !silent && (t.ID == m.early || drums) { // the drums are heard later: see the lanes
+			return mixDrop
+		}
+		return mixRest
+	}
 	switch {
-	case t.Mute || !hasNotes(t.Patterns[m.Slot]):
+	case silent:
 		return mixRest // in silence, with a sound ready
 	case t.ID == m.early:
 		return mixBacks
 	case t.Kind.synthPart() && !main[t.ID]:
 		return mixRest
-	case t.Kind.synthPart() || t.Kind == Kick || t.Kind == Tom: // toms are tuned to the key
+	case !drums: // toms are tuned to the key
 		return mixDrop
 	case t.Kind == Snare || t.Kind == Clap:
 		return mixBacks
@@ -379,6 +387,7 @@ func (m *Mix) begin(p Project) {
 		m.leaving[t.ID] = true
 		switch {
 		case t.Kind == Kick:
+			m.channels[t.ID] = oldKick
 		case low[t.ID]:
 			m.channels[t.ID] = oldBass
 		case t.Kind.synthPart() || t.Kind == Sampler:
@@ -387,41 +396,42 @@ func (m *Mix) begin(p Project) {
 			m.channels[t.ID] = oldDrums
 		}
 	}
-	main, low := mainSynths(m.parts, m.Slot), lowSynths(m.parts, m.Slot)
-	if heldKey(p, m.Slot) == nil && related(p.Key, m.Source.Groove.Key) {
-		for _, t := range m.parts {
-			// A layer doubles the lead an octave down, so it is no melody.
-			if t.Kind.synthPart() && !low[t.ID] && t.Role != "layer" && !t.Mute && hasNotes(t.Patterns[m.Slot]) {
-				m.early = t.ID
-				break
-			}
-		}
+	main := mainSynths(m.parts, m.Slot)
+	if m.Style != MixBreakdown && heldKey(p, m.Slot) == nil && related(p.Key, m.Source.Groove.Key) {
+		m.early = m.melody()
 	}
 	for _, t := range m.parts {
-		switch m.arrives(t, main) {
-		case mixTops:
-			m.channels[t.ID] = newTops
-		case mixBacks:
-			m.channels[t.ID] = newBacks
-			if t.Kind.synthPart() {
-				m.channels[t.ID] = newMelody
-			}
-		case mixDrop:
-			if t.Kind.synthPart() {
-				m.channels[t.ID] = newBass
-			}
-		default:
+		switch {
+		case t.Mute || !hasNotes(t.Patterns[m.Slot]):
 			m.channels[t.ID] = newRest
+		case t.ID == m.early:
+			m.channels[t.ID] = newMelody
+		case main[t.ID]:
+			m.channels[t.ID] = newBass
+		case t.Kind.synthPart():
+			m.channels[t.ID] = newRest
+		case t.Kind == Snare || t.Kind == Clap:
+			m.channels[t.ID] = newBacks
+		case t.Kind != Kick && t.Kind != Tom:
+			m.channels[t.ID] = newTops
 		}
 	}
 }
 
-// Step makes the next stage's changes to p, the project the jam is playing,
-// and says what they are. Held tracks stay as they are throughout. Every other
-// track of the old groove stops playing notes at the drop and is removed at the
-// next stage, when its echoes have died away, unless another pattern or a song
-// section needs it. The parts the jam has dropped play again in those.
-func (m *Mix) Step(p *Project, dropped map[string]bool) string {
+// Step makes the changes of the next bar that has any to p, the project the jam
+// is playing.
+func (m *Mix) Step(p *Project, dropped map[string]bool) {
+	for bar := m.NextBar(); !m.Done() && m.NextBar() == bar; {
+		m.makeStage(p, dropped)
+	}
+}
+
+// makeStage makes one stage's changes. Held tracks stay as they are throughout.
+// Every other track of the old groove stops playing notes at the drop and is
+// removed at the next stage, when its echoes have died away, unless another
+// pattern or a song section needs it. The parts the jam has dropped play again
+// in those.
+func (m *Mix) makeStage(p *Project, dropped map[string]bool) {
 	stage := m.stage
 	m.stage++
 	held := slices.ContainsFunc(p.Tracks, func(t Track) bool { return t.Hold })
@@ -454,7 +464,7 @@ func (m *Mix) Step(p *Project, dropped map[string]bool) string {
 				continue
 			}
 			leave(&t)
-		case stage >= mixDrop:
+		case stage >= mixDrop || m.Style == MixBreakdown && stage == mixBacks && t.Kind == Kick:
 			if t.Kind != Sampler {
 				leave(&t)
 				m.emptied[t.ID] = true
@@ -481,7 +491,6 @@ func (m *Mix) Step(p *Project, dropped map[string]bool) string {
 		p.Style = m.Source.Groove.Style
 	}
 	main := mainSynths(m.parts, m.Slot)
-	arrived := []string{}
 	for i, t := range m.parts {
 		if p.Track(t.ID) != nil || m.arrives(t, main) != stage {
 			continue
@@ -495,14 +504,7 @@ func (m *Mix) Step(p *Project, dropped map[string]bool) string {
 			}
 		}
 		p.Tracks = slices.Insert(p.Tracks, at, Project{Tracks: []Track{t}}.Clone().Tracks[0])
-		if !t.Mute && hasNotes(t.Patterns[m.Slot]) {
-			arrived = append(arrived, t.Name)
-		}
 	}
-	if len(arrived) == 0 {
-		return ""
-	}
-	return nameSome(arrived)
 }
 
 // quieten takes a track's notes out of a pattern.

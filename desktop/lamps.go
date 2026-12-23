@@ -207,7 +207,8 @@ var touchPads = map[groove.TouchKind]groove.LiveEffect{
 
 // lightPads shows on the Hold FX pads which is held and what Auto does.
 func (u *UI) lightPads() {
-	run, clock := u.touch.run, u.player.BarClock()
+	clock := u.player.BarClock()
+	run, sent := u.touchUp()
 	for _, pad := range u.surface.fx {
 		state := lampIdle
 		switch {
@@ -216,7 +217,7 @@ func (u *UI) lightPads() {
 				state = lampRunning
 			}
 		case run == nil || touchPads[run.Kind] != pad.effect:
-		case u.touch.sent && clock >= run.Start() && clock < run.End:
+		case sent && clock >= run.Start() && clock < run.End:
 			state = lampRunning
 		case clock >= run.Start()-lampAhead && clock < run.Start():
 			state = lampCued

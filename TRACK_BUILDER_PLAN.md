@@ -89,40 +89,16 @@ The last 20 Randomise results (seed + label + project snapshot of the slot)
 in a strip/menu; star to keep favourites (saved in settings). Picking one
 restores it as an undoable edit.
 
-## 5. Varied mixes — next, not started
+## 5. Varied mixes (alpha.89) — done
 
-Step 4 of the DJ plan the user approved on 2026-12-23. Steps 1 to 3 are
-alpha.79 (smoother mixes), alpha.80 (record the set) and alpha.81 (touches).
-One version, then stop so that the user can listen.
+Step 4, the last, of the DJ plan the user approved on 2026-12-23. `PickMixStyle`
+chooses a `MixStyle` and `PlanMix` prepares it; `groove/mix_style.go` holds the
+timing, faders and weights. The Mix style menu starts at blends only.
 
-`mixStages`, `mixLanes` and the rules in `arrives` become a `MixStyle` that
-`PlanMix` chooses:
-
-- **Blend:** the mix as it is now.
-- **Bass-kill blend:** the same, with the lows out for the 2 bars before the swap.
-- **Echo-out cut:** the old groove echoes out and the new one lands whole on the
-  one. At most one mix in four, and preferred when the keys do not go together.
-  `stepMix(bar, true)` already makes all stages at once.
-- **Breakdown mix:** the drums fall away, the new melody comes in alone, then its
-  kick and bass land.
-
-Never the same style twice running. The Mix row gets one more menu: **varied** or
-**blends only**, remembered in `jam.json`. New things start switched off in this
-plan, so begin with blends only unless the user says otherwise. Watch the width
-of the row: see alpha.87 in `UI_REDESIGN_PLAN.md`.
-
-What takes the blend's timing for granted (`MixSwap`, `MixFill`, `MixBars`):
-
-- `mixAlong` in `desktop/mix.go`: the drum fill, and the track list's "The bass,
-  kick and key change".
-- `mixLeaving`, which decides whose groove Keep saves, and `mixProgress`.
-- `voxSpot` in `desktop/vox.go`: vocals lead up to the swap.
-- `mixLamp` needs nothing. A style that uses a touch's sound could light its pad
-  too, through `lightPads`.
-
-Tests that must still hold: `TestMixStaysLevelThroughout`,
-`TestMixNeverPlaysTwoKeysAtOnce`, `TestInterruptedMixes` and `TestMixIsOneUndo`,
-each for every style. The tempo stays steady during any mix.
+- **Blend:** as before, to the last decimal of its measurements.
+- **Bass-kill blend:** a `BassKill` touch for the 2 bars before the swap.
+- **Echo-out cut:** lands on bar 5 of 8, with an `EchoOut` touch.
+- **Breakdown mix:** kick out on bar 5, new melody and key on 9, kick and bass on 13.
 
 ## Session log
 
@@ -260,4 +236,8 @@ each for every style. The tempo stays steady during any mix.
   - Five of the 150 short takes have a real pause and become verses of two bars.
   - Not heard by the user yet: answer levels (-4 and -8 LU), and whether every short line should be answered this often.
 - **2026-12-23 (alpha.88)** Cued and running states on the buttons, the user's idea; see `UI_REDESIGN_PLAN.md`. Their verdict: "Just right".
-- **Where things stand (2026-12-23):** alpha.79 to alpha.88 are committed and not pushed. The user has not yet said how the DJ touches (alpha.81) or the new vocals (alpha.87) sound. They were offered varied mixes (section 5), or fixing either of those first, and restarted the session before choosing: ask which.
+- **2026-12-23 (alpha.89)** Varied mixes, step 4 of 4, and lower toms.
+  - A second part is mixed to sit well under the lead. Alone in a breakdown it left a hole of up to 24 dB, so `bareMelody` measures it and turns it up until the rest lands. Now at most 14 dB under the grooves (RMS, 12 mixes), 11 in a bass kill, and no style is more than 0.5 dB above them.
+  - A cut keeps the mix open for 4 bars after it lands: ending there would let go of the faders and the echo an eighth of a bar early.
+  - Toms: the user found a root pitch over 150 Hz too noticeable. Only pitches the app chooses are limited, by octaves so the sound keeps its character. Notes in a pattern can still take a tom up to an octave above its root. Saved grooves with high toms are left alone, so a mix can still bring one in.
+- **Where things stand (2026-12-23):** alpha.79 to alpha.89 are committed and not pushed. The DJ plan is complete. The user has not yet said how the DJ touches (alpha.81), the new vocals (alpha.87) or the varied mixes (alpha.89) sound: ask before tuning any of them. If a style is unwelcome or too frequent, change `mixWeights`.

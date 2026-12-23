@@ -230,7 +230,7 @@ func TestLampOfAMix(t *testing.T) {
 		t.Fatal("not cued")
 	}
 	states, lasted := watch(t, u, u.mix.nowButton, 24)
-	cuedThenRunning(t, "Mix now", states, lasted, groove.MixBars-.5, groove.MixBars+.5)
+	cuedThenRunning(t, "Mix now", states, lasted, 15.5, 16.5)
 
 	// One that Jam starts by itself pulses for the last bar only.
 	u.mix.from, u.mix.every = mixNew, mixChoices[0]

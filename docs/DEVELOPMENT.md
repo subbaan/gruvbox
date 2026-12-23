@@ -143,13 +143,24 @@ operations belong in either render loop. Test alignment with
   within `jamSteadyDB` of what it replaces.
 - `groove/mix.go` moves a jam to another groove. `PickMix` or `NewMixGroove`
   chooses it, `PlanMix` prepares it (slow, so off the UI thread) and `Mix.Step`
-  makes the changes, one of `mixStages` at a time. New parts are new tracks with
+  makes the changes of the next bar that has any. New parts are new tracks with
   fresh IDs. An old track first loses its notes, so that its echoes ring out,
   and is removed a stage later unless another pattern or a song section needs
   it. Synths of both grooves may only overlap if their keys are `related`, and
   two basses or kicks never.
+- `groove/mix_style.go` has the four ways to mix. All have the same stages in the
+  same order; a `mixForm` gives their bars, the fills and the lanes, and
+  `Mix.arrives` says which parts come when. Ask the mix (`Bars`, `Leaves`,
+  `Lands`, `Fills`, `Touch`), never assume a blend's timing. In a breakdown the
+  old groove leaves four bars before the new kick lands. `Mix.Touch` is played by
+  the live bus like one of Auto's, and `UI.touchUp` is whichever is on. For a new
+  style, add to `MixStyleNames`, `mixForms`, `mixWeights` and `mixThinBars` in the
+  tests, which run for every style.
+- `groove/tom.go` keeps the toms the app chooses under `tomCeiling`. Call
+  `lowerTom` after giving a track a sound the user did not pick, and use `tomRun`
+  for the pitches of a roll.
 - `groove/deck.go` is a DJ's mixer for that: channels with a fader, a low cut
-  and a high cut. `mixLanes` holds their movement by bar and `Mix.begin` puts
+  and a high cut. `mixForms` holds their movement by bar and `Mix.begin` puts
   each track in a channel. `Player.SetRide` hands a `Ride` to the next Publish,
   and Render follows it by bar position. Give it up with `Ride.Release`, never
   by dropping it: a part would jump, or stay faded out. Tracks in no channel

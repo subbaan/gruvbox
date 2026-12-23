@@ -135,7 +135,7 @@ func TestRideEnds(t *testing.T) {
 }
 
 func TestRideDoesNotAllocate(t *testing.T) {
-	p, m, _ := mixPair(t, 2)
+	p, m := mixPair(t, 2)
 	player := NewPlayer()
 	player.Publish(p)
 	player.SetPlaying(true)

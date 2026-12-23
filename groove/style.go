@@ -706,6 +706,7 @@ func applyRecipePatch(t *Track, recipe partRecipe, r *rand.Rand) string {
 	if t.Kind.synthPart() || t.Kind == Tom {
 		t.Parameters["tune"] = tune
 	}
+	lowerTom(t)
 	return preset.Name
 }
 

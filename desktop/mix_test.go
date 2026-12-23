@@ -411,16 +411,45 @@ func TestMixWithNothingSavedThatFits(t *testing.T) {
 	}
 }
 
+// mixIn makes every mix of a style.
+func mixIn(t *testing.T, u *UI, style groove.MixStyle) {
+	t.Helper()
+	was := pickMixStyle
+	pickMixStyle = func(*rand.Rand, groove.Project, groove.MixSource, []groove.MixStyle) groove.MixStyle { return style }
+	t.Cleanup(func() { pickMixStyle = was })
+	u.mix.vary = true
+}
+
 func TestInterruptedMixes(t *testing.T) {
+	for style, name := range groove.MixStyleNames {
+		t.Run(name, func(t *testing.T) { interruptMixes(t, groove.MixStyle(style)) })
+	}
+}
+
+func interruptMixes(t *testing.T, style groove.MixStyle) {
 	begin := func(t *testing.T) *UI {
 		u := mixUI(t, 11)
+		mixIn(t, u, style)
 		u.mix.from = mixNew
 		u.setJam(true)
 		u.togglePlay()
 		test.Tap(u.mix.nowButton)
-		playBars(u, 12, nil)
-		if u.mix.run == nil || u.mix.run.Done() {
+		for bars := 0; u.mix.run == nil && bars < 100; bars++ {
+			playBars(u, .25, nil)
+		}
+		if u.mix.run == nil || u.mix.run.Style != style {
 			t.Fatal("no mix under way")
+		}
+		// Into the touch, if there is one, or else near the middle.
+		at := u.mix.start + 6.5
+		if u.mix.touch != nil {
+			at = u.mix.touch.End - .12
+		}
+		for u.player.BarClock() < at {
+			playBars(u, 1./32, nil)
+		}
+		if u.mix.run == nil || u.mix.run.Done() || (u.mix.touch != nil) != u.mix.sent {
+			t.Fatal("the mix is over, or its touch was not sent")
 		}
 		return u
 	}
@@ -429,6 +458,9 @@ func TestInterruptedMixes(t *testing.T) {
 		mix := u.session.Mix
 		if u.mix.run != nil || mix == nil || !mix.Done() || mix.Slot != slot {
 			t.Fatal("the mix was not finished")
+		}
+		if u.mix.touch != nil || u.mix.sent {
+			t.Fatal("its touch goes on")
 		}
 		if err := u.session.Project.Validate(); err != nil {
 			t.Fatal(err)
@@ -450,7 +482,7 @@ func TestInterruptedMixes(t *testing.T) {
 	t.Run("undo", func(t *testing.T) {
 		u := begin(t)
 		u.undo()
-		if u.mix.run != nil || u.session.Mix != nil {
+		if u.mix.run != nil || u.session.Mix != nil || u.mix.touch != nil {
 			t.Fatal("undo did not stop the mix")
 		}
 		// No part may stay as the mix's faders left it.
@@ -600,11 +632,16 @@ func TestAMixWaitsWithItsFaders(t *testing.T) {
 
 func TestMixSettingsAreRemembered(t *testing.T) {
 	u := mixUI(t, 13)
+	if u.mix.vary {
+		t.Fatal("varied mixes should be off to begin with")
+	}
+	u.mix.from, u.mix.every, u.mix.any = mixBoth, 128, true
+	u.mix.ways.SetSelected("varied")
 	u.mix.from, u.mix.every, u.mix.any = mixBoth, 128, true
 	u.saveJamSettings()
-	u.mix.from, u.mix.every, u.mix.any = mixOff, 64, false
+	u.mix.from, u.mix.every, u.mix.any, u.mix.vary = mixOff, 64, false, false
 	u.loadJamSettings()
-	if u.mix.from != mixBoth || u.mix.every != 128 || !u.mix.any {
+	if u.mix.from != mixBoth || u.mix.every != 128 || !u.mix.any || !u.mix.vary {
 		t.Fatal(u.mix.from, u.mix.every, u.mix.any)
 	}
 }

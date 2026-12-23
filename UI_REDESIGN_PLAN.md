@@ -235,3 +235,4 @@ possible follow-ups. Other ideas:
   - Moves that are over at once stay lit for half a bar, the user's choice.
   - Jam makes a move an eighth of a bar early, so `jamLamp` keeps pulsing until the downbeat.
   - Text, size and place never change (`TestLampsKeepStill`).
+- **2026-12-23 (alpha.89):** **Mix style** is a row of its own under Mix. In the Mix row it would have made the window over 100 wider (each half of Perform counts twice). The Perform tab is one row taller; only Keep last moved down, and no smoke script clicks there. The line above the tabs now names the old groove from the first bar of any mix, also when nothing new plays yet.

@@ -122,6 +122,7 @@ func RandomiseSoundInMix(p *Project, id string, r *rand.Rand) string {
 // or clears it for an independent draw. FX bypass stays unchanged.
 // It returns the archetype's name, or "" for an independent draw.
 func RandomiseSoundFrom(t *Track, r *rand.Rand) string {
+	defer lowerTom(t)
 	t.Trim = 0 // it belonged to the old sound
 	bank := FactorySounds(t.Kind)
 	if len(bank) >= 2 && r.Float64() < archetypeChance(t.Kind) {
@@ -268,7 +269,7 @@ func RandomiseSoundFrom(t *Track, r *rand.Rand) string {
 		set("tone", .25, .9)
 		set("snap", .3, .95)
 	case Tom:
-		set("pitch", 55, 220)
+		set("pitch", 55, 145)
 		set("tune", -4, 4)
 		set("decay", .15, 1.1)
 		set("pitch_decay", .1, .8)

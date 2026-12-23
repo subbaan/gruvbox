@@ -536,13 +536,10 @@ func (g grower) fill(t Track, src Pattern, bar int) Pattern {
 			step.Velocity = .75 + .25*x
 			step.Accent = i >= n-2
 			if t.Kind == Tom {
-				// Falling toms: high to low over the beat, from 1.6× to 0.8×
-				// the root pitch, clamped first so a high tom still falls.
+				// Falling toms: an octave down over the beat, from 1.6× the
+				// root pitch or as near as tomCeiling allows.
 				step.Note = result.Steps[i].Note
-				high, low := max(40, min(300, t.Parameters["pitch"]*1.6)), max(40, min(300, t.Parameters["pitch"]*.8))
-				if high-low < 20 {
-					low = max(40, high-60)
-				}
+				high, low := tomRun(&t, 1.6, 1.6), tomRun(&t, .8, 1.6)
 				step.Locks = map[string]float64{"pitch": high + (low-high)*x}
 			}
 			result.Steps[i] = step

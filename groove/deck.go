@@ -8,7 +8,7 @@ import "math"
 // beforehand and never changed, so Render only follows it.
 
 const (
-	rideChannels = 8     // 0 stands for none
+	rideChannels = 9     // 0 stands for none
 	openLow      = 20.   // Hz: a low cut at or under this is out of the way
 	openHigh     = 20000 // Hz: likewise a high cut at or over this
 	stripFrames  = 32    // frames between looks at the ride

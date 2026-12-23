@@ -193,7 +193,7 @@ func (u *UI) voxTick() {
 func (u *UI) voxSpot(clock float64) float64 {
 	v, a := &u.vox, &u.auto
 	end, due := u.jam.next, v.next
-	switch swap := u.mix.start + groove.MixSwap; {
+	switch swap := u.mixLands(); {
 	case a.gesture != nil:
 		end = a.drop
 		due -= 2 * groove.GesturePhrase // better early than just after it
@@ -215,7 +215,7 @@ func (u *UI) voxSpot(clock float64) float64 {
 	}
 	words := math.Ceil(v.ready.Voice*4) / 4
 	start := end
-	switch t := u.touch.run; {
+	switch t, _ := u.touchUp(); {
 	case t != nil && t.End == end && (t.Kind == groove.Gap || t.Kind == groove.EchoOut) && words <= .5:
 		start = end - .25 // into the silence
 	case a.gesture != nil && v.ready.Shape == groove.VoxVerse:

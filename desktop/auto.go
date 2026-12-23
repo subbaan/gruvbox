@@ -305,6 +305,7 @@ type jamSettings struct {
 	MixFrom       string   `json:"mix_from,omitempty"`            // "" = off
 	MixEvery      int      `json:"mix_every_bars,omitempty"`
 	MixAnyStyle   bool     `json:"mix_any_style,omitempty"`
+	MixVaried     bool     `json:"mix_varied,omitempty"`
 }
 
 func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.json") }
@@ -340,6 +341,7 @@ func (u *UI) loadJamSettings() {
 		u.mix.every = s.MixEvery
 	}
 	u.mix.from, u.mix.any = mixFrom(max(0, slices.Index(mixFroms, s.MixFrom))), s.MixAnyStyle
+	u.mix.vary = s.MixVaried
 	u.auto.faders, u.auto.conduct = s.AutoMacros, s.AutoConductor
 	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
 	u.touch.on, u.touch.pace = s.AutoTouches, max(1, min(groove.AutoPaces, s.TouchPace))
@@ -360,7 +362,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: u.mix.vary}
 	if u.vox.level != voxMedium {
 		s.VocalLevel = groove.VoxLevelNames[u.vox.level]
 	}

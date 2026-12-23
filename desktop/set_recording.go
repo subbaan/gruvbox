@@ -155,6 +155,7 @@ func (u *UI) listSet() {
 		if name := u.mixName(run); name != s.name {
 			s.name = name
 			u.noteSet(u.mix.start, "Mix → "+name, false)
+			u.noteSet(u.mix.start, run.Style.Name(), true)
 		}
 		s.slot = slot
 	} else if name := u.setName(); name != s.name {

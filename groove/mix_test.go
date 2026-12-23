@@ -1,26 +1,67 @@
 package groove
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 )
 
-func mixPair(t *testing.T, seed uint64) (Project, *Mix, *rand.Rand) {
+func mixPair(t *testing.T, seed uint64) (Project, *Mix) { return mixPairIn(t, seed, MixBlend) }
+
+// mixPairIn is a groove and a mix from it. Planning one takes most of a second,
+// so the tests share the plans and each gets a copy.
+func mixPairIn(t *testing.T, seed uint64, style MixStyle) (Project, *Mix) {
 	t.Helper()
+	type pair struct {
+		p Project
+		m *Mix
+	}
+	plan, _ := mixPairs.LoadOrStore([2]uint64{seed, uint64(style)}, sync.OnceValue(func() pair {
+		if style == MixBlend {
+			p, m := planPair(t, seed)
+			return pair{p, m}
+		}
+		p, blend := mixPair(t, seed)
+		blend.Style = style // all that PlanMix does with it
+		blend.bareMelody(Project{BPM: p.BPM, Pattern: p.Pattern, Tracks: blend.parts}.Clone())
+		return pair{p, blend}
+	}))
+	planned := plan.(func() pair)()
+	m := *planned.m
+	m.parts = Project{Tracks: m.parts}.Clone().Tracks
+	return planned.p.Clone(), &m
+}
+
+var mixPairs sync.Map
+
+func planPair(t *testing.T, seed uint64) (Project, *Mix) {
 	r := rand.New(rand.NewPCG(seed, 78))
 	p, _ := NewGroove(r)
 	source := NewMixGroove(r, p, false)
 	if !MixFits(p, source.Groove, false) {
 		t.Fatalf("seed %d: a groove made for the mix does not fit: %s %.0f into %s %.0f", seed, p.Style, p.BPM, source.Groove.Style, source.Groove.BPM)
 	}
-	m, err := PlanMix(p, source, JamState{})
+	m, err := PlanMix(p, source, JamState{}, MixBlend)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return p, m, r
+	return p, m
+}
+
+// everyStyle runs a test once for each way to mix, side by side.
+func everyStyle(t *testing.T, test func(*testing.T, MixStyle)) {
+	t.Parallel()
+	for style := range MixStyle(len(MixStyleNames)) {
+		t.Run(style.Name(), func(t *testing.T) {
+			t.Parallel()
+			test(t, style)
+		})
+	}
 }
 
 // sounding lists the tracks that play notes in the selected pattern.
@@ -34,11 +75,12 @@ func sounding(p Project) (old []Track) {
 }
 
 // Two melodies may overlap if their keys go together. Two basses or kicks never.
-func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) {
-	t.Parallel()
+func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) { everyStyle(t, mixPlaysOneKey) }
+
+func mixPlaysOneKey(t *testing.T, style MixStyle) {
 	overlaps := 0
 	for seed := uint64(0); seed < 30; seed++ {
-		p, m, _ := mixPair(t, seed)
+		p, m := mixPairIn(t, seed, style)
 		goTogether := related(p.Key, m.Source.Groove.Key)
 		low := lowSynths(p.Tracks, p.Pattern)
 		for id := range lowSynths(m.parts, p.Pattern) {
@@ -92,15 +134,16 @@ func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) {
 			}
 		}
 	}
-	if overlaps == 0 {
-		t.Fatal("no new melody came in early")
+	if early := style == MixBlend || style == MixBassKill; early != (overlaps > 0) {
+		t.Fatalf("a new melody came in under the old one %d times", overlaps)
 	}
 }
 
-func TestMixLeavesOtherPadsHeldTracksAndSongAlone(t *testing.T) {
-	t.Parallel()
+func TestMixLeavesOtherPadsHeldTracksAndSongAlone(t *testing.T) { everyStyle(t, mixLeavesOthersAlone) }
+
+func mixLeavesOthersAlone(t *testing.T, style MixStyle) {
 	for seed := uint64(0); seed < 20; seed++ {
-		p, m, _ := mixPair(t, seed)
+		p, m := mixPairIn(t, seed, style)
 		synth := slices.IndexFunc(p.Tracks, func(t Track) bool { return t.Kind.synthPart() && !t.Mute && hasNotes(t.Patterns[p.Pattern]) })
 		p.Tracks[synth].Hold = true
 		other := slices.IndexFunc(p.Tracks, func(t Track) bool { return t.Kind == ClosedHat })
@@ -154,7 +197,7 @@ func TestMixMatchesLoudness(t *testing.T) {
 	t.Parallel()
 	worst := 0.
 	for seed := uint64(0); seed < 12; seed++ {
-		p, m, _ := mixPair(t, seed)
+		p, m := mixPair(t, seed)
 		was, bpm := grooveLoudness(p), p.BPM
 		for !m.Done() {
 			m.Step(&p, nil)
@@ -168,34 +211,37 @@ func TestMixMatchesLoudness(t *testing.T) {
 	}
 }
 
-// Bar by bar, a mix must neither jump out nor fall away.
-func TestMixStaysLevelThroughout(t *testing.T) {
+// Bar by bar, a mix must neither jump out nor fall away, except where its style
+// means to thin out.
+// One test each, so that they can run in different processes.
+func TestMixStaysLevelThroughout(t *testing.T)          { mixStaysLevel(t, MixBlend, 16) }
+func TestBassKillMixStaysLevelThroughout(t *testing.T)  { mixStaysLevel(t, MixBassKill, 8) }
+func TestCutStaysLevelThroughout(t *testing.T)          { mixStaysLevel(t, MixCut, 8) }
+func TestBreakdownMixStaysLevelThroughout(t *testing.T) { mixStaysLevel(t, MixBreakdown, 12) }
+
+func mixStaysLevel(t *testing.T, style MixStyle, seeds int) {
 	t.Parallel()
-	const seeds, lead, tail = 16, 4, 4
-	rise, fall := make([]float64, seeds), make([]float64, seeds)
-	at := make([]int, seeds)
+	const lead, tail = 4, 4
+	levels := make([][]float64, seeds) // by bar, in dB
 	alongside(seeds, func(seed int) {
-		r := rand.New(rand.NewPCG(uint64(seed), 78))
-		p, _ := NewGroove(r)
-		m, err := PlanMix(p, NewMixGroove(r, p, false), JamState{})
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		player := newOfflinePlayer()
+		p, m := mixPairIn(t, uint64(seed), style)
+		player, bus := newOfflinePlayer(), new(liveBus)
+		bus.touch.Store(m.Touch(lead))
 		player.Publish(p)
 		player.SetPlaying(true)
-		levels := make([]float64, lead+MixBars+tail)
+		level := make([]float64, lead+m.Bars()+tail)
 		block := make([]float32, BlockSize*2)
 		sum, frames := 0., 0
-		for bar := 0; bar < len(levels); {
+		for bar := 0; bar < len(level); {
+			from := player.bar()
 			player.renderTracks(block, nil)
+			bus.process(block, p.BPM, from)
 			for _, v := range block {
 				sum += float64(v) * float64(v)
 			}
 			frames += len(block)
 			if now := int(player.BarClock()); now > bar {
-				levels[bar] = 10 * math.Log10(sum/float64(frames)+1e-12)
+				level[bar] = 10 * math.Log10(sum/float64(frames)+1e-12)
 				sum, frames, bar = 0, 0, now
 				next := bar + 1 - lead
 				if next >= 0 && !m.Done() && m.NextBar() == next {
@@ -207,28 +253,117 @@ func TestMixStaysLevelThroughout(t *testing.T) {
 					}
 					player.PublishAtBar(p, uint64(bar+1))
 				}
-				if next == MixFill {
+				if slices.Contains(m.Fills(), next) {
 					player.QueueMixFill(p)
 				}
 			}
 		}
-		loud := max(slices.Max(levels[:lead]), slices.Max(levels[lead+MixBars:]))
-		quiet := min(slices.Min(levels[:lead]), slices.Min(levels[lead+MixBars:]))
-		for i, level := range levels[lead : lead+MixBars] {
-			rise[seed] = max(rise[seed], level-loud)
-			if quiet-level > fall[seed] {
-				fall[seed], at[seed] = quiet-level, i+1
+		levels[seed] = level
+	})
+	thin := mixThinBars[style]
+	rise, fall, thinnest := 0., 0., 0.
+	for seed, level := range levels {
+		end := len(level) - tail
+		loud := max(slices.Max(level[:lead]), slices.Max(level[end:]))
+		quiet := min(slices.Min(level[:lead]), slices.Min(level[end:]))
+		line := []string{}
+		for i, db := range level[lead:end] {
+			rise = max(rise, db-loud)
+			if i >= thin.from && i < thin.to {
+				thinnest = max(thinnest, quiet-db)
+			} else {
+				fall = max(fall, quiet-db)
+			}
+			line = append(line, fmt.Sprintf("%+.1f", db-quiet))
+		}
+		t.Logf("%d: %s", seed, strings.Join(line, " "))
+	}
+	t.Logf("%s: above both grooves by up to %.1f dB, below by up to %.1f dB, and %.1f where it thins out", style.Name(), rise, fall, thinnest)
+	if rise > 2 || fall > 6 || thinnest > thin.db {
+		t.Errorf("%s: rises %.1f dB, falls %.1f and %.1f", style.Name(), rise, fall, thinnest)
+	}
+}
+
+// mixThinBars are the bars in which a style thins the music out, and by how many
+// dB at most.
+var mixThinBars = [...]struct {
+	from, to int
+	db       float64
+}{MixBlend: {}, MixBassKill: {6, 8, 13}, MixCut: {3, 4, 6}, MixBreakdown: {4, 12, 15}}
+
+func TestPickMixStyle(t *testing.T) {
+	t.Parallel()
+	r := rand.New(rand.NewPCG(8, 9))
+	p, m := mixPair(t, 1)
+	source := m.Source
+	count := func(key *Key) (n [4]int) {
+		source.Groove.Key = key
+		last := []MixStyle{}
+		for range 4000 {
+			style := PickMixStyle(r, p, source, last)
+			if k := len(last); k > 0 && last[k-1] == style {
+				t.Fatalf("%s twice running", style.Name())
+			}
+			if style == MixCut && slices.Contains(last[max(0, len(last)-3):], MixCut) {
+				t.Fatal("two cuts within four mixes")
+			}
+			last = append(last, style)
+			n[style]++
+		}
+		return
+	}
+	same := count(p.Key)
+	other := *p.Key
+	other.Root = (other.Root + 6) % 12
+	if related(p.Key, &other) {
+		t.Fatal("these keys go together")
+	}
+	apart := count(&other)
+	t.Logf("in 4000 mixes: %v if the keys go together, %v if not", same, apart)
+	for style, n := range same {
+		if n < 200 || apart[style] < 200 {
+			t.Errorf("%s is hardly used: %d and %d times", MixStyle(style).Name(), n, apart[style])
+		}
+	}
+	if apart[MixCut] < same[MixCut]*3/2 || apart[MixCut] > 1000 {
+		t.Errorf("%d cuts if the keys do not go together, %d if they do", apart[MixCut], same[MixCut])
+	}
+}
+
+// In a breakdown mix the new melody is alone for a while, in its own key.
+func TestBreakdownMixBringsTheMelodyFirst(t *testing.T) {
+	t.Parallel()
+	for seed := range uint64(20) {
+		p, m := mixPairIn(t, seed, MixBreakdown)
+		for !m.Done() {
+			bar := m.NextBar()
+			m.Step(&p, nil)
+			synths, kick := 0, false
+			for _, track := range sounding(p) {
+				if track.Kind.synthPart() {
+					synths++
+				}
+				kick = kick || track.Kind == Kick
+			}
+			if kick != (bar < 4 || bar >= m.Lands()) {
+				t.Fatalf("seed %d, bar %d: kick %v", seed, bar, kick)
+			}
+			if bar == m.Leaves() && (synths != 1 || !reflect.DeepEqual(p.Key, m.Source.Groove.Key)) {
+				t.Fatalf("seed %d: %d synths in %v", seed, synths, p.Key)
 			}
 		}
-	})
-	t.Logf("above both grooves by up to %.1f dB, below by up to %.1f dB (bars %v)", slices.Max(rise), slices.Max(fall), at)
-	if slices.Max(rise) > 2 || slices.Max(fall) > 6 {
-		t.Fatalf("rises %.1f\nfalls %.1f", rise, fall)
+	}
+	// Without any melody there is nothing to break down to.
+	p, m := mixPair(t, 1)
+	drums := m.Source
+	drums.Groove.Parts = slices.DeleteFunc(slices.Clone(drums.Groove.Parts), func(part SnapshotPart) bool { return part.Kind.synthPart() })
+	if m, err := PlanMix(p, drums, JamState{}, MixBreakdown); err != nil || m.Style != MixBlend {
+		t.Fatal("a breakdown to drums alone", err)
 	}
 }
 
 func TestMixMutesSamplersInsteadOfClearingThem(t *testing.T) {
-	p, m, _ := mixPair(t, 3)
+	p, m := mixPair(t, 3)
 	s := NewTrack(Sampler, 1)
 	s.Patterns[p.Pattern].Steps[0].Active = true
 	p.Tracks = append(p.Tracks, s)
@@ -276,8 +411,10 @@ func TestPickMixPrefersFitsNotPlayedLately(t *testing.T) {
 	}
 }
 
-func TestMixIsOneUndo(t *testing.T) {
-	p, m, _ := mixPair(t, 9)
+func TestMixIsOneUndo(t *testing.T) { everyStyle(t, mixIsOneUndo) }
+
+func mixIsOneUndo(t *testing.T, style MixStyle) {
+	p, m := mixPairIn(t, 9, style)
 	s := NewSession(p)
 	before := s.Project.Clone()
 	for !m.Done() {
@@ -309,7 +446,7 @@ func TestMixIsPreparedBesideTheJam(t *testing.T) {
 	done := make(chan *Mix)
 	project, state := s.Project.Clone(), JamState{}
 	go func() {
-		m, err := PlanMix(project, source, state)
+		m, err := PlanMix(project, source, state, MixBlend)
 		if err != nil {
 			t.Error(err)
 		}
@@ -343,7 +480,7 @@ func BenchmarkPrepareMix(b *testing.B) {
 	r := rand.New(rand.NewPCG(4, 7))
 	p, _ := NewGroove(r)
 	for b.Loop() {
-		if _, err := PlanMix(p, NewMixGroove(r, p, false), JamState{}); err != nil {
+		if _, err := PlanMix(p, NewMixGroove(r, p, false), JamState{}, MixBlend); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -35,12 +35,15 @@ const (
 	mixAction  = "Mix · "
 )
 
+var pickMixStyle = groove.PickMixStyle // tests choose
+
 // mixMode is the UI side of the auto-mix (alpha.78): groove.Mix makes the
 // changes; this finds the next groove in the background and says when.
 type mixMode struct {
 	from  mixFrom
 	every int  // bars
 	any   bool // any style
+	vary  bool // mix in different ways, not only blends
 
 	next    float64     // bar clock the next one starts at; 0 = not scheduled
 	now     bool        // the user asked for it
@@ -53,11 +56,14 @@ type mixMode struct {
 	bad     map[string]bool   // sources that could not be prepared
 	saved   map[string]string // files that new grooves were saved as, by snapshot ID
 
-	run    *groove.Mix  // under way
-	ride   *groove.Ride // and how its faders move
-	start  float64      // bar clock of its first bar
-	filled bool         // its drum fill has been queued
-	count  int          // tells the undo steps of two mixes apart
+	run    *groove.Mix       // under way
+	ride   *groove.Ride      // and how its faders move
+	start  float64           // bar clock of its first bar
+	filled int               // how many of its drum fills have been queued
+	touch  *groove.Touch     // that goes with it, or nil
+	sent   bool              // the player has the touch
+	styles []groove.MixStyle // of the mixes so far, latest last
+	count  int               // tells the undo steps of two mixes apart
 
 	// A mix keeps the tempo it began at, as a DJ matches the next record to the
 	// one playing. After it, the tempo creeps towards the new groove's own.
@@ -72,7 +78,7 @@ type mixMode struct {
 	mixedAt     int                    // the Session.Edits after the last mix
 	own         []string               // IDs of the groove that is playing, as it came in and as kept
 
-	source          *widget.Select
+	source, ways    *widget.Select
 	nowButton, keep *widget.Button
 }
 
@@ -91,19 +97,26 @@ func (u *UI) mixRow() fyne.CanvasObject {
 	style := widget.NewSelect([]string{"similar", "any style"}, nil)
 	style.PlaceHolder = "any style"
 	style.SetSelectedIndex(map[bool]int{true: 1}[m.any])
+	ways := widget.NewSelect([]string{"blends only", "varied"}, nil)
+	ways.PlaceHolder = "blends only"
+	ways.SetSelectedIndex(map[bool]int{true: 1}[m.vary])
 	changed := func(string) {
 		m.from, m.every, m.any = mixFrom(from.SelectedIndex()), mixChoices[every.SelectedIndex()], style.SelectedIndex() == 1
+		m.vary = ways.SelectedIndex() == 1
 		if m.run == nil {
 			u.dropMix()
 		}
 		u.saveJamSettings()
 		u.updateJam()
 	}
-	from.OnChanged, every.OnChanged, style.OnChanged = changed, changed, changed
-	m.source = from
+	from.OnChanged, every.OnChanged, style.OnChanged, ways.OnChanged = changed, changed, changed, changed
+	m.source, m.ways = from, ways
 	m.nowButton = widget.NewButton("Mix now", u.mixNow)
-	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. It takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW. ☆ Keep there adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until the bass changes and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted at the change of bass, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
-	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Mix"), from, every, style, u.withLamp(m.nowButton, m.nowButton)), help)
+	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. A blend takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nMix style, varied: picks one of four ways each time, never the same twice running. Besides the blend, there is one with the bass out for the two bars before the change, a cut (the old groove plays four more bars, its last beat echoes away and the new one lands whole) and a breakdown (the drums fall away, the new melody comes in alone, then its kick and bass land). A cut is at most one mix in four, and more likely if the keys do not go together.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW. ☆ Keep there adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until that stops and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted when the old groove stops, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
+	// Two rows, or the window could not be made as narrow as before.
+	return container.NewVBox(
+		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Mix"), from, every, style, u.withLamp(m.nowButton, m.nowButton)), help),
+		container.NewHBox(widget.NewLabel("Mix style"), ways))
 }
 
 // keepButtons sit in the line above the tabs. They are always there, and
@@ -164,10 +177,19 @@ func (u *UI) inFavourites(id string) bool {
 	return slices.ContainsFunc(u.mix.library.favourites, func(f groove.GrooveSnapshot) bool { return f.ID == id })
 }
 
-// mixLeaving reports whether a mix is under way and has not reached the change
-// of bass, so that it is mostly the old groove that plays.
+// mixLeaving reports whether a mix is under way and the old groove still plays:
+// until the bass changes, or in a breakdown until the new melody comes in.
 func (u *UI) mixLeaving() bool {
-	return u.mix.run != nil && u.player.BarClock() < u.mix.start+groove.MixSwap
+	return u.mix.run != nil && u.player.BarClock() < u.mix.start+float64(u.mix.run.Leaves())
+}
+
+// mixLands is the bar clock at which the new kick and bass come in, while a mix
+// is under way.
+func (u *UI) mixLands() float64 {
+	if u.mix.run == nil {
+		return 0
+	}
+	return u.mix.start + float64(u.mix.run.Lands())
 }
 
 // mixNow asks for a mix at the next group of four bars, or cancels it.
@@ -195,6 +217,7 @@ func nextGroup(clock, n float64) float64 { return (math.Floor((clock+jamLead)/n)
 func (u *UI) mixTick() {
 	m := &u.mix
 	u.creepTick()
+	u.mixTouch()
 	if m.run != nil {
 		u.mixAlong()
 		return
@@ -266,7 +289,7 @@ func (u *UI) findMix() {
 	})
 	project, state, recent := u.session.Project.Clone(), u.jam.state.Clone(), slices.Clone(m.recent)
 	project.BPM = u.tempo()
-	turn, any, fresh := m.turn, m.any, m.fresh
+	turn, any, fresh, vary, styles := m.turn, m.any, m.fresh, m.vary, slices.Clone(m.styles)
 	fileWork(func() {
 		r := newRand()
 		var source groove.MixSource
@@ -280,7 +303,11 @@ func (u *UI) findMix() {
 		var plan *groove.Mix
 		var err error
 		if found {
-			plan, err = groove.PlanMix(project, source, state)
+			way := groove.MixBlend
+			if vary {
+				way = pickMixStyle(r, project, source, styles)
+			}
+			plan, err = groove.PlanMix(project, source, state, way)
 		}
 		fyne.Do(func() {
 			if turn != m.turn {
@@ -311,11 +338,45 @@ func (u *UI) beginMix(bar float64) {
 		m.leaving = &old
 	}
 	m.run, m.plan, m.now = m.plan, nil, false
-	m.start, m.next, m.filled = bar, 0, false
+	m.start, m.next, m.filled = bar, 0, 0
+	m.touch, m.sent = m.run.Touch(bar), false
+	m.styles = append(m.styles[max(0, len(m.styles)-8):], m.run.Style)
 	m.count++
 	if u.stepMix(uint64(bar), false) {
-		u.status.SetText("Mixing to " + u.mixName(m.run))
+		u.status.SetText("Mixing to " + u.mixName(m.run) + " · " + strings.ToLower(m.run.Style.Name()))
 	}
+}
+
+// mixTouch hands the player a mix's touch when its time comes.
+func (u *UI) mixTouch() {
+	m := &u.mix
+	if m.touch == nil {
+		return
+	}
+	switch clock := u.player.BarClock(); {
+	case !u.player.Playing() || clock >= m.touch.End || m.touch.Start() > clock+groove.TouchLongest*4: // or the clock has started again
+		m.touch, m.sent = nil, false
+	case !m.sent && clock >= m.touch.Start()-jamLead:
+		m.sent = true
+		u.player.SetTouch(m.touch)
+	}
+}
+
+// dropMixTouch lets everything back in at once.
+func (u *UI) dropMixTouch() {
+	if u.mix.sent {
+		u.player.SetTouch(nil)
+	}
+	u.mix.touch, u.mix.sent = nil, false
+}
+
+// touchUp is the touch that is chosen or playing, a mix's or one of Auto's, and
+// whether the player has it.
+func (u *UI) touchUp() (t *groove.Touch, sent bool) {
+	if u.mix.touch != nil {
+		return u.mix.touch, u.mix.sent
+	}
+	return u.touch.run, u.touch.sent
 }
 
 // stepMix makes the next changes, at the start of a bar, or all that are left
@@ -374,6 +435,9 @@ func (u *UI) mixAlong() {
 		m.start++
 		m.ride = m.ride.Later(1)
 		u.player.SetRide(m.ride)
+		if m.touch != nil { // a bass kill just goes on; an echo comes again
+			m.touch, m.sent = m.run.Touch(m.start), false
+		}
 		u.publish(0)
 		return
 	}
@@ -382,16 +446,25 @@ func (u *UI) mixAlong() {
 		if !u.stepMix(uint64(bar), false) {
 			return
 		}
-		if due-m.start == groove.MixFill+1 {
+		switch at := int(due - m.start); {
+		case at == m.run.Lands() && at == m.run.Leaves():
 			u.noteSet(bar, "The bass, kick and key change", true)
+		case at == m.run.Lands():
+			u.noteSet(bar, "The bass and kick land", true)
+		case at == m.run.Leaves():
+			u.noteSet(bar, "The new melody comes in alone", true)
 		}
 		if m.run.Done() {
 			u.mixDone()
 			return
 		}
 	}
-	if fill := m.start + groove.MixFill; !m.filled && clock >= fill-jamLead {
-		m.filled = true
+	fills := m.run.Fills()
+	if m.filled >= len(fills) {
+		return
+	}
+	if fill := m.start + float64(fills[m.filled]); clock >= fill-jamLead {
+		m.filled++
 		if clock < fill && u.player.QueuedPerformance() == 0 {
 			u.player.QueueMixFill(u.heard())
 		}
@@ -471,6 +544,7 @@ func (u *UI) endMix() {
 		u.dropMix()
 		return
 	}
+	u.dropMixTouch()
 	if u.stepMix(0, true) {
 		u.mixDone()
 		m.next = 0
@@ -512,6 +586,7 @@ func (u *UI) dropMix() {
 	if m.run != nil { // no part may stay faded out, as another pad may need it
 		u.player.SetRide(m.ride.Release())
 		u.publish(0)
+		u.dropMixTouch()
 	}
 	m.run, m.plan, m.next, m.now, m.finding = nil, nil, 0, false, false
 	m.turn++
@@ -573,8 +648,9 @@ func (u *UI) mixSaved(path string) {
 }
 
 func (u *UI) mixProgress() string {
-	bar := int(max(0, min(groove.MixBars-1, math.Floor(u.player.BarClock()-u.mix.start)))) + 1
-	return fmt.Sprintf("mixing · bar %d of %d", bar, groove.MixBars)
+	bars := u.mix.run.Bars()
+	bar := int(max(0, min(float64(bars)-1, math.Floor(u.player.BarClock()-u.mix.start)))) + 1
+	return fmt.Sprintf("mixing · bar %d of %d", bar, bars)
 }
 
 // mixAhead says when the next mix starts, or "".

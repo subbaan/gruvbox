@@ -106,7 +106,7 @@ func hearVocals(t *testing.T, u *UI, bars float64, each func(*groove.Vox)) (hear
 			end := u.jam.next
 			if u.auto.gesture != nil {
 				end = u.auto.drop
-			} else if swap := u.mix.start + groove.MixSwap; u.mix.run != nil && clock < swap {
+			} else if swap := u.mixLands(); u.mix.run != nil && clock < swap {
 				end = swap
 			}
 			now, heard = s, append(heard, spoken{s, end, u.auto.gesture != nil})
@@ -233,7 +233,7 @@ func TestVocalsLeadUpToTheBassOfAMix(t *testing.T) {
 				t.Fatal("no mix")
 			}
 		}
-		swap := u.mix.start + groove.MixSwap
+		swap := u.mixLands()
 		u.vox.next = u.player.BarClock()
 		spoke := false
 		heard := hearVocals(t, u, 12, func(v *groove.Vox) {

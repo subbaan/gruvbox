@@ -3,6 +3,21 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.89
+
+- **Varied mixes.** A new **Mix style** menu under the Mix row in Perform: with
+  **varied**, a mix is a blend, a bass-kill blend, an echo-out cut or a breakdown
+  mix, never the same twice running. It starts at **blends only**, which mixes as
+  before.
+- The status line and the track list of a recorded set say which kind each mix is.
+  Low cut and Echo out light up when a mix uses them.
+- **Toms stay low.** New grooves, Randomise and drum fills no longer give a tom a
+  root pitch of 150 Hz or more: a higher sound is moved down by an octave. The
+  pitch you set yourself, the built-in sounds you choose and saved grooves are
+  left alone.
+- Drum fills with toms always fall by the same distance. High toms used to run
+  into the limit and stay on one note.
+
 ## 3.0.0-alpha.88
 
 - **Buttons show what is cued and what is running.** One that waits for its bar
