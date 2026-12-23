@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.85
+Version: 3.0.0-alpha.86
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -452,14 +452,16 @@ which is the one **Save as…** saves.
 The line above the tabs says what is playing. A groove that is saved nowhere is
 marked **NEW**, for example *NEW · Acid · A minor · 128 BPM*:
 
-- **☆ Keep** adds the groove you hear to your favourites, as it was when it came
-  in, and then says **★ Kept**. During a mix it is for the old groove until the
-  bass changes, and for the new one after that. **≡ → Groove history** lists
-  your favourites and takes them out again.
+- **☆ Keep** adds the groove to your favourites as you hear it at that moment,
+  with everything Jam has done to it, and then says **★ Kept**. Once Jam or you
+  change something it says ☆ Keep again, so you can keep that version too.
+  During a mix it is for the old groove until the bass changes, and for the new
+  one after that. **≡ → Groove history** lists your favourites and takes them
+  out again.
 - **Save as…** saves the project as it is now.
 
 Both buttons are always there, at the left of that line, whatever is playing.
-Without a mix, Keep takes the selected pattern as it sounds now.
+Keep works without a mix too.
 
 **Mix now** starts one at the next group of four bars, with Jam off too. Press
 it again to cancel. One **Ctrl+Z** takes back a whole mix, and both grooves are

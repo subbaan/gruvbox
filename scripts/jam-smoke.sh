@@ -107,21 +107,19 @@ click 257 86
 click 257 86
 [[ "$(kept)" == 1 ]] || fail "Keep did not keep the groove"
 # Mix from both sources (the last of four), then mix now. It starts within
-# four bars and takes sixteen. From the change of bass, in the middle, Keep is
-# for the new groove; until then, another click does nothing.
+# four bars and takes sixteen, so after 25 seconds the bass has changed and
+# Keep is for the new groove.
 click 95 $((776 + row))
 xdotool key Down Down Down Down Return
 sleep .5
 shot mix-chosen
 grep -q '"mix_from": "both"' "$data/jam.json" || fail "the mix setting was not saved"
 click 383 $((776 + row))
-for _ in {1..40}; do
-    sleep 1
-    shot mixing
-    click 257 86
-    [[ "$(kept)" == 2 ]] && break
-done
-[[ "$(kept)" == 2 ]] || fail "the new groove was not kept within 40 seconds"
+sleep 25
+shot mixing
+before="$(kept)"
+click 257 86
+[[ "$(kept)" == $((before + 1)) ]] || fail "the new groove was not kept"
 sleep 4
 shot mix-late
 sleep 22

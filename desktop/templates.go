@@ -88,7 +88,7 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 	u.jam.state = groove.JamState{Amount: u.jam.state.Amount, Return: u.jam.state.Return}
 	u.resetAuto()
 	u.dropMix()
-	u.mix.bpm, u.mix.kept = 0, nil
+	u.mix.bpm, u.mix.kept, u.mix.own = 0, nil, nil
 	u.updateJam()
 	u.player.Publish(p)
 	u.refresh()

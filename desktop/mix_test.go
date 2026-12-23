@@ -155,11 +155,11 @@ func TestMixMarksNewGroovesUntilSaved(t *testing.T) {
 		t.Fatal("Mix now with Jam off started something else")
 	}
 	test.Tap(u.mix.keep)
-	if u.mix.keep.Text != "★ Kept" || !u.isFavourite(u.session.Mix.Source.ID) {
+	if u.mix.keep.Text != "★ Kept" || len(u.history.favourites) != 1 {
 		t.Fatal("not kept")
 	}
 	test.Tap(u.mix.keep) // once more does no harm
-	if !u.isFavourite(u.session.Mix.Source.ID) || len(u.history.favourites) != 1 || !strings.HasPrefix(u.status.Text, "Already in") {
+	if len(u.history.favourites) != 1 || !strings.HasPrefix(u.status.Text, "Already in") {
 		t.Fatalf("a second click: %d favourites, status %q", len(u.history.favourites), u.status.Text)
 	}
 	u.writeProject(filepath.Join(config.ProjectsDir, "found it.gruvbox3"))
@@ -251,6 +251,58 @@ func TestKeepIsForTheGrooveYouHear(t *testing.T) {
 	test.Tap(u.mix.keep)
 	if got := u.history.favourites; len(got) != 2 || got[1].ID != run.Source.ID {
 		t.Fatal("did not keep the new groove", len(got))
+	}
+	for u.mix.run != nil {
+		playBars(u, 1, nil)
+	}
+	if u.mix.keep.Text != "★ Kept" {
+		t.Fatalf("after the mix it says %q", u.mix.keep.Text)
+	}
+}
+
+// TestKeepTakesWhatJamHasDone is the user's choice (alpha.86): the groove as it
+// is heard, not as it came in.
+func TestKeepTakesWhatJamHasDone(t *testing.T) {
+	u := mixUI(t, 3)
+	u.mix.from = mixNew
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	for u.session.Mix == nil || u.mix.run != nil {
+		playBars(u, 1, nil)
+	}
+	name := strings.TrimPrefix(u.mixName(u.session.Mix), "NEW · ")
+	u.jam.every, u.jam.state.Amount = 4, groove.JamWild
+	u.auto.faders = true
+	u.setJam(true)
+	for n := 1; n <= 2; n++ {
+		for tries := u.jam.tries; u.jam.tries < tries+2; {
+			playBars(u, 1, nil)
+		}
+		if u.mix.keep.Text != "☆ Keep" {
+			t.Fatalf("changed by Jam, but it says %q", u.mix.keep.Text)
+		}
+		test.Tap(u.mix.keep)
+		if len(u.history.favourites) != n || u.mix.keep.Text != "★ Kept" {
+			t.Fatalf("%d favourites, says %q", len(u.history.favourites), u.mix.keep.Text)
+		}
+		kept, now := u.history.favourites[n-1], groove.CaptureGroove(u.heard(), "")
+		if !reflect.DeepEqual(kept.Parts, now.Parts) || kept.BPM != u.tempo() {
+			t.Fatal("not what is heard")
+		}
+		if reflect.DeepEqual(kept.Parts, u.session.Mix.Source.Groove.Parts) {
+			t.Fatal("kept as it came in")
+		}
+		if kept.Label != name+" · jammed" {
+			t.Fatalf("called %q", kept.Label)
+		}
+	}
+	// None of it may be mixed into the groove it came from.
+	u.mix.from, u.mix.library.ready = mixSaved, false
+	u.mix.plan = nil
+	u.readMixLibrary()
+	u.findMix()
+	if u.mix.plan != nil || len(u.mix.library.favourites) != 2 || !strings.Contains(u.status.Text, "nothing saved fits") {
+		t.Fatalf("plan %+v, %d favourites, status %q", u.mix.plan, len(u.mix.library.favourites), u.status.Text)
 	}
 }
 

@@ -65,5 +65,6 @@ func (u *UI) renewTheme(part groove.GroovePart) {
 		u.jam.state.Restart()
 		u.session.Mix = nil // another groove than the one it brought
 		u.dropMix()
+		u.mix.kept, u.mix.own = nil, nil
 	}
 }

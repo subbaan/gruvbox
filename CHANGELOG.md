@@ -3,6 +3,15 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.86
+
+- **☆ Keep saves the groove as you hear it**, with Jam's changes, the moving
+  faders and the tempo that is playing. After a mix it used to save the groove
+  as it came in. That version is still in Groove history.
+- After a change, ★ Kept goes back to ☆ Keep, so you can keep several versions.
+  They are named after the groove, with "jammed" at the end.
+- A mix never picks a kept version of the groove that is playing.
+
 ## 3.0.0-alpha.85
 
 - **☆ Keep and Save as… no longer come and go.** They were only there while a

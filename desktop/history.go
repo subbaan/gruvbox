@@ -36,7 +36,11 @@ func (u *UI) recordGroove(label string) {
 	if label == "" {
 		label = u.plainGrooveLabel()
 	}
-	u.history.recent = append(u.history.recent, groove.CaptureGroove(u.session.Project, label))
+	u.addRecent(groove.CaptureGroove(u.session.Project, label))
+}
+
+func (u *UI) addRecent(s groove.GrooveSnapshot) {
+	u.history.recent = append(u.history.recent, s)
 	if len(u.history.recent) > historySize {
 		u.history.recent = u.history.recent[len(u.history.recent)-historySize:]
 	}
@@ -116,8 +120,14 @@ func (u *UI) keepCurrentGroove() { u.toggleFavourite(u.captureGroove()) }
 
 // captureGroove takes the selected pattern as it sounds now.
 func (u *UI) captureGroove() groove.GrooveSnapshot {
+	const jammed = " · jammed"
 	label := u.session.LastAction
-	if !strings.Contains(label, " groove · ") {
+	if name := u.mixedInto(); name != "" {
+		label = strings.TrimPrefix(strings.TrimPrefix(name, "NEW · "), "★ ")
+		if u.session.Edits != u.mix.mixedAt && !strings.HasSuffix(label, jammed) {
+			label += jammed
+		}
+	} else if !strings.Contains(label, " groove · ") {
 		label = u.plainGrooveLabel()
 	}
 	return groove.CaptureGroove(u.heard(), label)
