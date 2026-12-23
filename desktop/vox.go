@@ -35,8 +35,11 @@ type voxMode struct {
 	bpm    float64     // that it was made for
 	sent   *groove.Vox // the player has it
 	noted  bool        // it has been heard to begin
-	recent []string    // lines
+	off    []string    // folders that are not used, by name
+	recent []string    // lines that have been spoken
+	said   []string    // the same once the one that is ready has been
 	last   groove.VoxEffect
+	tried  *groove.Gesture // nothing fits before its Drop
 	button *widget.Button
 	drop   *widget.Button
 	label  *widget.Label
@@ -46,6 +49,8 @@ const (
 	voxMedium  = 1
 	voxPrepare = 16. // bars before it is due
 	voxWait    = 4 * groove.GesturePhrase
+	voxFolders = "Vocal folders"
+	voxLoose   = "." // stands for files that are in no folder
 )
 
 func (u *UI) voxRow() fyne.CanvasObject {
@@ -59,11 +64,16 @@ func (u *UI) voxRow() fyne.CanvasObject {
 		u.saveJamSettings()
 	}
 	v.drop = widget.NewButton("Drop one", u.dropVocal)
-	help := u.helpButton("Drops a spoken line over the music now and then, with a different effect each time: a dub echo, a radio voice, slower and deeper, far away in a big room, its first sound chopped and repeated, or a swell that runs into it.\n\nPut short WAVs, up to 12 seconds, in " + tidyHome(config.VocalsDir) + " or a folder inside it. New ones join in while it plays. The start of a file's name is taken as the line, so several takes of one line can sit side by side. A line does not come back until half of the others have been heard.\n\nAuto works while Jam is on. It leaves two to four minutes between lines; ×2 to ×4 makes them more frequent. A line leads up to one of Jam's changes or begins with it. If Auto Conductor is on, it waits a while for a breakdown and speaks there, or just before the Drop.\n\nThe volume is set against the groove that is playing. Mixes do not cut a line off. Lines are heard live, in Grab and in a recorded set, but not in Keep last or an exported WAV.\n\nDrop one says a line at the next bar, with Jam off too.")
+	folders := widget.NewButton("Folders…", u.showVoxFolders)
+	help := u.helpButton("Drops a spoken line over the music now and then, with a different effect each time: a dub echo, a radio voice, slower and deeper, far away in a big room, its first sound chopped and repeated, or a swell that runs into it.\n\nA short line does not just come and go. At a change it is answered two bars later from further away, and once more, fainter still. Before a Drop it comes closer: far off, nearer, then right in front. Now and then one is said only once. A long line with pauses is said sentence by sentence, each on a downbeat.\n\nPut WAVs, up to 30 seconds, in " + tidyHome(config.VocalsDir) + ", in folders if you like. Folders… chooses which to use, and each gets an equal turn. New files join in while it plays. The start of a file's name is taken as the line, so several takes of one line can sit side by side. A line does not come back until half of the others in its folder have been heard.\n\nAuto works while Jam is on. It leaves two to four minutes between lines; ×2 to ×4 makes them more frequent. A line leads up to one of Jam's changes or begins with it. If Auto Conductor is on, it waits a while for a breakdown and speaks there.\n\nThe volume is set against the groove that is playing. Mixes do not cut a line off. Lines are heard live, in Grab and in a recorded set, but not in Keep last or an exported WAV.\n\nDrop one says a line at the next bar, with Jam off too.")
 	v.label = widget.NewLabel("")
 	v.label.Truncation = fyne.TextTruncateEllipsis
 	u.drawVox()
-	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Vocals"), v.button, u.paceSelect(&v.pace, func() { v.next = 0 }), level, v.drop), help, v.label)
+	// Two rows: in one, this would be wider than the Jam panel beside it, and the
+	// window could not be made as narrow as before.
+	return container.NewVBox(
+		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Vocals"), v.button, u.paceSelect(&v.pace, func() { v.next = 0 }), level), help, v.drop),
+		container.NewBorder(nil, nil, folders, nil, v.label))
 }
 
 // drawVox says what is being spoken, or when the next line may come.
@@ -150,7 +160,10 @@ func (u *UI) voxTick() {
 	case v.next == 0 || v.next > clock+400: // the first comes sooner
 		v.next = math.Floor(clock) + math.Ceil((gap(0)/2)/groove.GesturePhrase)*groove.GesturePhrase
 	}
-	if v.ready != nil && math.Abs(u.tempo()-v.bpm) > .5 {
+	if v.ready != nil && math.Abs(u.tempo()-v.bpm) > .05 { // the last of a verse would be late
+		v.ready = nil
+	}
+	if v.ready != nil && !v.want && !u.voxSuits(v.ready, clock) {
 		v.ready = nil
 	}
 	if v.ready == nil {
@@ -171,6 +184,7 @@ func (u *UI) voxTick() {
 		return
 	}
 	v.sent, v.ready, v.want, v.noted = v.ready.At(start), nil, false, false
+	v.recent, v.last = v.said, v.sent.Effect
 	u.player.SetVox(v.sent)
 }
 
@@ -196,15 +210,19 @@ func (u *UI) voxSpot(clock float64) float64 {
 	if end < due {
 		return 0
 	}
+	if a.gesture != nil && !voxFits(v.ready, end-clock) { // after the Drop, then
+		return 0
+	}
 	words := math.Ceil(v.ready.Voice*4) / 4
 	start := end
 	switch t := u.touch.run; {
 	case t != nil && t.End == end && (t.Kind == groove.Gap || t.Kind == groove.EchoOut) && words <= .5:
 		start = end - .25 // into the silence
-	case v.pickup:
+	case a.gesture != nil && v.ready.Shape == groove.VoxVerse:
+		start = end - math.Ceil(words)
+	case v.ready.Shape == groove.VoxVerse: // begins with the change
+	case v.pickup || a.gesture != nil:
 		start = end - words
-	case a.gesture != nil:
-		start = end - max(2, math.Ceil(words))
 	}
 	if start-v.ready.Lead < clock+jamLead/2 { // too late for this one
 		return 0
@@ -212,15 +230,36 @@ func (u *UI) voxSpot(clock float64) float64 {
 	return start
 }
 
+// voxSuits reports whether a line that is ready has the right shape for what is
+// going on. One that comes closer is for a Drop, with room to arrive; one that
+// is answered would run into it.
+func (u *UI) voxSuits(ready *groove.Vox, clock float64) bool {
+	g := u.auto.gesture
+	if g == nil {
+		return ready.Shape != groove.VoxApproach
+	}
+	return u.vox.tried == g || voxFits(ready, u.auto.drop-clock)
+}
+
+func voxFits(v *groove.Vox, room float64) bool {
+	return v.Shape != groove.VoxRecede && v.Lead+v.Voice <= room
+}
+
 // makeVox loads a line and renders it with an effect.
 func (u *UI) makeVox() {
 	v := &u.vox
 	v.busy = true
+	room := 0.
+	if u.auto.gesture != nil && !v.want {
+		room = max(.01, u.auto.drop-u.player.BarClock()-.5)
+	}
+	gesture := u.auto.gesture
+	off := slices.Clone(v.off)
 	project := u.session.Project.Clone()
 	project.BPM = u.tempo()
 	recent, last, level, r := slices.Clone(v.recent), v.last, v.level, newRand()
 	fileWork(func() {
-		vox, heard, err := loadVox(r, config.VocalsDir, recent, last, project, groove.VoxLevels[level])
+		vox, heard, err := loadVox(r, config.VocalsDir, off, recent, last, project, groove.VoxLevels[level], room)
 		fyne.Do(func() {
 			v.busy = false
 			if err != nil {
@@ -233,43 +272,65 @@ func (u *UI) makeVox() {
 				}
 				return
 			}
-			v.recent, v.last = heard, vox.Effect
-			if level != v.level { // it was changed meanwhile
+			if level != v.level || !slices.Equal(off, v.off) { // changed meanwhile
 				return
 			}
-			v.ready, v.bpm, v.pickup = vox, project.BPM, r.IntN(5) < 3
+			v.ready, v.said, v.bpm, v.pickup = vox, heard, project.BPM, r.IntN(5) < 3
+			if room > 0 && !voxFits(vox, room) {
+				v.tried = gesture
+			}
 		})
 	})
 }
 
 // loadVox makes one of the lines in a folder ready. It passes over a few files
-// that cannot be used.
-func loadVox(r *rand.Rand, dir string, recent []string, last groove.VoxEffect, p groove.Project, level float64) (*groove.Vox, []string, error) {
-	files, err := voxFiles(dir)
+// that cannot be used. If there is a Drop to come, room is the bars until then.
+func loadVox(r *rand.Rand, dir string, off, recent []string, last groove.VoxEffect, p groove.Project, level, room float64) (*groove.Vox, []string, error) {
+	folders, err := voxPools(dir)
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(files) == 0 {
+	if len(folders) == 0 {
 		_ = os.MkdirAll(dir, 0o755) // so that it can be found
-		return nil, nil, fmt.Errorf("put some short spoken WAVs in %s", tidyHome(dir))
+		return nil, nil, fmt.Errorf("put some spoken WAVs in %s", tidyHome(dir))
+	}
+	pools := [][]string{}
+	for _, f := range folders {
+		if !slices.Contains(off, f.name) {
+			pools = append(pools, f.files)
+		}
+	}
+	if len(pools) == 0 {
+		return nil, nil, errors.New("every folder is switched off. Tick one in Folders…")
 	}
 	loudness := groove.GrooveLoudness(p) + level
-	for range 5 {
-		var file string
-		file, recent = groove.PickVox(r, files, recent)
-		var vox *groove.Vox
-		if vox, err = readVox(r, file, last, p.BPM, loudness); err == nil {
-			return vox, recent, nil
-		}
-		err = fmt.Errorf("%s: %w", filepath.Base(file), err)
-		if files = slices.DeleteFunc(files, func(f string) bool { return f == file }); len(files) == 0 {
+	var fallback *groove.Vox // too long for the room there is
+	var heard []string
+	for range 6 {
+		file, said := groove.PickVox(r, pools, recent)
+		if file == "" {
 			break
 		}
+		vox, e := readVox(r, file, last, p.BPM, loudness, room)
+		if e == nil && (room == 0 || vox.Lead+vox.Voice <= room) {
+			return vox, said, nil
+		}
+		if e == nil {
+			fallback, heard = vox, said
+		} else {
+			err = fmt.Errorf("%s: %w", filepath.Base(file), e)
+		}
+		for i := range pools {
+			pools[i] = slices.DeleteFunc(pools[i], func(f string) bool { return f == file })
+		}
+	}
+	if fallback != nil {
+		return fallback, heard, nil
 	}
 	return nil, nil, err
 }
 
-func readVox(r *rand.Rand, file string, last groove.VoxEffect, bpm, loudness float64) (*groove.Vox, error) {
+func readVox(r *rand.Rand, file string, last groove.VoxEffect, bpm, loudness, room float64) (*groove.Vox, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
@@ -279,35 +340,115 @@ func readVox(r *rand.Rand, file string, last groove.VoxEffect, bpm, loudness flo
 		return nil, err
 	}
 	effect := groove.PickVoxEffect(r, last, float64(s.Frames())/float64(s.Rate()))
-	return groove.NewVox(groove.VoxLine(file), s, effect, bpm, loudness)
+	shape := groove.VoxRecede
+	switch {
+	case room > 0:
+		shape = groove.VoxApproach
+	case r.IntN(4) == 0:
+		shape = groove.VoxOnce
+	}
+	line := groove.VoxLine(file)
+	vox, err := groove.NewVox(line, s, effect, shape, bpm, loudness)
+	if err == nil && vox.Shape == groove.VoxApproach && vox.Lead+vox.Voice > room {
+		return groove.NewVox(line, s, effect, groove.VoxOnce, bpm, loudness)
+	}
+	return vox, err
 }
 
-// voxFiles lists the WAVs in a folder and in the folders inside it.
-func voxFiles(dir string) (files []string, err error) {
-	var read func(dir string, inside bool) error
-	read = func(dir string, inside bool) error {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return err
+// voxPool is a folder of lines, with whatever is in the folders inside it.
+type voxPool struct {
+	name  string // or voxLoose
+	files []string
+}
+
+// voxPools lists the WAVs in a folder, by the folders in it. Those without any
+// are left out.
+func voxPools(dir string) (pools []voxPool, err error) {
+	var read func(dir string, depth int) (files []string)
+	read = func(dir string, depth int) (files []string) {
+		entries, e := os.ReadDir(dir)
+		if e != nil && depth == 0 && !errors.Is(e, fs.ErrNotExist) {
+			err = e
 		}
-		for _, e := range entries {
-			path := filepath.Join(dir, e.Name())
+		for _, entry := range entries {
+			path := filepath.Join(dir, entry.Name())
 			switch {
-			case strings.HasPrefix(e.Name(), "."):
-			case e.IsDir():
-				if !inside {
-					_ = read(path, true) // one that cannot be read is passed over
+			case strings.HasPrefix(entry.Name(), "."):
+			case entry.IsDir() && depth == 0:
+				if inside := read(path, 1); len(inside) > 0 {
+					pools = append(pools, voxPool{entry.Name(), inside})
+				}
+			case entry.IsDir():
+				if depth < 3 {
+					files = append(files, read(path, depth+1)...)
 				}
 			case strings.EqualFold(filepath.Ext(path), ".wav"):
-				if info, err := e.Info(); err == nil && info.Size() <= groove.MaxSampleBytes {
+				if info, e := entry.Info(); e == nil && info.Size() <= groove.MaxSampleBytes {
 					files = append(files, path)
 				}
 			}
 		}
-		return nil
+		return files
 	}
-	if err := read(dir, false); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+	if loose := read(dir, 0); len(loose) > 0 {
+		pools = append(pools, voxPool{voxLoose, loose})
 	}
-	return files, nil
+	return pools, err
+}
+
+// showVoxFolders opens a panel with a tick for each folder.
+func (u *UI) showVoxFolders() {
+	d, fresh := u.openDrawer(voxFolders, nil)
+	if fresh {
+		d.SetContent(container.NewVBox(widget.NewLabel("Reading…")))
+	}
+	fileWork(func() {
+		pools, err := voxPools(config.VocalsDir)
+		if len(pools) == 0 && err == nil {
+			err = os.MkdirAll(config.VocalsDir, 0o755)
+		}
+		fyne.Do(func() {
+			if u.activeDrawer == d {
+				u.fillVoxFolders(d, pools, err)
+			}
+		})
+	})
+}
+
+func (u *UI) fillVoxFolders(d *drawer, pools []voxPool, err error) {
+	v := &u.vox
+	where := widget.NewLabel("Folders in " + tidyHome(config.VocalsDir) + ". Lines come from those that are ticked, and each gets an equal turn.")
+	where.Wrapping = fyne.TextWrapWord
+	list := container.NewVBox(where)
+	if err != nil {
+		where.SetText("The folder could not be read: " + err.Error())
+	} else if len(pools) == 0 {
+		where.SetText("Put some spoken WAVs in " + tidyHome(config.VocalsDir) + ", or in folders there, then press Look again.")
+	}
+	for _, p := range pools {
+		lines := map[string]bool{}
+		for _, f := range p.files {
+			lines[groove.VoxLine(f)] = true
+		}
+		name := p.name
+		if name == voxLoose {
+			name = "In no folder"
+		}
+		check := widget.NewCheck(name, nil)
+		check.SetChecked(!slices.Contains(v.off, p.name))
+		check.OnChanged = func(on bool) {
+			v.off = slices.DeleteFunc(slices.Clone(v.off), func(s string) bool { return s == p.name })
+			if !on {
+				v.off = append(v.off, p.name)
+			}
+			v.ready = nil
+			u.saveJamSettings()
+			u.window.Canvas().Unfocus()
+		}
+		count := widget.NewLabel(fmt.Sprintf("%d line%s · %d file%s", len(lines), plural(len(lines)), len(p.files), plural(len(p.files))))
+		count.Importance = widget.LowImportance
+		list.Add(container.NewBorder(nil, nil, check, count))
+	}
+	list.Add(container.NewHBox(widget.NewButton("Look again", u.showVoxFolders)))
+	d.SetContent(container.NewVScroll(list))
 }

@@ -223,10 +223,17 @@ operations belong in either render loop. Test alignment with
   finished buffer, off the audio thread, so an effect may do anything. Render
   adds it after the live bus and before Grab. `Vox.Lead` is what comes before
   the first word, such as a swell. A new effect needs an entry in
-  `VoxEffectNames`, `NewVox` and the weights in `PickVoxEffect`.
+  `VoxEffectNames`, `voxPart.render` and the weights in `PickVoxEffect`.
+- A `VoxShape` is how a line comes and goes: `NewVox` lays out one or more
+  `voxPart`s, each with its own effect and level, and mixes them. A line with
+  pauses of `voxPause` or more is always a `VoxVerse`, whatever was asked for.
+  `Vox.Start` is where the line is nearest, so a `VoxApproach` has a long `Lead`.
 - `desktop/vox.go` decides when. `voxTick` makes a line ready up to 16 bars
   ahead and settles its place, with `voxSpot`, a bar ahead. It reads
-  `config.VocalsDir` anew for every line.
+  `config.VocalsDir` anew for every line. `voxSuits` throws a ready line away if
+  its shape does not suit the moment, such as a breakdown that has begun since.
+  Folders are remembered as switched off (`vocal_folders_off` in `jam.json`), so
+  new ones join in.
 - `groove/set_recorder.go` records a set. Render copies its finished output,
   after the master, into a `setRing` and drops the block if the ring is full; it
   never waits. A goroutine writes the file, brings its header up to date every
@@ -311,7 +318,7 @@ once politely and once with `kill -9`. Both files must be playable. It takes
 half a minute.
 
 `vocals-smoke.sh` drops made-up lines while it records a set, and looks for them
-in its track list.
+in its track list. It also unticks a folder and checks that its lines stop.
 
 `holdfx-smoke.sh` holds a pad by mouse and by key: at first, after a menu and
 after faders, and with Groove history open. Fyne gives the keyboard to whatever

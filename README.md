@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.86
+Version: 3.0.0-alpha.87
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -562,13 +562,22 @@ Perform counts down to the moment everything comes back.
 
 ### Drop in vocals
 
-Gruvbox can speak a line over the music now and then. Put short WAVs, up to 12
-seconds each, in `~/Music/gruvbox/samples/vox`, then turn on **Auto** beside
-**Vocals** in Perform. It works while Jam is on.
+Gruvbox can speak a line over the music now and then. Put WAVs, up to 30 seconds
+each, in `~/Music/gruvbox/samples/vox`, then turn on **Auto** beside **Vocals**
+in Perform. It works while Jam is on.
 
 Each line gets a different treatment from the one before: nearly dry, a dub
 echo in time, a thin radio voice, slower and deeper, far away in a big room, its
 first sound chopped and repeated, or a swell that runs into the first word.
+
+Lines also come and go with the music:
+
+- Something swells into a line, and its last word echoes away in time.
+- At a change, a short line is usually answered two bars later from further away,
+  then once more, fainter still.
+- Before a Drop it comes closer: far off, then nearer, then right in front.
+- A longer line with pauses is spoken a sentence at a time, and each sentence
+  starts on a downbeat.
 
 - A line comes every two to four minutes. The menu beside Auto makes them up to
   four times as frequent.
@@ -577,12 +586,16 @@ first sound chopped and repeated, or a swell that runs into the first word.
   up to the change of bass.
 - **soft**, **medium** and **loud** set the volume, measured against the groove
   that is playing.
+- **Folders…** lists the folders inside `vox`. Lines come from those you tick.
+  Each folder gets an equal turn, however many files it has, and a new one is
+  ticked to begin with.
 - **Drop one** says a line at the next bar, with Jam off too.
 
-Short, flat and slow lines work best, recorded without reverb. New files join in
-while it plays, and folders inside `vox` are used too. A line is not repeated
-until half of the others have been heard. Takes of one line count as the same if
-only the end of the name differs, as in `stay under 1.wav` and `stay under 2.wav`.
+Flat and slow lines work best, recorded without reverb. In a long one, leave a
+pause of about half a second or more between sentences. New files join in while
+it plays. A line is not repeated until half of the others in its folder have been
+heard. Takes of one line count as the same if only the end of the name differs,
+as in `stay under 1.wav` and `stay under 2.wav`.
 
 You hear vocals live, in Grab bars and in a recorded set, whose track list names
 each one. They are not in Keep last or an exported WAV.
@@ -706,6 +719,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.87** makes [vocals](#drop-in-vocals) quieter and part of the music:
+short lines are answered or come closer, long ones are spoken in time, and you
+can choose which folders they come from.
 
 **3.0.0-alpha.84** can [drop in vocals](#drop-in-vocals): put spoken lines in a
 folder and Jam says one now and then, with a different effect each time.

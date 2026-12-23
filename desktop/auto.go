@@ -288,22 +288,23 @@ func (u *UI) autoConductorHint(active, queued groove.ConductorFrame) string {
 // jamSettings is jam.json, beside the favourites: how Jam was last set up.
 // Jam itself always starts switched off.
 type jamSettings struct {
-	Every         int    `json:"every_bars"`
-	Amount        string `json:"amount"`
-	AutoMacros    bool   `json:"auto_macros"`
-	AutoConductor bool   `json:"auto_conductor"`
-	MacroPace     int    `json:"auto_macros_pace,omitempty"` // 0 = 1, from before alpha.77
-	ConductorPace int    `json:"auto_conductor_pace,omitempty"`
-	AutoTouches   bool   `json:"auto_touches,omitempty"`
-	TouchPace     int    `json:"auto_touches_pace,omitempty"`
-	AutoVocals    bool   `json:"auto_vocals,omitempty"`
-	VocalPace     int    `json:"auto_vocals_pace,omitempty"`
-	VocalLevel    string `json:"vocals_level,omitempty"` // "" = medium
-	StillMacros   []int  `json:"still_macros,omitempty"`
-	ThemeEvery    int    `json:"theme_every_changes,omitempty"` // 0 = never
-	MixFrom       string `json:"mix_from,omitempty"`            // "" = off
-	MixEvery      int    `json:"mix_every_bars,omitempty"`
-	MixAnyStyle   bool   `json:"mix_any_style,omitempty"`
+	Every         int      `json:"every_bars"`
+	Amount        string   `json:"amount"`
+	AutoMacros    bool     `json:"auto_macros"`
+	AutoConductor bool     `json:"auto_conductor"`
+	MacroPace     int      `json:"auto_macros_pace,omitempty"` // 0 = 1, from before alpha.77
+	ConductorPace int      `json:"auto_conductor_pace,omitempty"`
+	AutoTouches   bool     `json:"auto_touches,omitempty"`
+	TouchPace     int      `json:"auto_touches_pace,omitempty"`
+	AutoVocals    bool     `json:"auto_vocals,omitempty"`
+	VocalPace     int      `json:"auto_vocals_pace,omitempty"`
+	VocalLevel    string   `json:"vocals_volume,omitempty"` // "" = medium; "vocals_level", in alpha.84 to 86, was 4 LU louder
+	VocalsOff     []string `json:"vocal_folders_off,omitempty"`
+	StillMacros   []int    `json:"still_macros,omitempty"`
+	ThemeEvery    int      `json:"theme_every_changes,omitempty"` // 0 = never
+	MixFrom       string   `json:"mix_from,omitempty"`            // "" = off
+	MixEvery      int      `json:"mix_every_bars,omitempty"`
+	MixAnyStyle   bool     `json:"mix_any_style,omitempty"`
 }
 
 func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.json") }
@@ -343,6 +344,7 @@ func (u *UI) loadJamSettings() {
 	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
 	u.touch.on, u.touch.pace = s.AutoTouches, max(1, min(groove.AutoPaces, s.TouchPace))
 	u.vox.on, u.vox.pace = s.AutoVocals, max(1, min(groove.AutoPaces, s.VocalPace))
+	u.vox.off = s.VocalsOff
 	if i := slices.Index(groove.VoxLevelNames, s.VocalLevel); i >= 0 {
 		u.vox.level = i
 	}
@@ -358,7 +360,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
 	if u.vox.level != voxMedium {
 		s.VocalLevel = groove.VoxLevelNames[u.vox.level]
 	}

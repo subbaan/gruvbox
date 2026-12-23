@@ -29,9 +29,10 @@ for _ in {1..50}; do [[ -S "$data/run/pulse.sock" ]] && break; sleep .1; done
 
 python3 - "$HOME/Music/gruvbox/samples/vox" <<'PY'
 import array, math, os, sys, wave
-os.makedirs(sys.argv[1])
-for n, line in enumerate(["one", "two-words", "three", "four"]):
-    with wave.open(f"{sys.argv[1]}/vox_test_{line}_man_a_{n}.wav", "w") as w:
+for n, line in enumerate(["deadpan/one", "deadpan/two-words", "deadpan/three", "long/slow", "long/calm"]):
+    folder, line = line.split("/")
+    os.makedirs(f"{sys.argv[1]}/{folder}", exist_ok=True)
+    with wave.open(f"{sys.argv[1]}/{folder}/vox_test_{line}_man_a_{n}.wav", "w") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(array.array("h", (int(9000 * math.sin(i / 40) * math.sin(i / 900)) for i in range(30000))).tobytes())
 PY
@@ -65,18 +66,36 @@ said() { grep -c 'Vocal · ' "$list" 2>/dev/null || true; }
 # The row is 38 lower when there are two rows of mute pads. What is there
 # otherwise does nothing.
 row() { click "$1" 776; click "$1" 814; }
-row 970 # Drop one
-sleep 5
+# Drop one waits for the next bar, and on a busy machine for the line to be made.
+drop() {
+    local before since=$SECONDS
+    before="$(said)"
+    row 970
+    until [[ "$(said)" -gt "$before" ]]; do
+        ((SECONDS - since < 20)) || fail "$1 was not heard"
+        sleep .2
+    done
+    echo "$1: heard within $((SECONDS - since + 1)) s"
+}
+drop "the first"
 import -window "$window" "$out/vocals-drop.png"
-by_hand="$(said)"
-[[ "$by_hand" -ge 1 ]] || fail "Drop one was not heard"
 row 741 # Auto
 xdotool key j
 sleep 1
 import -window "$window" "$out/vocals-auto.png"
-row 970
-sleep 5
-[[ "$(said)" -gt "$by_hand" ]] || fail "the second was not heard"
+drop "the second"
+click 700 814 # Folders…, a row further down
+click 700 852
+sleep 1
+import -window "$window" "$out/vocals-folders.png"
+click 941 184 # deadpan, the first of the two
+sleep .5
+import -window "$window" "$out/vocals-unticked.png"
+click 1292 87 # close the panel
+sleep 1.5
+before="$(said)"
+for n in 1 2 3; do drop "long $n"; done
+grep 'Vocal · ' "$list" | tail -n +$((before + 1)) | grep -qv 'slow\|calm' && fail "a line came from a folder that was switched off"
 kill -TERM "$gui_pid"
 wait "$gui_pid" 2>/dev/null || true
 gui_pid=""

@@ -426,7 +426,7 @@ func (u *UI) creepTick() {
 	if m.creep == 0 {
 		m.creep = nextGroup(clock, creepBars)
 	}
-	if clock < m.creep-jamLead {
+	if clock < m.creep-jamLead || u.vox.sent != nil { // a line keeps the tempo it was made for
 		return
 	}
 	m.creep = nextGroup(clock, creepBars)

@@ -218,4 +218,10 @@ restores it as an undoable edit.
   - Levels are against `GrooveLoudness`, which is -26 to -22 LUFS in 12 random grooves: soft -8 LU, medium -4, loud 0. Chosen by reasoning, not by ear. If medium is wrong, change `VoxLevels`.
   - `effects.Reverb` damping shortens the whole tail and does not darken it, hence `voxRoom`.
   - Jam makes no changes during a mix, so lines there lead up to `MixSwap`.
+- **2026-12-23 (alpha.87)** The user on the vocals: "a bit loud on anything other than soft", and so short that they "come from nowhere and are gone". They now sort takes into folders: `deadpan` (150 short) and `long` (20 lines of 6 to 11 seconds, two to five sentences each).
+  - Levels are now -12, -8 and -5 LU, so medium is the old soft. The key in `jam.json` is new (`vocals_volume`), so an old setting does not end up quieter than the user chose.
+  - What makes a random line belong is repetition and preparation, not the words: `VoxRecede` after a change, `VoxApproach` before a Drop, `VoxVerse` for lines with pauses. One in four short lines at a change is still said once.
+  - Folders get equal turns. By file count, `long` would be heard once in nine.
+  - Five of the 150 short takes have a real pause and become verses of two bars.
+  - Not heard by the user yet: answer levels (-4 and -8 LU), and whether every short line should be answered this often.
 - **Next:** hear what the user thinks of the touches and the vocals, then step 4 of the DJ plan, varied mixes.

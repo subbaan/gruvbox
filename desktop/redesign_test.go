@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+	"github.com/subbaan/gruvbox/config"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 )
@@ -291,6 +292,20 @@ func TestScreenshots(t *testing.T) {
 	}
 	u.layoutPerformance()
 	shot("mix")
+	was := config.VocalsDir
+	config.VocalsDir = filepath.Join(t.TempDir(), "vox")
+	defer func() { config.VocalsDir = was }()
+	for i, name := range []string{"deadpan", "deadpan/more", "long"} {
+		if err := os.MkdirAll(filepath.Join(config.VocalsDir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		saveLine(t, filepath.Join(config.VocalsDir, name, fmt.Sprintf("line %d.wav", i)), .3)
+	}
+	u.vox.off = []string{"long"}
+	u.showVoxFolders()
+	u.layoutPerformance()
+	shot("vocal-folders")
+	u.activeDrawer.Close()
 	u.window.Resize(fyne.NewSize(1320, 780))
 	u.setJam(false)
 	u.togglePlay()

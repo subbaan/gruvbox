@@ -49,7 +49,7 @@ func TestVoxEffects(t *testing.T) {
 	const bpm, loudness = 125., -17.
 	s := madeUpLine(t, 1.2, .3)
 	for e := range VoxEffect(len(VoxEffectNames)) {
-		v, err := NewVox("a line", s, e, bpm, loudness)
+		v, err := NewVox("a line", s, e, VoxOnce, bpm, loudness)
 		if err != nil {
 			t.Fatal(VoxEffectNames[e], err)
 		}
@@ -73,20 +73,20 @@ func TestVoxEffects(t *testing.T) {
 			t.Errorf("%s: begins at %v, ends at %v", VoxEffectNames[e], first, last)
 		}
 		// The first word is where it is said to be: there is far more after it.
-		if v.lead > 0 && (v.Lead <= 0 || v.Lead > .5) || v.lead == 0 && v.Lead != 0 {
+		if v.Lead != map[bool]float64{true: .25, false: .5}[e == VoxChop] {
 			t.Errorf("%s: lead %v", VoxEffectNames[e], v.Lead)
 		}
 		t.Logf("%-9s lead %.2f, words %.2f, rings out after %.2f bars, largest step %.2f", VoxEffectNames[e], v.Lead, v.Voice, v.Bars, biggest)
 	}
-	for _, bad := range []*Sample{nil, madeUpLine(t, 13, 0), madeUpLine(t, 0, .5)} {
-		if _, err := NewVox("", bad, VoxDub, bpm, loudness); err == nil {
+	for _, bad := range []*Sample{nil, madeUpLine(t, 31, 0), madeUpLine(t, 0, .5)} {
+		if _, err := NewVox("", bad, VoxDub, VoxOnce, bpm, loudness); err == nil {
 			t.Error("should be refused")
 		}
 	}
 }
 
 func TestVoxLandsOnItsBar(t *testing.T) {
-	v, err := NewVox("a line", madeUpLine(t, .8, .1), VoxChop, 125, -17)
+	v, err := NewVox("a line", madeUpLine(t, .8, .1), VoxChop, VoxOnce, 125, -17)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestVoxLandsOnItsBar(t *testing.T) {
 }
 
 func TestVoxLetsGo(t *testing.T) {
-	v, err := NewVox("a line", madeUpLine(t, 1, 0), VoxClose, 125, -17)
+	v, err := NewVox("a line", madeUpLine(t, 1, 0), VoxClose, VoxOnce, 125, -17)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestVoxLetsGo(t *testing.T) {
 		}
 	}
 	run(1)
-	p.SetVox(v.At(.1))
+	p.SetVox(v.At(.6))
 	if run(1); p.Speaking() != nil {
 		t.Fatal("too soon")
 	}
@@ -144,12 +144,12 @@ func TestVoxLetsGo(t *testing.T) {
 	if run(20); p.Speaking() != nil || p.vox.now.vox != nil {
 		t.Fatal("still speaking after Stop")
 	}
-	p.SetVox(v.At(.1))
+	p.SetVox(v.At(.6))
 	p.SetPlaying(true)
 	if run(60); p.Speaking() != nil {
 		t.Fatal("a line from before Play was heard after it")
 	}
-	soon := v.At(p.bar() + .1)
+	soon := v.At(p.bar() + v.Lead + .1)
 	p.SetVox(soon)
 	run(1) // Render has it, but it has not begun
 	if p.voxNext != soon {
@@ -166,7 +166,7 @@ func TestVoxLetsGo(t *testing.T) {
 	if run(400); p.vox.last.vox != nil {
 		t.Fatal("the line before it was not let go")
 	}
-	p.SetVox(v.At(p.bar() + .01))
+	p.SetVox(v.At(p.bar() + v.Lead + .01))
 	if n := testing.AllocsPerRun(300, func() { p.Render(block) }); n != 0 {
 		t.Fatalf("%v allocations", n)
 	}
@@ -195,29 +195,49 @@ func TestVoxLines(t *testing.T) {
 	var recent, said []string
 	for range 400 {
 		var file string
-		file, recent = PickVox(r, files, recent)
+		file, recent = PickVox(r, [][]string{files}, recent)
 		line := VoxLine(file)
 		if slices.Contains(said[max(0, len(said)-4):], line) {
 			t.Fatalf("%q again after %q", line, said[max(0, len(said)-4):])
 		}
 		said = append(said, line)
 	}
-	if len(recent) > 5 {
+	// A folder with few lines gets as many turns as one with many, and what is
+	// said from one does not make the other forget.
+	few := []string{"vox_x_red_man_a_1.wav", "vox_x_green_man_a_1.wav", "vox_x_blue_man_a_1.wav", "vox_x_grey_man_a_1.wav"}
+	turns, last := 0, map[bool][]string{}
+	for range 1000 {
+		var file string
+		file, recent = PickVox(r, [][]string{files, few}, recent)
+		line, small := VoxLine(file), slices.Contains(few, file)
+		if small {
+			turns++
+		}
+		n := map[bool]int{true: 2, false: 4}[small]
+		if said := last[small]; slices.Contains(said[max(0, len(said)-n):], line) {
+			t.Fatalf("%q again after %q", line, said[max(0, len(said)-n):])
+		}
+		last[small] = append(last[small], line)
+	}
+	if turns < 430 || turns > 570 {
+		t.Fatalf("the small folder had %d turns of 1000", turns)
+	}
+	if len(recent) > voxRemember+1 {
 		t.Fatalf("remembers %d", len(recent))
 	}
-	if file, _ := PickVox(r, files[:1], []string{"one"}); file != files[0] {
+	if file, _ := PickVox(r, [][]string{nil, files[:1]}, []string{"one"}); file != files[0] {
 		t.Fatal("a single line should play")
 	}
 	if file, _ := PickVox(r, nil, recent); file != "" {
 		t.Fatal(file)
 	}
-	last, seen := VoxClose, map[VoxEffect]bool{}
+	was, seen := VoxClose, map[VoxEffect]bool{}
 	for range 300 {
-		e := PickVoxEffect(r, last, 1)
-		if e == last {
+		e := PickVoxEffect(r, was, 1)
+		if e == was {
 			t.Fatal("the same effect twice running")
 		}
-		last, seen[e] = e, true
+		was, seen[e] = e, true
 	}
 	if len(seen) != len(VoxEffectNames) {
 		t.Fatalf("only %d effects", len(seen))
@@ -232,6 +252,8 @@ func TestVoxOnRealLines(t *testing.T) {
 		t.Skip("set GRUVBOX_VOX to a folder of WAVs")
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.wav"))
+	inside, _ := filepath.Glob(filepath.Join(dir, "*", "*.wav"))
+	files = append(files, inside...)
 	if len(files) == 0 {
 		t.Fatal("no WAVs")
 	}
@@ -252,12 +274,12 @@ func TestVoxOnRealLines(t *testing.T) {
 			return
 		}
 		for e := range VoxEffect(len(VoxEffectNames)) {
-			v, err := NewVox(VoxLine(files[i]), s, e, 128, -15)
+			v, err := NewVox(VoxLine(files[i]), s, e, VoxOnce, 128, -24)
 			if err != nil {
 				t.Error(files[i], VoxEffectNames[e], err)
 				return
 			}
-			results[i] = append(results[i], result{-15 - loudestMoment(v.audio), v.Bars - v.Voice, v.Voice})
+			results[i] = append(results[i], result{-24 - loudestMoment(v.audio), v.Bars - v.Voice, v.Voice})
 		}
 	})
 	t.Logf("%d files, %d lines", len(files), len(lines))
@@ -281,4 +303,74 @@ func TestVoxOnRealLines(t *testing.T) {
 		loud = append(loud, math.Round(10*grooveLoudness(p))/10)
 	}
 	t.Log("grooves, LUFS:", loud)
+}
+
+// loudAt is the level in dB of a line from one bar to another, counted from its
+// first word.
+func loudAt(v *Vox, bpm, from, to float64) float64 {
+	frame := func(bar float64) int { return max(0, min(len(v.audio)/2, v.lead+int(bar*240*SampleRate/bpm))) }
+	return 20 * math.Log10(voxLoud(v.audio[frame(from)*2:frame(to)*2])+1e-9)
+}
+
+func TestVoxShapes(t *testing.T) {
+	const bpm = 125.
+	for seconds, away := range map[float64]float64{.5: 2, 1.5: 2, 3.6: 4} {
+		s := madeUpLine(t, seconds, 0)
+		words := seconds * bpm / 240
+		once, _ := NewVox("", s, VoxRadio, VoxOnce, bpm, -20)
+		recede, _ := NewVox("", s, VoxRadio, VoxRecede, bpm, -20)
+		approach, _ := NewVox("", s, VoxRadio, VoxApproach, bpm, -20)
+		if once == nil || recede == nil || approach == nil {
+			t.Fatal("no vocal")
+		}
+		if once.Lead != .5 || recede.Lead != .5 || approach.Lead != 2*away+.5 {
+			t.Errorf("%.1f s: leads %.2f, %.2f, %.2f", seconds, once.Lead, recede.Lead, approach.Lead)
+		}
+		for name, v := range map[string]*Vox{"once": once, "recede": recede, "approach": approach} {
+			if math.Abs(v.Voice-words) > .02 {
+				t.Errorf("%.1f s, %s: the words take %.2f bars, not %.2f", seconds, name, v.Voice, words)
+			}
+			// Something can be heard coming, and it is not cut off.
+			before, main := loudAt(v, bpm, -.12, -.02), loudAt(v, bpm, 0, words)
+			after, late := loudAt(v, bpm, words+.05, words+.3), loudAt(v, bpm, v.Bars-.02, v.Bars)
+			if before < main-34 || before > main-3 || after < main-34 || late > main-30 {
+				t.Errorf("%.1f s, %s: %.0f dB, then %.0f before it, %.0f after and %.0f at the end", seconds, name, main, before, after, late)
+			}
+		}
+		main := loudAt(recede, bpm, 0, words)
+		first, second := loudAt(recede, bpm, away, away+words)-main, loudAt(recede, bpm, 2*away, 2*away+words)-main
+		if first > -1.5 || first < -9 || second > first-2 || second < -16 {
+			t.Errorf("%.1f s: answers at %.1f and %.1f dB", seconds, first, second)
+		}
+		main = loudAt(approach, bpm, 0, words)
+		first, second = loudAt(approach, bpm, -2*away, -2*away+words)-main, loudAt(approach, bpm, -away, -away+words)-main
+		if second > -1.5 || second < -9 || first > second-2 || first < -16 {
+			t.Errorf("%.1f s: comes closer at %.1f and %.1f dB", seconds, first, second)
+		}
+	}
+}
+
+func TestVoxVerse(t *testing.T) {
+	const bpm = 125.
+	sentence := madeUpLine(t, 1.1, .4) // with .8 s between them
+	line := *sentence
+	line.data = slices.Concat(sentence.data, sentence.data, sentence.data)
+	for shape := range VoxShape(4) {
+		v, err := NewVox("", &line, VoxClose, shape, bpm, -20)
+		if err != nil || v.Shape != VoxVerse {
+			t.Fatal(v, err)
+		}
+		if words := 2 + 1.1*bpm/240; math.Abs(v.Voice-words) > .02 {
+			t.Errorf("the verse takes %.2f bars, not %.2f", v.Voice, words)
+		}
+		for _, bar := range []float64{0, 1, 2} {
+			if rise := loudAt(v, bpm, bar, bar+.1) - loudAt(v, bpm, bar-.1, bar-.01); rise < 6 {
+				t.Errorf("nothing begins at bar %.0f: %.1f dB", bar, rise)
+			}
+		}
+	}
+	// One short pause is no new sentence.
+	if n := len(voxSentences(voxVoice(madeUpLine(t, 2, .1), 1))); n != 1 {
+		t.Fatalf("%d sentences in one", n)
+	}
 }

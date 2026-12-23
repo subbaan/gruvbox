@@ -3,6 +3,19 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.87
+
+- **Vocals are quieter.** Medium is now what soft was, and soft and loud have
+  moved down with it. The setting starts at medium again.
+- **Short lines no longer come from nowhere and vanish.** Something swells into
+  each one and its last word echoes away. At a change, most are answered twice,
+  each time from further away. Before a Drop they come closer instead.
+- **Longer lines**, up to 30 seconds instead of 12. A line with pauses is spoken
+  a sentence at a time, each starting on a downbeat.
+- **Folders…** on the Vocals rows chooses which folders in `samples/vox` lines come
+  from. Each gets an equal turn, however many files are in it.
+- After a mix, the tempo waits for a line to finish before it moves on.
+
 ## 3.0.0-alpha.86
 
 - **☆ Keep saves the groove as you hear it**, with Jam's changes, the moving

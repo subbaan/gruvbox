@@ -31,25 +31,40 @@ const (
 
 var VoxEffectNames = []string{"close", "dub echo", "radio", "deep", "far away", "chopped", "swell"}
 
+// VoxShape is how a line comes and goes (alpha.87). One that is heard once and
+// is gone seems to come from nowhere; one that returns belongs to the music.
+type VoxShape int
+
 const (
-	voxLongest = 12.  // seconds; anything longer is no spoken line
-	voxTail    = 4.5  // seconds that an echo or reverb may ring on
-	voxRelease = 1764 // frames in which one is let go: 40 ms
-	voxLowCut  = 130  // Hz, to leave the lows to the kick and bass
+	VoxOnce     VoxShape = iota
+	VoxRecede            // two answers follow it, each fainter and further away
+	VoxApproach          // it is heard twice from far off first, for a Drop
+	VoxVerse             // a line with pauses: each sentence begins on a downbeat
 )
 
-// VoxLevels are in LU against the loudest moment of the groove.
-var VoxLevels = []float64{-8, -4, 0}
+const (
+	voxLongest = 30.  // seconds; anything longer is no spoken line
+	voxTail    = 5.   // seconds that an echo or reverb may ring on
+	voxRelease = 1764 // frames in which one is let go: 40 ms
+	voxLowCut  = 130  // Hz, to leave the lows to the kick and bass
+	voxPause   = .35  // seconds of quiet that part two sentences
+	voxAnswer  = 2    // bars between a line and its answer
+)
+
+// VoxLevels are in LU against the loudest moment of the groove. The user found
+// -8 right and -4 a bit loud.
+var VoxLevels = []float64{-12, -8, -5}
 var VoxLevelNames = []string{"soft", "medium", "loud"}
 
 // Vox is a line ready to play. It is never changed: At makes a copy.
 type Vox struct {
 	Line   string
 	Effect VoxEffect
-	Start  float64 // bar clock of its first word
-	Lead   float64 // bars of it that come before the first word
-	Voice  float64 // bars that its words take
-	Bars   float64 // from the first word until it has rung out
+	Shape  VoxShape
+	Start  float64 // bar clock of its first word, where it is nearest
+	Lead   float64 // bars of it that come before that
+	Voice  float64 // bars that its words take, without answers
+	Bars   float64 // from Start until it has rung out
 	audio  []float32
 	lead   int // frames
 }
@@ -60,11 +75,9 @@ func (v *Vox) At(bar float64) *Vox {
 	return &next
 }
 
-type voxUnit interface{ Process([]float32) }
-
-// NewVox renders a line with an effect, in time with a tempo and at a loudness
-// in LUFS before the master bus.
-func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*Vox, error) {
+// NewVox renders a line with an effect and a shape, in time with a tempo and at
+// a loudness in LUFS before the master bus. A line with pauses is always a verse.
+func NewVox(line string, s *Sample, effect VoxEffect, shape VoxShape, bpm, loudness float64) (*Vox, error) {
 	if s == nil || s.Frames() == 0 || bpm <= 0 {
 		return nil, fmt.Errorf("no vocal")
 	}
@@ -80,11 +93,148 @@ func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*V
 		return nil, fmt.Errorf("it is silent")
 	}
 	beat := int(60*SampleRate/bpm + .5)
+	bar := beat * 4
+	sentences := voxSentences(voice)
+	if len(sentences) > 1 {
+		shape = VoxVerse
+	} else if shape == VoxVerse {
+		shape = VoxOnce
+	}
+
+	var parts []voxPart
+	words, start := len(voice), 0 // frames of the words, and where they begin
+	// Answers keep their place in the bar, so they are whole bars away, and at
+	// least a beat after the words.
+	away := bar * voxAnswer * ((words+beat-1)/(bar*voxAnswer) + 1)
+	switch shape {
+	case VoxVerse:
+		at := 0
+		for i, sentence := range sentences {
+			parts = append(parts, voxPart{voice: sentence, at: at, effect: effect, swell: i == 0, throw: i == len(sentences)-1})
+			words = at + len(sentence)
+			at = (words + beat/2 + bar - 1) / bar * bar
+		}
+	case VoxRecede:
+		last := voxEnding(voice)
+		parts = []voxPart{{voice: voice, effect: effect, swell: true},
+			{voice: voice, at: away, effect: VoxFar, level: -4},
+			// The ending goes where it was in the whole line.
+			{voice: last, at: 2*away + len(voice) - len(last), effect: VoxFar, level: -8, throw: true}}
+	case VoxApproach:
+		start = 2 * away
+		parts = []voxPart{{voice: voice, effect: VoxFar, level: -8, swell: true},
+			{voice: voice, at: away, effect: VoxFar, level: -4},
+			{voice: voice, at: start, effect: effect, swell: true, throw: true}}
+	default:
+		parts = []voxPart{{voice: voice, effect: effect, swell: true, throw: true}}
+	}
+
+	lead, end := 0, 0
+	for i := range parts {
+		p := &parts[i]
+		p.render(beat)
+		loud := loudestMoment(p.audio)
+		if loud <= silentLoudness {
+			return nil, fmt.Errorf("it is silent")
+		}
+		p.gain = float32(math.Pow(10, (loudness+p.level-loud)/20))
+		lead = max(lead, p.lead-p.at)
+		end = max(end, p.at-p.lead+len(p.audio)/2)
+	}
+	audio := make([]float32, (lead+end)*2)
+	peak := float32(0)
+	for _, p := range parts {
+		from := (lead + p.at - p.lead) * 2
+		for i, x := range p.audio {
+			audio[from+i] += x * p.gain
+			peak = max(peak, audio[from+i], -audio[from+i])
+		}
+	}
+	if peak > .9 {
+		for i := range audio {
+			audio[i] *= .9 / peak
+		}
+	}
+	lead += start
+	bars := func(frames int) float64 { return float64(frames) / float64(bar) }
+	return &Vox{Line: line, Effect: effect, Shape: shape, Lead: bars(lead), Voice: bars(words), Bars: bars(len(audio)/2 - lead), audio: audio, lead: lead}, nil
+}
+
+// voxSentences parts a voice at its pauses. It leaves out the pauses.
+func voxSentences(voice []float32) (sentences [][]float32) {
+	const hop = SampleRate / 100
+	least := int(voxPause * 100)
+	from, quiet := 0, 0
+	for i := 0; i+hop <= len(voice); i += hop {
+		if voxLoud(voice[i:i+hop]) > .02 {
+			if quiet >= least && i-from > (quiet+20)*hop { // 200 ms of words at least
+				end := i - quiet*hop
+				sentences = append(sentences, voxTrim(voice, from, end))
+				from = i
+			}
+			quiet = 0
+		} else {
+			quiet++
+		}
+	}
+	return append(sentences, voxTrim(voice, from, len(voice)))
+}
+
+// voxTrim cuts a piece with 10 ms on both sides, faded.
+func voxTrim(voice []float32, from, to int) []float32 {
+	const margin = SampleRate / 100
+	piece := slices.Clone(voice[max(0, from-margin):min(len(voice), to+margin)])
+	for i := range min(margin, len(piece)/2) {
+		piece[i] *= float32(i) / margin
+		piece[len(piece)-1-i] *= float32(i) / margin
+	}
+	return piece
+}
+
+// voxEnding is the last word or two, if a gap shows where they begin, or else
+// all of it.
+func voxEnding(voice []float32) []float32 {
+	const hop = SampleRate / 100
+	quiet := 0
+	for i := len(voice) - SampleRate/4; i > max(len(voice)*3/10, len(voice)-SampleRate); i -= hop {
+		if voxLoud(voice[i:i+hop]) > .03 {
+			quiet = 0
+		} else if quiet++; quiet == 4 {
+			return voxTrim(voice, i+4*hop, len(voice))
+		}
+	}
+	return voice
+}
+
+func voxLoud(x []float32) float64 {
+	sum := 0.
+	for _, v := range x {
+		sum += float64(v) * float64(v)
+	}
+	return math.Sqrt(sum / float64(len(x)))
+}
+
+// voxPart is one time that a voice is heard.
+type voxPart struct {
+	voice        []float32
+	at           int // frames from the first part's first word to this one's
+	effect       VoxEffect
+	level        float64 // LU against the line's own
+	swell, throw bool    // something runs into it, or echoes on after it
+
+	audio []float32 // interleaved stereo
+	lead  int       // frames of it before the first word
+	gain  float32
+}
+
+// render makes the audio. Render mixes the parts, so an effect may do anything.
+func (p *voxPart) render(beat int) {
+	voice, effect := p.voice, p.effect
 	lead := 0
-	switch effect {
-	case VoxChop:
+	switch {
+	case effect == VoxChop:
 		lead = beat
-	case VoxRise:
+	case effect == VoxRise || p.swell:
 		lead = beat * 2
 	}
 	frames := lead + len(voice) + int(voxTail*SampleRate)
@@ -105,6 +255,24 @@ func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*V
 			}
 		}
 	}
+	// swell is the reverb of the opening, turned round: it grows into the word.
+	swell := func(gain float32) {
+		opening := make([]float32, lead)
+		n := min(len(voice), lead/3)
+		for i := range n {
+			opening[i] = voice[n-1-i] * min(1, float32(i)/220)
+		}
+		for ch, room := range voxRooms(2.5, lead) {
+			wet := slices.Clone(opening)
+			room.Process(wet)
+			slices.Reverse(wet)
+			out := [][]float32{left, right}[ch]
+			for i, x := range wet {
+				t := float32(i) / float32(lead)
+				out[i] += x * gain * t * t
+			}
+		}
+	}
 	dry := make([]float32, frames)
 	copy(dry[lead:], voice)
 	switch effect {
@@ -117,6 +285,7 @@ func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*V
 		send(dry, .6, voxEchoes(beat, .58, .35))
 		send(dry, .25, voxRooms(1.2, frames))
 	case VoxRadio:
+		voice = slices.Clone(voice)
 		voxRadio(voice)
 		copy(dry[lead:], voice)
 		put(1)
@@ -142,29 +311,24 @@ func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*V
 		put(1)
 		send(dry, .35, voxEchoes(beat, .45, .5))
 	case VoxRise:
-		// The reverb of its opening, turned round: it grows into the word.
-		opening := make([]float32, lead)
-		n := min(len(voice), lead/3)
-		for i := range n {
-			opening[i] = voice[n-1-i] * min(1, float32(i)/220)
-		}
-		for ch, room := range voxRooms(2.5, lead) {
-			wet := slices.Clone(opening)
-			room.Process(wet)
-			slices.Reverse(wet)
-			out := [][]float32{left, right}[ch]
-			for i, x := range wet {
-				t := float32(i) / float32(lead)
-				out[i] += x * 2 * t * t
-			}
-		}
+		swell(2)
 		put(1)
 		send(dry, .5, voxRooms(1.8, frames))
 	}
-	fade := SampleRate
+	if p.swell && effect != VoxChop && effect != VoxRise {
+		swell(.8)
+	}
+	if p.throw && effect != VoxDub { // as a DJ throws the last word into a delay
+		last := make([]float32, frames)
+		n := min(len(voice), SampleRate*6/10)
+		for i, x := range voice[len(voice)-n:] {
+			last[lead+len(voice)-n+i] = x * min(1, float32(i)/2205)
+		}
+		send(last, .4, voxEchoes(beat, .62, .35))
+	}
 	audio := make([]float32, frames*2)
 	for i := range frames {
-		gain := min(1, float32(frames-1-i)/float32(fade))
+		gain := min(1, float32(frames-1-i)/SampleRate)
 		audio[i*2], audio[i*2+1] = left[i]*gain, right[i]*gain
 	}
 	// The ring of a short line is not worth keeping when it cannot be heard.
@@ -172,22 +336,10 @@ func NewVox(line string, s *Sample, effect VoxEffect, bpm, loudness float64) (*V
 	for end > (lead+len(voice))*2 && max(audio[end-1], -audio[end-1], audio[end-2], -audio[end-2]) < .0005 {
 		end -= 2
 	}
-	audio = audio[:end]
-	loud, peak := loudestMoment(audio), float32(0)
-	for _, x := range audio {
-		peak = max(peak, x, -x)
-	}
-	if loud <= silentLoudness || peak == 0 {
-		return nil, fmt.Errorf("it is silent")
-	}
-	gain := min(float32(math.Pow(10, (loudness-loud)/20)), .9/peak)
-	for i := range audio {
-		audio[i] *= gain
-	}
-	perBar := float64(beat * 4)
-	return &Vox{Line: line, Effect: effect, Lead: float64(lead) / perBar, Voice: float64(len(voice)) / perBar,
-		Bars: float64(len(audio)/2-lead) / perBar, audio: audio, lead: lead}, nil
+	p.audio, p.lead = audio[:end], lead
 }
+
+type voxUnit interface{ Process([]float32) }
 
 // voxVoice is a sample as mono at SampleRate, without silence at either end or
 // lows, and with a peak of 1.
@@ -303,7 +455,7 @@ func PickVoxEffect(r *rand.Rand, last VoxEffect, seconds float64) VoxEffect {
 	options := []VoxEffect{}
 	for effect, weight := range []int{1, 3, 2, 2, 2, 2, 2} {
 		e := VoxEffect(effect)
-		if e == last || e == VoxDeep && seconds > 3 || e == VoxChop && seconds > 2 {
+		if e == last || e == VoxDeep && seconds > 3 && seconds < 5 || e == VoxChop && seconds > 2 { // over 5 is a verse, in sentences
 			continue
 		}
 		for range weight {
@@ -328,29 +480,34 @@ func VoxLine(file string) string {
 	return strings.Join(strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == ' ' }), " ")
 }
 
-// PickVox chooses a file. A line does not come back until half of the others
-// have been heard. It returns the recent lines with the new one added.
-func PickVox(r *rand.Rand, files, recent []string) (file string, heard []string) {
-	takes := map[string][]string{}
-	lines := []string{}
-	for _, f := range files {
+// PickVox chooses a file from one of several pools, such as folders. Each pool
+// gets an equal turn, however many files it has. A line does not come back until
+// half of the others in its pool have been heard. PickVox returns the recent
+// lines with the new one added.
+func PickVox(r *rand.Rand, pools [][]string, recent []string) (file string, heard []string) {
+	pools = slices.DeleteFunc(slices.Clone(pools), func(files []string) bool { return len(files) == 0 })
+	if len(pools) == 0 {
+		return "", recent
+	}
+	takes, lines := map[string][]string{}, []string{}
+	for _, f := range pools[r.IntN(len(pools))] {
 		line := VoxLine(f)
 		if takes[line] == nil {
 			lines = append(lines, line)
 		}
 		takes[line] = append(takes[line], f)
 	}
-	if len(lines) == 0 {
-		return "", recent
-	}
-	heard = slices.Clone(recent[max(0, len(recent)-(len(lines)+1)/2):])
-	fresh := slices.DeleteFunc(slices.Clone(lines), func(line string) bool { return slices.Contains(heard, line) })
-	if len(fresh) == 0 { // there is only one
-		fresh = lines
+	fresh := slices.Clone(lines)
+	for i := len(recent) - 1; i >= 0 && len(fresh) > max(1, len(lines)/2); i-- {
+		if n := slices.Index(fresh, recent[i]); n >= 0 {
+			fresh = slices.Delete(fresh, n, n+1)
+		}
 	}
 	line := fresh[r.IntN(len(fresh))]
-	return takes[line][r.IntN(len(takes[line]))], append(heard, line)
+	return takes[line][r.IntN(len(takes[line]))], append(slices.Clone(recent[max(0, len(recent)-voxRemember):]), line)
 }
+
+const voxRemember = 500 // lines
 
 // VoxGap is how many bars to leave between two lines: 64 to 128, or two to
 // four minutes, divided by the pace.
