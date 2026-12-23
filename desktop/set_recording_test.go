@@ -40,7 +40,7 @@ func TestRecordSetButton(t *testing.T) {
 	u := mixUI(t, 1)
 	was := config.SetsDir
 	defer func() { config.SetsDir = was }()
-	config.SetsDir = filepath.Join(t.TempDir(), "gruvbox", "sets") // not made yet
+	config.SetsDir = filepath.Join(config.AudioDir, "new", "sets") // not made yet
 	test.Tap(u.set.button)
 	d := openDialog(t, u, "Record set")
 	if d.b.dir != config.SetsDir || !regexp.MustCompile(`^set \d{4}-\d\d-\d\d \d{4}\.wav$`).MatchString(d.name.Text) {

@@ -650,8 +650,6 @@ func (u *UI) saveSample(id string) {
 	dir := config.TrimmedDir
 	if u.filePrefs != nil && u.filePrefs.dirs[title] != "" {
 		dir = u.filePrefs.dirs[title] // where the dialog will open
-	} else {
-		_ = os.MkdirAll(dir, 0o755) // without it the dialog opens in the nearest folder there is
 	}
 	u.chooseFile(fileSpec{title: title, accept: "Save", mode: saveFile, kinds: []fileKind{wavFiles}, dir: dir, name: suggestedName(dir, stem, ".wav")}, func(destination string) {
 		fileWork(func() {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/subbaan/gruvbox/config"
 )
 
 // fileTree makes a folder with sub-folders, hidden entries and files of a
@@ -299,10 +301,10 @@ func TestFileBrowserFormats(t *testing.T) {
 		}
 	}
 	text := "# comment\nXDG_DESKTOP_DIR=\"$HOME/Desk top\"\nXDG_DOCUMENTS_DIR=\"/data/docs\"\n"
-	if got := parseUserDir(text, "/home/me", "DESKTOP"); got != "/home/me/Desk top" {
+	if got := config.ParseUserDir(text, "/home/me", "DESKTOP"); got != "/home/me/Desk top" {
 		t.Errorf("desktop: %s", got)
 	}
-	if got := parseUserDir(text, "/home/me", "DOCUMENTS"); got != "/data/docs" {
+	if got := config.ParseUserDir(text, "/home/me", "DOCUMENTS"); got != "/data/docs" {
 		t.Errorf("documents: %s", got)
 	}
 }

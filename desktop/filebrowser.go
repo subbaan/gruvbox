@@ -18,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/subbaan/gruvbox/config"
 )
 
 type fileMode int
@@ -190,8 +192,8 @@ func (b *fileBrowser) buildPlaces() {
 	}
 	if b.home != "" {
 		list = append(list, place{label: "Home", kind: placeDir, dir: b.home})
-		for _, d := range []struct{ key, fallback string }{{"DESKTOP", "Desktop"}, {"DOCUMENTS", "Documents"}} {
-			dir := userDir(b.home, d.key)
+		for _, d := range []struct{ key, fallback string }{{"DESKTOP", "Desktop"}, {"DOCUMENTS", "Documents"}, {"MUSIC", "Music"}} {
+			dir := config.UserDir(b.home, d.key)
 			if dir == "" {
 				dir = filepath.Join(b.home, d.fallback)
 			}
@@ -749,38 +751,6 @@ func tilde(p, home string) string {
 		return "~" + strings.TrimPrefix(p, home)
 	}
 	return p
-}
-
-// userDir reads a folder from user-dirs.dirs (XDG_DESKTOP_DIR="$HOME/Desktop").
-func userDir(home, key string) string {
-	config := os.Getenv("XDG_CONFIG_HOME")
-	if config == "" {
-		config = filepath.Join(home, ".config")
-	}
-	data, err := os.ReadFile(filepath.Join(config, "user-dirs.dirs"))
-	if err != nil {
-		return ""
-	}
-	return parseUserDir(string(data), home, key)
-}
-
-func parseUserDir(text, home, key string) string {
-	want := "XDG_" + key + "_DIR="
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, want) {
-			continue
-		}
-		v := strings.Trim(strings.TrimSpace(line[len(want):]), `"`)
-		if rest, ok := strings.CutPrefix(v, "$HOME"); ok {
-			return filepath.Join(home, strings.TrimPrefix(rest, "/"))
-		}
-		if strings.HasPrefix(v, "/") {
-			return v
-		}
-		return ""
-	}
-	return ""
 }
 
 // humanSize: "512 B", "6.1 kB", "18 kB", "2.3 MB" (decimal, like file managers).

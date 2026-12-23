@@ -3,6 +3,16 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.83
+
+- **Audio now goes in your music folder**, in `~/Music/gruvbox`: samples,
+  recordings, trimmed samples, recorded sets, exported WAVs and stems. Exports
+  used to land among the projects. The music folder is found by its own name on
+  systems in other languages.
+- Projects, sounds, themes and settings stay where they were. So does audio you
+  already have: move it yourself if you like. Projects hold their own samples,
+  so nothing in them breaks. The file dialog lists both places.
+
 ## 3.0.0-alpha.82
 
 - Fixed: **Hold FX did nothing while a side panel was open**, such as Groove

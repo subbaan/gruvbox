@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.82
+Version: 3.0.0-alpha.83
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -67,6 +67,15 @@ go build -trimpath -o gruvbox
 ```
 
 Projects, sounds, themes and settings live in `~/Documents/gruvbox`.
+Audio goes in the `gruvbox` folder of your music folder, usually `~/Music`:
+
+| Folder | What is in it |
+|---|---|
+| `samples` | samples to load, with your `recordings` and `trimmed` ones inside |
+| `sets` | recorded sets and their track lists |
+| `exports`, `stems` | exported WAVs and stems |
+
+These are where the dialogs start. You can save anywhere you like.
 
 ## Quick start
 
@@ -236,7 +245,7 @@ silence, so cuts do not click.
 
 Your trim and edits are saved with the project. To keep the sound as a file,
 click **Save WAV…**: it writes the part between Start and End, with its
-direction, gain and fades, and suggests a new name in `samples/trimmed`. Pitch,
+direction, gain and fades, and suggests a new name in `trimmed`. Pitch,
 slices, filter and effects are left out; **Resample** the track first to
 include them.
 

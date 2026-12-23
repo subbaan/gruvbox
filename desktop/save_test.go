@@ -10,6 +10,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
+	"github.com/subbaan/gruvbox/config"
 	"github.com/subbaan/gruvbox/groove"
 )
 
@@ -211,6 +212,19 @@ func TestExportWindowWrapsPatternTails(t *testing.T) {
 	}
 }
 
+func TestExportsGoWithTheAudio(t *testing.T) {
+	u, projects := dialogUI(t)
+	u.path = filepath.Join(projects, "take.gruvbox3")
+	u.exportPanel(false, "", false)
+	w := u.panels["Export WAV"]
+	defer w.Close()
+	walkObjects(w.Content(), func(o fyne.CanvasObject) {
+		if entry, ok := o.(*widget.Entry); ok && entry.Text != filepath.Join(config.ExportsDir, "take-pattern-A1.wav") {
+			t.Fatal("unexpected destination", entry.Text)
+		}
+	})
+}
+
 func TestStemExportMenu(t *testing.T) {
 	u, projects := dialogUI(t)
 	u.path = filepath.Join(projects, "take.gruvbox3")
@@ -230,7 +244,7 @@ func TestStemExportMenu(t *testing.T) {
 				path = entry.Text
 			}
 		})
-		if filepath.Base(path) != "take-pattern-A1-stems" {
+		if path != filepath.Join(config.StemsDir, "take-pattern-A1-stems") {
 			t.Fatal("unexpected folder", path)
 		}
 		return

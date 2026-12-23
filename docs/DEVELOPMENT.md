@@ -32,7 +32,7 @@ The desktop app:
 | `dsp/`, `util/` | LFOs, filters, fast math |
 | `capture/` | Recording from an input or the system output (`parec`) |
 | `theme/` | Base16 themes: bundled, imported, downloaded |
-| `config/` | The version string and app constants |
+| `config/` | The version string and the data folders: `BaseDir` for projects and settings, `AudioDir` in the music folder for audio. `chooseFile` makes a missing audio folder when saving |
 
 Only the legacy TUI uses `ui/`, `audio/` (its engine and 8-channel mixer),
 `sequencer/`, `project/` (`.gruvbox` JSON) and `sampler/`.

@@ -3,7 +3,6 @@ package desktop
 import (
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -51,7 +50,6 @@ func (u *UI) toggleSet() {
 	case u.audioError != nil:
 		u.showError(u.audioError)
 	default:
-		_ = os.MkdirAll(config.SetsDir, 0o755) // or the dialog starts in the folder above it
 		name := time.Now().Format("set 2006-01-02 1504") + ".wav"
 		u.chooseFile(fileSpec{title: "Record set", accept: "Record", mode: saveFile, kinds: []fileKind{wavFiles}, dir: config.SetsDir, name: name}, u.startSet)
 	}

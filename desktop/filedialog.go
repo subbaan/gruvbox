@@ -118,6 +118,9 @@ func (u *UI) chooseFile(spec fileSpec, done func(path string)) {
 	}
 	// Start in the nearest folder that exists (a new projects folder may not
 	// have been made yet).
+	if rel, err := filepath.Rel(config.AudioDir, dir); spec.mode == saveFile && err == nil && filepath.IsLocal(rel) {
+		_ = os.MkdirAll(dir, 0o755) // one of our own, on a first run
+	}
 	for dir != "/" && dir != "." && !isDir(dir) {
 		dir = filepath.Dir(dir)
 	}
@@ -126,6 +129,9 @@ func (u *UI) chooseFile(spec fileSpec, done func(path string)) {
 		recent = loadRecent(u.recentFilesFile(), spec.recent)
 	}
 	extra := []place{{label: "Gruvbox", kind: placeDir, dir: config.BaseDir}}
+	if config.AudioDir != config.BaseDir {
+		extra = append(extra, place{label: "Gruvbox audio", kind: placeDir, dir: config.AudioDir})
+	}
 	if spec.dir != "" && spec.dir != config.BaseDir {
 		extra = append(extra, place{label: titleCase(baseName(spec.dir)), kind: placeDir, dir: spec.dir})
 	}

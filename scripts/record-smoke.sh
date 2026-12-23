@@ -61,7 +61,7 @@ record() {
 }
 
 check() {
-    python3 - "$data/home/Documents/gruvbox/sets/$1.wav" "$2" "$3" <<'PY'
+    python3 - "$data/home/Music/gruvbox/sets/$1.wav" "$2" "$3" <<'PY'
 import array, struct, sys, wave
 path, least, exact = sys.argv[1], float(sys.argv[2]), sys.argv[3] == "exact"
 data = open(path, "rb").read()
@@ -76,7 +76,7 @@ assert seconds >= least, f"only {seconds:.1f} s"
 assert peak > .1, "silence"
 print(f"{path.rsplit('/', 1)[1]}: {seconds:.1f} s, peak {peak:.2f}")
 PY
-    grep -q '^    0:00  ' "$data/home/Documents/gruvbox/sets/$1 - track list.txt" || fail "no track list for $1"
+    grep -q '^    0:00  ' "$data/home/Music/gruvbox/sets/$1 - track list.txt" || fail "no track list for $1"
 }
 record polite TERM 6
 check polite 5 exact

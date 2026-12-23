@@ -72,11 +72,12 @@ func (u *UI) exportPanel(song bool, trackID string, stems bool) {
 	} else {
 		stem += "-pattern-" + groove.SlotName(u.session.Project.Pattern)
 	}
-	name := stem + suffix
+	name, folder := stem+suffix, config.ExportsDir
 	if stems {
-		name = suggestedName(config.ProjectsDir, name, "")
+		folder = config.StemsDir
+		name = suggestedName(folder, name, "")
 	}
-	path.SetText(filepath.Join(config.ProjectsDir, name))
+	path.SetText(filepath.Join(folder, name))
 	tail := widget.NewSlider(0, 10)
 	tail.Step = .5
 	tail.SetValue(2)
@@ -173,7 +174,7 @@ func (u *UI) exportPanel(song bool, trackID string, stems bool) {
 		}
 		dir, name := filepath.Split(path.Text)
 		if dir == "" {
-			dir = config.ProjectsDir
+			dir = folder
 		}
 		u.chooseFile(fileSpec{title: browseTitle, accept: "Choose", mode: saveFile, kinds: []fileKind{kind}, dir: filepath.Clean(dir), name: name, canvas: w.Canvas()}, func(destination string) {
 			path.SetText(destination)
