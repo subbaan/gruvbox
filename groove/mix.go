@@ -138,14 +138,15 @@ func NewMixGroove(r *rand.Rand, p Project, any bool) MixSource {
 }
 
 // MixBars is how long a mix takes, and mixStages the bars, counted from its
-// start, on whose downbeats something changes. MixFill is the bar before the
-// kick, bass and key change, for a drum fill.
+// start, on whose downbeats something changes. Kick, bass and key change at
+// MixSwap; MixFill is the bar before it, for a drum fill.
 const (
 	MixBars = 16
-	MixFill = 7
+	MixSwap = 8
+	MixFill = MixSwap - 1
 )
 
-var mixStages = [...]int{0, 4, 8, 12, MixBars}
+var mixStages = [...]int{0, 4, MixSwap, 12, MixBars}
 
 // Mix is one move from the groove in a pattern to another. PlanMix prepares it
 // aside, as that takes a moment, and Step then makes the changes one by one,

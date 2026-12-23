@@ -49,6 +49,9 @@ func (p *Player) beginTransport(song bool) {
 	if p.bus != nil {
 		p.bus.touch.Store(nil)
 	}
+	p.voxRequest.Store(nil)
+	p.voxNext = nil
+	p.vox.now.release()
 	for _, vocal := range p.active.vocals {
 		vocal.begin()
 	}

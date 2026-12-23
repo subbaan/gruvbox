@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.83
+Version: 3.0.0-alpha.84
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -71,7 +71,7 @@ Audio goes in the `gruvbox` folder of your music folder, usually `~/Music`:
 
 | Folder | What is in it |
 |---|---|
-| `samples` | samples to load, with your `recordings` and `trimmed` ones inside |
+| `samples` | samples to load, with your `recordings` and `trimmed` ones inside, and `vox` for [vocals](#drop-in-vocals) |
 | `sets` | recorded sets and their track lists |
 | `exports`, `stems` | exported WAVs and stems |
 
@@ -552,6 +552,33 @@ None comes twice running, except on Gentle, which has only one. None comes just
 before or during a mix, and holding a pad ends one. The line at the top of
 Perform counts down to the moment everything comes back.
 
+### Drop in vocals
+
+Gruvbox can speak a line over the music now and then. Put short WAVs, up to 12
+seconds each, in `~/Music/gruvbox/samples/vox`, then turn on **Auto** beside
+**Vocals** in Perform. It works while Jam is on.
+
+Each line gets a different treatment from the one before: nearly dry, a dub
+echo in time, a thin radio voice, slower and deeper, far away in a big room, its
+first sound chopped and repeated, or a swell that runs into the first word.
+
+- A line comes every two to four minutes. The menu beside Auto makes them up to
+  four times as frequent.
+- It leads up to one of Jam's changes, or begins with it. With Auto Conductor
+  on, it prefers a breakdown or the moment before the Drop. In a mix, it leads
+  up to the change of bass.
+- **soft**, **medium** and **loud** set the volume, measured against the groove
+  that is playing.
+- **Drop one** says a line at the next bar, with Jam off too.
+
+Short, flat and slow lines work best, recorded without reverb. New files join in
+while it plays, and folders inside `vox` are used too. A line is not repeated
+until half of the others have been heard. Takes of one line count as the same if
+only the end of the name differs, as in `stay under 1.wav` and `stay under 2.wav`.
+
+You hear vocals live, in Grab bars and in a recorded set, whose track list names
+each one. They are not in Keep last or an exported WAV.
+
 ### Record the set
 
 **● Record set** in Perform, or in the **≡** menu, records everything you hear:
@@ -671,6 +698,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.84** can [drop in vocals](#drop-in-vocals): put spoken lines in a
+folder and Jam says one now and then, with a different effect each time.
 
 **3.0.0-alpha.81** adds [a DJ's touches](#let-a-djs-touch-in): the bass drops
 out and comes back on the beat, filters ride up, the last beat echoes away. By

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Drops made-up vocals into a Jam in the real app, by hand and with Auto on,
+# while it records a set. The set's track list must name them.
+# Sound goes to a private PulseAudio server with a null sink, so nothing is
+# heard. Run it under Xvfb, like the other smoke scripts.
+set -euo pipefail
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+out="$project_root/artifacts"
+data="$(mktemp -d /tmp/gruvbox-vocals-smoke.XXXXXX)"
+mkdir -p "$out" "$data/home" "$data/run"
+chmod 700 "$data/run"
+export HOME="$data/home" XDG_RUNTIME_DIR="$data/run" XDG_CONFIG_HOME="$data/config" XDG_CACHE_HOME="$data/cache"
+export PULSE_SERVER="unix:$data/run/pulse.sock"
+unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
+printf 'pcm.!default { type pulse }\nctl.!default { type pulse }\n' > "$HOME/.asoundrc"
+pulseaudio -n --daemonize=no --use-pid-file=no --exit-idle-time=-1 \
+    -L "module-null-sink sink_name=smoke rate=44100" \
+    -L "module-native-protocol-unix auth-anonymous=1 socket=$data/run/pulse.sock" > "$out/vocals-smoke-pulse.log" 2>&1 &
+pulse_pid=$!
+gui_pid=""
+cleanup() {
+    [[ -z "$gui_pid" ]] || kill "$gui_pid" 2>/dev/null || true
+    kill "$pulse_pid" 2>/dev/null || true
+    wait 2>/dev/null || true
+}
+trap cleanup EXIT
+fail() { echo "vocals smoke: $1" >&2; exit 1; }
+for _ in {1..50}; do [[ -S "$data/run/pulse.sock" ]] && break; sleep .1; done
+
+python3 - "$HOME/Music/gruvbox/samples/vox" <<'PY'
+import array, math, os, sys, wave
+os.makedirs(sys.argv[1])
+for n, line in enumerate(["one", "two-words", "three", "four"]):
+    with wave.open(f"{sys.argv[1]}/vox_test_{line}_man_a_{n}.wav", "w") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+        w.writeframes(array.array("h", (int(9000 * math.sin(i / 40) * math.sin(i / 900)) for i in range(30000))).tobytes())
+PY
+
+"$project_root/gruvbox" --theme-dir "$data/themes" > "$out/vocals-smoke.log" 2>&1 &
+gui_pid=$!
+window=""
+for _ in {1..100}; do
+    window="$(xdotool search --name '^Gruvbox 3' 2>/dev/null | head -1 || true)"
+    [[ -n "$window" ]] && break
+    kill -0 "$gui_pid" 2>/dev/null || { cat "$out/vocals-smoke.log"; fail "the app did not start"; }
+    sleep .2
+done
+[[ -n "$window" ]] || fail "no window"
+sleep 1.5
+click() { xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .4; }
+xdotool windowfocus "$window"
+xdotool windowsize "$window" 1320 960
+sleep .5
+click 1254 35  # the menu
+click 1163 330 # Record set…
+xdotool key ctrl+a
+xdotool type vocals
+xdotool key Return
+sleep .5
+click 282 125 # Perform
+xdotool key space
+sleep 1
+list="$HOME/Music/gruvbox/sets/vocals - track list.txt"
+said() { grep -c 'Vocal · ' "$list" 2>/dev/null || true; }
+# The row is 38 lower when there are two rows of mute pads. What is there
+# otherwise does nothing.
+row() { click "$1" 776; click "$1" 814; }
+row 970 # Drop one
+sleep 5
+import -window "$window" "$out/vocals-drop.png"
+by_hand="$(said)"
+[[ "$by_hand" -ge 1 ]] || fail "Drop one was not heard"
+row 741 # Auto
+xdotool key j
+sleep 1
+import -window "$window" "$out/vocals-auto.png"
+row 970
+sleep 5
+[[ "$(said)" -gt "$by_hand" ]] || fail "the second was not heard"
+kill -TERM "$gui_pid"
+wait "$gui_pid" 2>/dev/null || true
+gui_pid=""
+grep 'Vocal · ' "$list"
+echo "vocals smoke: ok"

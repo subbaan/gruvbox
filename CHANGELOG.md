@@ -3,6 +3,20 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.84
+
+- **Vocals** in Perform drops a spoken line over the music now and then. Put
+  short WAVs in `~/Music/gruvbox/samples/vox` and turn on Auto beside it, with
+  Jam on. Off to begin with.
+- Seven treatments, never the same one twice running: close, dub echo, radio,
+  deep, far away, chopped and swell.
+- Lines lead up to a Jam change, a Drop or the change of bass in a mix, or speak
+  into the silence of a DJ touch. They belong to no track, so a mix does not cut
+  them off.
+- A pace from ×1 to ×4, three volumes set against the groove that is playing,
+  and **Drop one** to say a line at the next bar.
+- A recorded set's track list names each line and its effect.
+
 ## 3.0.0-alpha.83
 
 - **Audio now goes in your music folder**, in `~/Music/gruvbox`: samples,

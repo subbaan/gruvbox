@@ -219,6 +219,14 @@ operations belong in either render loop. Test alignment with
   sends it just before it starts. `touchFits` lists what is in its way. Mixes
   and Auto Conductor wait only for a touch that goes on past their own start: a
   plain "one is playing" starved the Conductor at ×4.
+- `groove/vox.go` has vocal drops. `NewVox` renders a line with its effect to a
+  finished buffer, off the audio thread, so an effect may do anything. Render
+  adds it after the live bus and before Grab. `Vox.Lead` is what comes before
+  the first word, such as a swell. A new effect needs an entry in
+  `VoxEffectNames`, `NewVox` and the weights in `PickVoxEffect`.
+- `desktop/vox.go` decides when. `voxTick` makes a line ready up to 16 bars
+  ahead and settles its place, with `voxSpot`, a bar ahead. It reads
+  `config.VocalsDir` anew for every line.
 - `groove/set_recorder.go` records a set. Render copies its finished output,
   after the master, into a `setRing` and drops the block if the ring is full; it
   never waits. A goroutine writes the file, brings its header up to date every
@@ -281,6 +289,7 @@ names a directory:
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
 | `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
 | `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace, `GRUVBOX_JAM_TOUCHES=1` adds DJ touches, and `GRUVBOX_JAM_MIX=1` writes 224 bars with three mixes instead |
+| `GRUVBOX_VOX` | `go test ./groove -run TestVoxOnRealLines -v` | Nothing: it reads a folder of vocals and measures each with every effect |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and
@@ -300,6 +309,9 @@ silent setup, then mixes into another groove and keeps it. It takes two minutes.
 `record-smoke.sh` records a set in that setup and ends the app while it records,
 once politely and once with `kill -9`. Both files must be playable. It takes
 half a minute.
+
+`vocals-smoke.sh` drops made-up lines while it records a set, and looks for them
+in its track list.
 
 `holdfx-smoke.sh` holds a pad by mouse and by key: at first, after a menu and
 after faders, and with Groove history open. Fyne gives the keyboard to whatever

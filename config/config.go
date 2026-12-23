@@ -7,7 +7,7 @@ import (
 
 const (
 	// Version is embedded at compile time
-	Version = "3.0.0-alpha.83"
+	Version = "3.0.0-alpha.84"
 )
 
 var (

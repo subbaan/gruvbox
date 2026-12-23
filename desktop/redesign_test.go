@@ -280,6 +280,9 @@ func TestScreenshots(t *testing.T) {
 	defer u.closeSet()
 	u.mixNow()
 	playBars(u, 12, u.setTick)
+	u.vox.on, u.vox.next = true, u.player.BarClock()+40
+	u.drawVox()
+	u.drawAuto()
 	u.updatePlaybackLabel()
 	u.drawLiveClock()
 	u.syncConductor()

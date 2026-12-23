@@ -72,6 +72,7 @@ type UI struct {
 	mix                                mixMode
 	set                                setMode
 	touch                              touchMode
+	vox                                voxMode
 	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView

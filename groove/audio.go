@@ -104,6 +104,9 @@ type Player struct {
 	patternLaunch                                             atomic.Uint64
 	auditionRequest                                           atomic.Pointer[sampleAudition]
 	auditionPlaying                                           atomic.Bool
+	voxRequest, voxPlaying                                    atomic.Pointer[Vox]
+	voxNext                                                   *Vox
+	vox                                                       voxPlayer
 	audition                                                  *sampleAudition
 	pending                                                   atomic.Pointer[playback]
 	playing                                                   atomic.Bool
@@ -483,6 +486,10 @@ func (p *Player) Render(output []float32) {
 	if p.bus != nil && p.wasPlaying && p.active != nil {
 		bpm := p.active.project.BPM
 		p.bus.process(output, bpm, p.bar()-float64(len(output)/2)*bpm/(240*SampleRate))
+	}
+	if p.active != nil { // after the bus, so that a line can speak into a touch's silence
+		bpm := p.active.project.BPM
+		p.renderVox(output, bpm, p.bar()-float64(len(output)/2)*bpm/(240*SampleRate), p.wasPlaying)
 	}
 	if p.grabbing != nil {
 		if p.wasPlaying && p.active != nil {
