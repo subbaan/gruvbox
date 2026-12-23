@@ -76,7 +76,7 @@ type spoken struct {
 // hearVocals plays on and returns the lines that were heard.
 func hearVocals(t *testing.T, u *UI, bars float64, each func(*groove.Vox)) (heard []spoken) {
 	t.Helper()
-	var now *groove.Vox
+	now := u.vox.sent // from before, if there is one
 	playBars(u, bars, func() {
 		if s := u.vox.sent; s != nil && s != now {
 			clock := u.player.BarClock()
@@ -198,29 +198,33 @@ func TestVocalsSpeakIntoTheGap(t *testing.T) {
 	u.touch.run = nil
 }
 
-func TestVocalsOutliveAMix(t *testing.T) {
+// TestVocalsLeadUpToTheBassOfAMix has a line due as each of four mixes begins.
+func TestVocalsLeadUpToTheBassOfAMix(t *testing.T) {
 	u := voxUI(t, 6, someLines...)
-	saveGroove(t, u, config.ProjectsDir, "mine", 280, 3)
-	u.vox.pace = 4
+	u.mix.from = mixNew
 	test.Tap(u.vox.button)
 	u.setJam(true)
 	u.togglePlay()
-	u.mix.from, u.mix.every = mixSaved, 32
-	mixes := map[any]bool{}
-	during := map[*groove.Vox]bool{}
-	for range 4 {
-		hearVocals(t, u, 80, func(v *groove.Vox) {
-			if u.mix.run != nil {
-				mixes[u.mix.run] = true
-				if clock := u.player.BarClock(); clock > v.Start && u.player.Speaking() != nil {
-					during[v] = true
-				}
+	for n := range 4 {
+		u.vox.next = u.player.BarClock() + 200 // none before the mix
+		test.Tap(u.mix.nowButton)
+		for bars := 0; u.mix.run == nil; bars++ {
+			if playBars(u, .25, nil); bars > 100 {
+				t.Fatal("no mix")
 			}
+		}
+		swap := u.mix.start + groove.MixSwap
+		u.vox.next = u.player.BarClock()
+		spoke := false
+		heard := hearVocals(t, u, 12, func(v *groove.Vox) {
+			spoke = spoke || u.mix.run != nil && u.player.BarClock() > v.Start && u.player.Speaking() == v
 		})
-		u.vox.next = min(u.vox.next, u.player.BarClock()) // due at the next chance
-	}
-	if len(during) == 0 {
-		t.Fatalf("no line was heard during %d mixes", len(mixes))
+		if len(heard) != 1 || !spoke || heard[0].end != swap {
+			t.Fatalf("mix %d, bass at %.0f: %+v, spoke %v", n, swap, heard, spoke)
+		}
+		for u.mix.run != nil {
+			playBars(u, 1, nil)
+		}
 	}
 }
 

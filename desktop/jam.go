@@ -149,15 +149,9 @@ func (u *UI) updateJam() {
 		text = "Queued · " + u.jam.cue + " · next bar"
 	}
 	if u.jam.indicator != nil {
-		hint := u.session.Project.Style
-		if key := u.session.Project.Key; key != nil {
-			if hint != "" {
-				hint += " · "
-			}
-			hint += key.Name()
-		}
-		if name := u.mixedInto(); name != "" {
-			hint = name
+		hint := u.grooveName()
+		if u.mixLeaving() {
+			hint = u.mix.leavingName
 		}
 		if u.jam.cue != "" {
 			hint = u.jam.cue + " → next bar"

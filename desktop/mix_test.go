@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"github.com/subbaan/gruvbox/config"
 	"github.com/subbaan/gruvbox/groove"
@@ -76,9 +77,6 @@ func TestMixNowMovesToASavedGrooveAndUndoesInOne(t *testing.T) {
 	}
 	if u.session.Mix == nil || u.session.Mix.Source.ID != path || !strings.HasPrefix(u.jam.indicator.Text, "mine") {
 		t.Fatalf("the line above the tabs says %q", u.jam.indicator.Text)
-	}
-	if u.mix.buttons.Visible() {
-		t.Fatal("offered to keep a groove that is already saved")
 	}
 	if !u.hasTheme() || !u.regenerated || len(u.history.recent) != 2 {
 		t.Fatal("no theme, no overwrite warning or no history", u.hasTheme(), u.regenerated, len(u.history.recent))
@@ -150,7 +148,7 @@ func TestMixMarksNewGroovesUntilSaved(t *testing.T) {
 	u.togglePlay() // Mix now works with Jam off
 	test.Tap(u.mix.nowButton)
 	playBars(u, 24, nil)
-	if u.session.Mix == nil || !strings.HasPrefix(u.jam.indicator.Text, "NEW · "+u.session.Project.Style) || !u.mix.buttons.Visible() {
+	if u.session.Mix == nil || !strings.HasPrefix(u.jam.indicator.Text, "NEW · "+u.session.Project.Style) {
 		t.Fatalf("not marked: %q", u.jam.indicator.Text)
 	}
 	if u.mix.next != 0 || u.session.Theme != nil {
@@ -160,17 +158,163 @@ func TestMixMarksNewGroovesUntilSaved(t *testing.T) {
 	if u.mix.keep.Text != "★ Kept" || !u.isFavourite(u.session.Mix.Source.ID) {
 		t.Fatal("not kept")
 	}
-	test.Tap(u.mix.keep)
-	if u.isFavourite(u.session.Mix.Source.ID) {
-		t.Fatal("still kept")
+	test.Tap(u.mix.keep) // once more does no harm
+	if !u.isFavourite(u.session.Mix.Source.ID) || len(u.history.favourites) != 1 || !strings.HasPrefix(u.status.Text, "Already in") {
+		t.Fatalf("a second click: %d favourites, status %q", len(u.history.favourites), u.status.Text)
 	}
 	u.writeProject(filepath.Join(config.ProjectsDir, "found it.gruvbox3"))
-	if !strings.HasPrefix(u.jam.indicator.Text, "found it") || u.mix.buttons.Visible() {
+	if !strings.HasPrefix(u.jam.indicator.Text, "found it") {
 		t.Fatalf("still marked new after saving: %q", u.jam.indicator.Text)
 	}
 	u.randomiseGroove()
 	if u.session.Mix != nil {
 		t.Fatal("a randomised groove is still marked as the mix's")
+	}
+}
+
+// TestKeepStaysPut is for a report that Keep and Save as came and went.
+func TestKeepStaysPut(t *testing.T) {
+	u := mixUI(t, 5)
+	saveGroove(t, u, config.ProjectsDir, "one", 268, 6)
+	saveGroove(t, u, config.ProjectsDir, "two", 272, 7)
+	at := func(o fyne.CanvasObject) fyne.Position {
+		return fyne.CurrentApp().Driver().AbsolutePositionForObject(o)
+	}
+	keep := at(u.mix.keep)
+	check := func(when string) {
+		t.Helper()
+		if now := at(u.mix.keep); now != keep || !u.mix.keep.Visible() || u.mix.keep.Disabled() || u.mix.keep.Size().Width < 50 {
+			t.Fatalf("%s: Keep is at %v and %v wide, not at %v", when, now, u.mix.keep.Size().Width, keep)
+		}
+		if text := at(u.jam.indicator); text.X < keep.X+u.mix.keep.Size().Width {
+			t.Fatalf("%s: the text starts under Keep", when)
+		}
+	}
+	check("stopped")
+	u.mix.from, u.mix.every, u.jam.every = mixBoth, 32, 4
+	u.setJam(true)
+	u.togglePlay()
+	kinds, pages := map[bool]bool{}, map[int]bool{}
+	playBars(u, 130, func() {
+		check("playing")
+		if m := u.session.Mix; m != nil {
+			kinds[m.Source.New] = true
+		}
+		n := 0
+		for _, b := range u.pageButtons {
+			if b.Visible() {
+				n++
+			}
+		}
+		pages[n] = true
+	})
+	if len(kinds) != 2 || len(pages) < 2 {
+		t.Fatalf("saved and new grooves: %v, numbers of step pages: %v", kinds, pages)
+	}
+	for _, width := range []float32{1320, 1000, 800, 640} {
+		u.window.Resize(fyne.NewSize(width, 780))
+		check("resized")
+		u.showHistory()
+		check("history open")
+		u.activeDrawer.Close()
+		check("history closed")
+	}
+}
+
+func TestKeepIsForTheGrooveYouHear(t *testing.T) {
+	u := mixUI(t, 3)
+	before := u.grooveName()
+	u.mix.from = mixNew
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	for u.mix.run == nil {
+		playBars(u, .25, nil)
+	}
+	run := u.mix.run
+	playBars(u, 3, nil)
+	if !strings.HasPrefix(u.jam.indicator.Text, before) {
+		t.Fatalf("while %q plays, the line says %q", before, u.jam.indicator.Text)
+	}
+	test.Tap(u.mix.keep)
+	if got := u.history.favourites; len(got) != 1 || got[0].ID == run.Source.ID || got[0].ID != u.history.recent[len(u.history.recent)-1].ID {
+		t.Fatal("did not keep the old groove", len(got))
+	}
+	// Saving now must not make the new one count as saved.
+	u.writeProject(filepath.Join(config.ProjectsDir, "early.gruvbox3"))
+	if u.mix.keep.Text != "★ Kept" {
+		t.Fatalf("says %q", u.mix.keep.Text)
+	}
+	playBars(u, 7, nil)
+	if u.mix.run == nil || u.mix.keep.Text != "☆ Keep" || !strings.HasPrefix(u.jam.indicator.Text, "NEW") {
+		t.Fatalf("after the change of bass: %q, %q", u.mix.keep.Text, u.jam.indicator.Text)
+	}
+	test.Tap(u.mix.keep)
+	if got := u.history.favourites; len(got) != 2 || got[1].ID != run.Source.ID {
+		t.Fatal("did not keep the new groove", len(got))
+	}
+}
+
+func TestKeepLeavesFavouritesAlone(t *testing.T) {
+	u := mixUI(t, 3)
+	other := u.session.Project.Clone()
+	other.BPM = 268
+	if err := groove.SaveFavourites(u.favouritesPath(), []groove.GrooveSnapshot{groove.CaptureGroove(other, "loved")}); err != nil {
+		t.Fatal(err)
+	}
+	u.mix.from = mixSaved
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	playBars(u, 24, nil)
+	if m := u.session.Mix; m == nil || m.Source.New || u.mix.keep.Text != "★ Kept" {
+		t.Fatalf("mixed to %+v, says %q", m, u.mix.keep.Text)
+	}
+	test.Tap(u.mix.keep)
+	if list, err := groove.LoadFavourites(u.favouritesPath()); err != nil || len(list) != 1 {
+		t.Fatalf("%d favourites, %v", len(list), err)
+	}
+}
+
+func TestMixDoesNotPickTheGrooveJustKept(t *testing.T) {
+	for seed := range uint64(4) {
+		u := mixUI(t, seed+1)
+		u.mix.from = mixBoth
+		u.togglePlay()
+		test.Tap(u.mix.keep)
+		kept := u.mix.kept.ID
+		test.Tap(u.mix.nowButton)
+		for n := 0; n < 40 && (u.session.Mix == nil || u.mix.run != nil); n++ {
+			playBars(u, 1, nil)
+		}
+		if m := u.session.Mix; m == nil || m.Source.ID == kept {
+			t.Fatalf("mixed into itself: %+v", m)
+		}
+		if !slices.Contains(u.mix.recent, kept) {
+			t.Fatal("may come straight back")
+		}
+	}
+}
+
+func TestKeepWithoutAMix(t *testing.T) {
+	u := mixUI(t, 4)
+	u.showHistory()
+	for i := range 2 {
+		if u.mix.keep.Text != "☆ Keep" {
+			t.Fatalf("says %q before click %d", u.mix.keep.Text, i)
+		}
+		test.Tap(u.mix.keep)
+		test.Tap(u.mix.keep)
+		if len(u.history.favourites) != i+1 || u.mix.keep.Text != "★ Kept" {
+			t.Fatalf("%d favourites, says %q", len(u.history.favourites), u.mix.keep.Text)
+		}
+		u.edit("Tempo", func(p *groove.Project) error { p.BPM -= 3; return nil }) // it can be kept again
+	}
+	if a, b := u.history.favourites[0].BPM, u.history.favourites[1].BPM; a-b != 3 {
+		t.Fatal("not as it sounds now", a, b)
+	}
+	test.Tap(u.mix.keep)
+	u.replaceProject(u.session.Project, "")
+	if u.mix.keep.Text != "☆ Keep" {
+		t.Fatal("another project counts as kept")
 	}
 }
 

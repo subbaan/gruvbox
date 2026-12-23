@@ -398,6 +398,7 @@ type Session struct {
 	undo, redo []undoStep
 	saved      Project
 	LastAction string
+	Edits      int // grows with every change to Project, undo and redo included
 	gesture    *undoStep
 	merge      string // see DoMerged
 }
@@ -413,6 +414,7 @@ type undoStep struct {
 func (s *Session) step() undoStep { return undoStep{s.Project, s.Theme, s.Mix} }
 func (s *Session) back(to undoStep) {
 	s.Project, s.Theme, s.Mix = to.Project, to.theme, to.mix
+	s.Edits++
 }
 
 func NewSession(p Project) *Session { return &Session{Project: p.Clone(), saved: p.Clone()} }
@@ -424,6 +426,7 @@ func (s *Session) FollowPattern(slot int) error {
 	if err := SelectPattern(&s.Project, slot); err != nil {
 		return err
 	}
+	s.Edits++
 	return SelectPattern(&s.saved, slot)
 }
 
@@ -466,6 +469,7 @@ func (s *Session) do(label, key string, edit func(*Project) error) error {
 	s.redo, s.merge = nil, key
 	s.Theme = s.Theme.follow(s.Project, next)
 	s.Project, s.LastAction = next, label
+	s.Edits++
 	return nil
 }
 

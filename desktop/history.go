@@ -112,12 +112,15 @@ func (u *UI) openGroove(s groove.GrooveSnapshot) {
 }
 
 // keepCurrentGroove stars the selected pattern as it is now.
-func (u *UI) keepCurrentGroove() {
+func (u *UI) keepCurrentGroove() { u.toggleFavourite(u.captureGroove()) }
+
+// captureGroove takes the selected pattern as it sounds now.
+func (u *UI) captureGroove() groove.GrooveSnapshot {
 	label := u.session.LastAction
 	if !strings.Contains(label, " groove · ") {
 		label = u.plainGrooveLabel()
 	}
-	u.toggleFavourite(groove.CaptureGroove(u.heard(), label))
+	return groove.CaptureGroove(u.heard(), label)
 }
 
 // plainGrooveLabel names the selected pattern by number, tempo and key.

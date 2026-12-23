@@ -289,7 +289,7 @@ func (u *UI) content() fyne.CanvasObject {
 	u.jam.indicator = widget.NewLabel("")
 	u.jam.indicator.Truncation = fyne.TextTruncateEllipsis
 	u.jam.indicator.Importance = widget.HighImportance
-	u.trackActions = container.NewBorder(nil, nil, container.NewHBox(u.addTrackButton, patternTools), pages, container.NewBorder(nil, nil, nil, u.mixButtons(), u.jam.indicator))
+	u.trackActions = container.NewBorder(nil, nil, container.NewHBox(u.addTrackButton, patternTools, u.keepButtons()), pages, u.jam.indicator)
 	u.songPanel = container.NewVBox()
 	u.mixer = container.NewHBox()
 	u.rollScroll = container.NewVScroll(u.roll)

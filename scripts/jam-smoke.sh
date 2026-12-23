@@ -100,29 +100,31 @@ xdotool key Down Down Return
 sleep .5
 shot chosen
 grep -q '"theme_every_changes": ' "$data/jam.json" || fail "the theme setting was not saved"
+# Keep is always there, in one place. A second click must not take it back.
+favourites="$data/favourite-grooves.json"
+kept() { python3 -c 'import json, sys; print(open(sys.argv[1]).read().count("\"saved\""))' "$favourites" 2>/dev/null || echo 0; }
+click 257 86
+click 257 86
+[[ "$(kept)" == 1 ]] || fail "Keep did not keep the groove"
 # Mix from both sources (the last of four), then mix now. It starts within
-# four bars and takes sixteen; the new groove can be kept from its third bar.
+# four bars and takes sixteen. From the change of bass, in the middle, Keep is
+# for the new groove; until then, another click does nothing.
 click 95 $((776 + row))
 xdotool key Down Down Down Down Return
 sleep .5
 shot mix-chosen
 grep -q '"mix_from": "both"' "$data/jam.json" || fail "the mix setting was not saved"
 click 383 $((776 + row))
-favourites="$data/favourite-grooves.json"
-for _ in {1..30}; do
+for _ in {1..40}; do
     sleep 1
     shot mixing
-    # Keep, once it is there. It moves with the number of step pages; from the
-    # left, so that Save as… beside it is never hit.
-    for x in 933 988 1042 1096; do
-        click "$x" 86
-        [[ -s "$favourites" ]] && break 2
-    done
+    click 257 86
+    [[ "$(kept)" == 2 ]] && break
 done
-[[ -s "$favourites" ]] || fail "no new groove to keep after 30 seconds"
-sleep 12
+[[ "$(kept)" == 2 ]] || fail "the new groove was not kept within 40 seconds"
+sleep 4
 shot mix-late
-sleep 28
+sleep 22
 shot mixed
 xdotool key space
 sleep .5

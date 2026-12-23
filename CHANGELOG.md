@@ -3,6 +3,19 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.85
+
+- **☆ Keep and Save as… no longer come and go.** They were only there while a
+  new groove from a mix played, and moved sideways with the step pages. They are
+  now always there, in one place beside Patterns.
+- Keep works on any groove, and says ★ Kept when it is in your favourites.
+- Keep is for the groove you hear. In the first half of a mix it used to take
+  the one coming in. The line beside it now names the old groove until the bass
+  changes too.
+- A second click on Keep no longer takes the groove out of your favourites.
+  Groove history does that.
+- Saving early in a mix no longer marks the groove coming in as saved.
+
 ## 3.0.0-alpha.84
 
 - **Vocals** in Perform drops a spoken line over the music now and then. Put
