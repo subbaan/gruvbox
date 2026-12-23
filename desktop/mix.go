@@ -319,8 +319,12 @@ func (u *UI) mixAlong() {
 		return
 	}
 	if clock >= due-jamLead {
-		if !u.stepMix(uint64(math.Floor(clock)+1), false) {
+		bar := math.Floor(clock) + 1
+		if !u.stepMix(uint64(bar), false) {
 			return
+		}
+		if due-m.start == groove.MixFill+1 {
+			u.noteSet(bar, "The bass, kick and key change", true)
 		}
 		if m.run.Done() {
 			u.mixDone()

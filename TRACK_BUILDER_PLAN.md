@@ -204,3 +204,8 @@ restores it as an undoable edit.
   - Tempo: steady in the mix, then half a BPM every 8 bars. `grabRing` forgets its bars at a tempo change, hence few steps and not a glide.
   - Fades: `groove/deck.go`. All of the old groove now leaves at the drop, as it has faded by then. Nearly every groove is a 303 lead that carries the low end plus one second part, so that second part is what comes in early (never a "layer", which doubles the lead an octave down).
   - Measured over 16 mixes: never more than 0.5 dB above the louder groove or 1.3 dB below the quieter one (alpha.78: 0.5 and 1.9).
+- **2026-12-23 (alpha.80)** The user called alpha.79's mixes smooth and, ten minutes in, was "amazed". Step 2 of 4: record the set (`groove/set_recorder.go`, `desktop/set_recording.go`).
+  - It records Render's output, not the sound card, so it is exact. The ring holds 24 s, as a sleeping disk can take ten to wake.
+  - The track list is for pointing at a moment ("at 14:02 it jarred") as much as for names. It never replaces an older list, because the dialog only asks about the WAV.
+  - An early end keeps its message on screen until it is closed: these recordings run with nobody there.
+  - Next: alpha.81 DJ touches. Note each touch in the track list.

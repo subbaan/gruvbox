@@ -7,7 +7,7 @@ import (
 
 const (
 	// Version is embedded at compile time
-	Version = "3.0.0-alpha.79"
+	Version = "3.0.0-alpha.80"
 )
 
 var (
@@ -25,6 +25,9 @@ var (
 
 	// TrimmedDir is where trimmed samples are saved
 	TrimmedDir string
+
+	// SetsDir is where recorded sets are saved
+	SetsDir string
 )
 
 // init initializes default paths
@@ -44,6 +47,7 @@ func init() {
 	SamplesDir = filepath.Join(BaseDir, "samples")
 	RecordingsDir = filepath.Join(SamplesDir, "recordings")
 	TrimmedDir = filepath.Join(SamplesDir, "trimmed")
+	SetsDir = filepath.Join(BaseDir, "sets")
 }
 
 // EnsureDirectories creates all required directories if they don't exist
@@ -54,6 +58,7 @@ func EnsureDirectories() error {
 		SamplesDir,
 		RecordingsDir,
 		TrimmedDir,
+		SetsDir,
 	}
 
 	for _, dir := range dirs {
@@ -72,6 +77,7 @@ func SetBaseDir(path string) error {
 	SamplesDir = filepath.Join(BaseDir, "samples")
 	RecordingsDir = filepath.Join(SamplesDir, "recordings")
 	TrimmedDir = filepath.Join(SamplesDir, "trimmed")
+	SetsDir = filepath.Join(BaseDir, "sets")
 
 	return EnsureDirectories()
 }

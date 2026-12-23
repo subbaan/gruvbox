@@ -83,7 +83,8 @@ type Player struct {
 	ride                                                      *Ride // control thread only
 	decks                                                     decks // audio thread only
 	bus                                                       *liveBus
-	grabbing                                                  *grabRing // audio thread only; nil offline
+	set                                                       atomic.Pointer[setRing] // while a set is recorded
+	grabbing                                                  *grabRing               // audio thread only; nil offline
 	grabNext, grabDone                                        atomic.Pointer[grabRing]
 	readAhead                                                 atomic.Int64 // bytes to keep queued; see SetLatency
 	grabbed                                                   []float32    // control thread only: what TakeGrab has read so far
@@ -496,6 +497,9 @@ func (p *Player) Render(output []float32) {
 	p.master.process(output)
 	if p.bus != nil && p.wasPlaying {
 		p.bus.measure(output)
+	}
+	if set := p.set.Load(); set != nil {
+		set.record(output, p.wasPlaying)
 	}
 }
 

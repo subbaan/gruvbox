@@ -110,8 +110,12 @@ favourites="$data/favourite-grooves.json"
 for _ in {1..30}; do
     sleep 1
     shot mixing
-    click 933 86 # Keep, once it is there
-    [[ -s "$favourites" ]] && break
+    # Keep, once it is there. It moves with the number of step pages; from the
+    # left, so that Save as… beside it is never hit.
+    for x in 933 988 1042 1096; do
+        click "$x" 86
+        [[ -s "$favourites" ]] && break 2
+    done
 done
 [[ -s "$favourites" ]] || fail "no new groove to keep after 30 seconds"
 sleep 12

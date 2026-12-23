@@ -70,6 +70,7 @@ type UI struct {
 	jam                                jamMode
 	auto                               autoMode
 	mix                                mixMode
+	set                                setMode
 	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
@@ -124,6 +125,7 @@ func Run(themeDir string, noAudio bool) error {
 		u.audioError = u.player.Open()
 	}
 	defer u.player.Close()
+	defer u.closeSet()
 	w.Resize(fyne.NewSize(1320, 780))
 	w.SetContent(u.content())
 	w.SetCloseIntercept(func() { u.discardConfirm(func() { w.SetCloseIntercept(nil); w.Close() }) })
@@ -152,6 +154,7 @@ func Run(themeDir string, noAudio bool) error {
 					u.updatePlaybackLabel()
 					u.autoTick()
 					u.jamTick()
+					u.setTick()
 					u.muteTick()
 					u.drawLiveClock()
 					u.samplerTick()
@@ -360,7 +363,7 @@ func (u *UI) showMainMenu() {
 	export.ChildMenu = fyne.NewMenu("Export WAV", u.exportItems()...)
 	randomAll := fyne.NewMenuItem("Randomise", nil)
 	randomAll.ChildMenu = fyne.NewMenu("Randomise", u.randomiseItems()...)
-	menu := fyne.NewMenu("Gruvbox", u.newGrooveItem(), fromTemplate, randomAll, fyne.NewMenuItem("Open…", u.open), save, saveAs, fyne.NewMenuItemSeparator(), export, fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Appearance…", u.settings), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Support on Ko-fi…", u.openKofi), fyne.NewMenuItem("About Gruvbox…", u.showAbout))
+	menu := fyne.NewMenu("Gruvbox", u.newGrooveItem(), fromTemplate, randomAll, fyne.NewMenuItem("Open…", u.open), save, saveAs, fyne.NewMenuItemSeparator(), export, u.setItem(), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Appearance…", u.settings), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Support on Ko-fi…", u.openKofi), fyne.NewMenuItem("About Gruvbox…", u.showAbout))
 	pop := widget.NewPopUpMenu(menu, u.window.Canvas())
 	button := u.menuButton
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(button).Add(fyne.NewPos(button.Size().Width-pop.MinSize().Width, button.Size().Height))
@@ -945,6 +948,7 @@ func (u *UI) writeProject(destination string) {
 				u.regenerated = false
 				u.session.MarkSavedProject(snapshot)
 				u.mixSaved(destination)
+				u.setSaved()
 				u.refresh()
 				u.rememberFile("projects", destination)
 				u.status.SetText("Saved " + destination)

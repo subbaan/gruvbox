@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.79
+Version: 3.0.0-alpha.80
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -514,7 +514,35 @@ Release to return to the groove. One effect can be held at a time.
 | Y | Tape stop slows the mix to silence |
 
 These effects process the live master output, including held tracks.
-They are absent from WAV exports and rolling song captures.
+They are absent from WAV exports and rolling song captures. To keep them,
+[record the set](#record-the-set).
+
+### Record the set
+
+**● Record set** in Perform, or in the **≡** menu, records everything you hear:
+live effects, fades, mixes and all. Choose a file, then leave it running for as
+long as you like. The button shows the time and the size so far. Press it again
+to finish.
+
+The recording is a 16-bit 44.1 kHz stereo WAV, at about 10 MB a minute or
+600 MB an hour. It begins when you press Play and leaves out the time playback
+is stopped. New ones go in the `sets` folder unless you choose another.
+
+A track list with the same name sits beside it, as plain text:
+
+```text
+    0:00  Dub · D Natural minor · 124 BPM
+    4:08  Mix → NEW · Dub · G Natural minor · 126 BPM
+    4:23      The bass, kick and key change
+    6:12      Conductor · Rise
+```
+
+Use it to find a moment again, or to name the grooves when you share the set.
+
+You can close Gruvbox while it records, and the file is finished first. After a
+crash you lose a few seconds at most. If the disk fills up, recording stops, a
+message says so and what fitted is kept. After more than six hours it carries on
+in a second file, as a WAV cannot be longer.
 
 ### Map the eight macros
 
@@ -544,7 +572,8 @@ tracks in the project. An inactive fader needs an eligible, unheld target.
 44.1 kHz stereo WAV. A pattern export loops seamlessly by default: the
 effect tails from the previous pass are already sounding at the start. A song
 export adds the tails at the end. Right-click a track name and choose
-**Render this track to WAV** to export one track on its own.
+**Render this track to WAV** to export one track on its own. To keep a live
+performance or a long Jam as you heard it, [record the set](#record-the-set).
 
 ### Export stems
 
@@ -605,6 +634,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.80** can [record the set](#record-the-set): everything you hear,
+for as long as you like, with a track list beside it.
 
 **3.0.0-alpha.79** makes [mixes](#mix-into-other-grooves) smoother: parts fade
 in and out like records on a DJ's mixer, and the tempo holds still.

@@ -56,6 +56,9 @@ func (u *UI) updatePlaybackLabel() {
 	if u.player.Auditioning() {
 		state += " · Preview"
 	}
+	if clock := u.setClock(); clock != "" {
+		state += " · ● REC " + clock
+	}
 	u.playbackLabel.SetText(state)
 }
 

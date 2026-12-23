@@ -275,8 +275,10 @@ func TestScreenshots(t *testing.T) {
 	u.mix.source.SetSelected("new")
 	u.window.Resize(fyne.NewSize(1320, 960)) // room for the whole tab
 	playBars(u, 2, nil)
+	u.startSet(filepath.Join(t.TempDir(), "set.wav"))
+	defer u.closeSet()
 	u.mixNow()
-	playBars(u, 12, nil)
+	playBars(u, 12, u.setTick)
 	u.updatePlaybackLabel()
 	u.drawLiveClock()
 	u.syncConductor()

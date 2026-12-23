@@ -3,6 +3,20 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.80
+
+- **● Record set** in Perform and in the ≡ menu records everything you hear to a
+  WAV, live effects and mixes included, for as long as you like. It leaves out
+  the time playback is stopped.
+- A track list beside the file gives the time of each groove, mix, Conductor
+  move and Jam change.
+- The file can be played even after a crash. A full disk ends the recording and
+  keeps what fitted. Past the length a WAV can have, it carries on in a second
+  file.
+- New recordings go in a `sets` folder beside your projects.
+- Fixed: when a mix changed the number of mute pads, the rows below them could
+  overlap or leave a gap.
+
 ## 3.0.0-alpha.79
 
 - **Mixes are smoother.** Parts now fade in and out over several bars, where

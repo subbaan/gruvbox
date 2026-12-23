@@ -195,3 +195,36 @@ func TestConductorControls(t *testing.T) {
 		t.Fatal("drop failed to return to base groove")
 	}
 }
+
+// A mix brings tracks and takes them away. The rows below the mute pads have
+// to make room for them, and close up again.
+func TestRowsFollowTheMutePads(t *testing.T) {
+	u, _ := redesignUI(t)
+	u.editorTabs.SelectIndex(4)
+	check := func(tracks int) {
+		t.Helper()
+		if n := len(u.session.Project.Tracks); n != tracks {
+			t.Fatalf("%d tracks", n)
+		}
+		rows := u.surface.rows.Objects
+		for i := 1; i < len(rows); i++ {
+			gap := rows[i].Position().Y - rows[i-1].Position().Y - rows[i-1].MinSize().Height
+			if gap < 0 || gap > 8 {
+				t.Fatalf("with %d tracks, row %d is %.0f below the one above it", tracks, i, gap)
+			}
+		}
+	}
+	check(6)
+	before := u.session.Project.Clone()
+	for range 7 {
+		u.edit("Add", func(p *groove.Project) error {
+			p.Tracks = append(p.Tracks, groove.NewTrack(groove.Kick, 0))
+			return nil
+		})
+	}
+	u.syncMutePads()
+	check(13)
+	u.edit("Back", func(p *groove.Project) error { *p = before; return nil })
+	u.syncMutePads()
+	check(6)
+}

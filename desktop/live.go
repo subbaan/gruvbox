@@ -18,6 +18,7 @@ type muteRequest struct {
 	mute bool
 }
 type liveSurface struct {
+	rows             *fyne.Container // the whole of Perform
 	grid             *fyne.Container
 	pads             map[string]*widget.Button
 	pending          map[string]muteRequest
@@ -194,6 +195,11 @@ func (u *UI) syncMutePads() {
 			l.pads[id] = pad
 		}
 		l.grid.Refresh()
+		// Fyne loses the new height if another part of the tab changes size in
+		// the same frame, which leaves a gap or an overlap below the pads.
+		if l.rows != nil {
+			l.rows.Layout.Layout(l.rows.Objects, l.rows.Size())
+		}
 	}
 	for id := range l.pending {
 		if l.pads[id] == nil || !u.player.Playing() || u.player.SongMode() {

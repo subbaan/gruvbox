@@ -346,4 +346,5 @@ func (u *UI) jamMove(cue string, bar uint64) {
 	}
 	u.regenerated = true
 	u.jam.state = state
+	u.noteSet(float64(bar), "Jam · "+info, true)
 }

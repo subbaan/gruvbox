@@ -206,6 +206,15 @@ operations belong in either render loop. Test alignment with
   thread hands Render an empty ring and gets the full one back, so neither
   thread touches a buffer the other is using. `TakeGrab` joins rings, because
   each starts empty.
+- `groove/set_recorder.go` records a set. Render copies its finished output,
+  after the master, into a `setRing` and drops the block if the ring is full; it
+  never waits. A goroutine writes the file, brings its header up to date every
+  few seconds and moves on to a second file before 4 GB. Lost frames are counted
+  and reported. Bad disks are tested through `setFile`.
+- `desktop/set_recording.go` has the button and the track list. `listSet`
+  compares what is playing with what the list says last, on every tick. Note
+  anything that happens on a downbeat with `u.noteSet(bar, …)`, which works out
+  its time in the file.
 - `groove/vocal.go` gives tagged vocals their rests. A `vocalRest` hangs off
   the `playTrack`, is nil without the tag, and outlives edits as voices do.
   `step` runs once per step and says whether it may trigger; `vocalTurns` is
@@ -274,6 +283,10 @@ pad keys, mouse holds and latency changes in the real window.
 
 `jam-smoke.sh` leaves the app jamming with both Auto buttons on, in the same
 silent setup, then mixes into another groove and keeps it. It takes two minutes.
+
+`record-smoke.sh` records a set in that setup and ends the app while it records,
+once politely and once with `kill -9`. Both files must be playable. It takes
+half a minute.
 
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other
