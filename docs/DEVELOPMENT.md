@@ -289,6 +289,14 @@ go test ./...
 go test -race ./capture ./groove ./synth ./effects ./theme
 ```
 
+The desktop tests take minutes in one process. This runs them three at a time:
+
+```bash
+go test -c -o /tmp/desktop.test ./desktop && cd desktop
+/tmp/desktop.test -test.list . | grep '^Test' | xargs -P 3 -n 20 sh -c \
+    '/tmp/desktop.test -test.run "^($(echo "$@" | tr " " "|"))\$"' sh
+```
+
 Some tests write files to listen to or look at when an environment variable
 names a directory:
 
@@ -310,6 +318,9 @@ ImageMagick and write captures to `artifacts/` (not checked in):
 ```bash
 xvfb-run -a -s '-screen 0 1440x1000x24' bash scripts/gui-smoke.sh
 ```
+
+Several can run at once if each has its own display (`xvfb-run -n 191`, `-n 192`
+and so on instead of `-a`).
 
 `sampler-smoke.sh` also runs a private PulseAudio server with a null sink, so
 it exercises the audio device without making a sound. It is the only check of

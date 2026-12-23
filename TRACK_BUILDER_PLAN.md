@@ -89,6 +89,41 @@ The last 20 Randomise results (seed + label + project snapshot of the slot)
 in a strip/menu; star to keep favourites (saved in settings). Picking one
 restores it as an undoable edit.
 
+## 5. Varied mixes — next, not started
+
+Step 4 of the DJ plan the user approved on 2026-12-23. Steps 1 to 3 are
+alpha.79 (smoother mixes), alpha.80 (record the set) and alpha.81 (touches).
+One version, then stop so that the user can listen.
+
+`mixStages`, `mixLanes` and the rules in `arrives` become a `MixStyle` that
+`PlanMix` chooses:
+
+- **Blend:** the mix as it is now.
+- **Bass-kill blend:** the same, with the lows out for the 2 bars before the swap.
+- **Echo-out cut:** the old groove echoes out and the new one lands whole on the
+  one. At most one mix in four, and preferred when the keys do not go together.
+  `stepMix(bar, true)` already makes all stages at once.
+- **Breakdown mix:** the drums fall away, the new melody comes in alone, then its
+  kick and bass land.
+
+Never the same style twice running. The Mix row gets one more menu: **varied** or
+**blends only**, remembered in `jam.json`. New things start switched off in this
+plan, so begin with blends only unless the user says otherwise. Watch the width
+of the row: see alpha.87 in `UI_REDESIGN_PLAN.md`.
+
+What takes the blend's timing for granted (`MixSwap`, `MixFill`, `MixBars`):
+
+- `mixAlong` in `desktop/mix.go`: the drum fill, and the track list's "The bass,
+  kick and key change".
+- `mixLeaving`, which decides whose groove Keep saves, and `mixProgress`.
+- `voxSpot` in `desktop/vox.go`: vocals lead up to the swap.
+- `mixLamp` needs nothing. A style that uses a touch's sound could light its pad
+  too, through `lightPads`.
+
+Tests that must still hold: `TestMixStaysLevelThroughout`,
+`TestMixNeverPlaysTwoKeysAtOnce`, `TestInterruptedMixes` and `TestMixIsOneUndo`,
+each for every style. The tempo stays steady during any mix.
+
 ## Session log
 
 - 2026-11-06: plan written.
@@ -224,5 +259,5 @@ restores it as an undoable edit.
   - Folders get equal turns. By file count, `long` would be heard once in nine.
   - Five of the 150 short takes have a real pause and become verses of two bars.
   - Not heard by the user yet: answer levels (-4 and -8 LU), and whether every short line should be answered this often.
-- **2026-12-23 (alpha.88)** Cued and running states on the buttons, the user's idea; see `UI_REDESIGN_PLAN.md`.
-- **Next:** hear what the user thinks of the touches and the vocals, then step 4 of the DJ plan, varied mixes.
+- **2026-12-23 (alpha.88)** Cued and running states on the buttons, the user's idea; see `UI_REDESIGN_PLAN.md`. Their verdict: "Just right".
+- **Where things stand (2026-12-23):** alpha.79 to alpha.88 are committed and not pushed. The user has not yet said how the DJ touches (alpha.81) or the new vocals (alpha.87) sound. They were offered varied mixes (section 5), or fixing either of those first, and restarted the session before choosing: ask which.
