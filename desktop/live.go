@@ -80,6 +80,12 @@ func (u *UI) drawLiveClock() {
 	if !u.performing() || l.clock == nil {
 		return
 	}
+	// A click on a menu or a fader gives it the keyboard, and then the pads' keys
+	// would do nothing. While a menu is open, the focus is the menu's own.
+	switch u.window.Canvas().Focused().(type) {
+	case *widget.Select, *widget.Slider:
+		u.window.Canvas().Unfocus()
+	}
 	if l.held != nil && (len(u.modalOrder) > 0 || !u.player.Playing() || l.keyboard && u.window.Canvas().Focused() != nil) {
 		u.releaseEffect()
 	}
@@ -347,7 +353,11 @@ func (p *effectPad) endMouse() {
 	}
 }
 func (u *UI) pressEffect(p *effectPad, keyboard bool) {
-	if !u.performing() || u.activeDrawer != nil || !u.player.Playing() || len(u.modalOrder) > 0 || u.surface.held == p {
+	if !u.performing() || len(u.modalOrder) > 0 || u.surface.held == p {
+		return
+	}
+	if !u.player.Playing() {
+		u.status.SetText("Hold FX work on what is playing: press Space first")
 		return
 	}
 	u.releaseEffect()

@@ -216,3 +216,5 @@ restores it as an undoable edit.
 - **Next:** **vocal drops**, which the user wants after the DJ touches (2026-12-23). Step 4 of the DJ plan, varied mixes, is still to do. The user is building a local AI tool that makes voice samples and asked what suits: short, flat, slow, dry lines of 1 to 5 words.
   - Idea: a vocals folder that Jam draws from, sparingly. A line every few minutes, in a breakdown or just before a Drop, with another effect each time and never the same line twice running. The timing and the echo out of `touchTick` can be reused.
   - To solve: a mix mutes sampler tracks at the change of bass (unless held with H), so a vocal has to live outside the groove's own tracks.
+  - The user has made a folder for them: `vocal`, in `config.SamplesDir`. Test with made-up WAVs only.
+  - Proposed: render each line with its effect offline, on a goroutine, to a finished stereo buffer matched in loudness to the groove. Render then only adds it to the mix at an exact beat, so any effect is possible and nothing allocates. Add it after the live bus and before Grab, so that a line can speak into the gap of a touch.

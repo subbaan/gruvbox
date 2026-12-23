@@ -228,3 +228,73 @@ func TestRowsFollowTheMutePads(t *testing.T) {
 	u.syncMutePads()
 	check(6)
 }
+
+// The pads and their keys work whatever is open beside them.
+func TestHoldFXWithASidePanelOpen(t *testing.T) {
+	u, _ := redesignUI(t)
+	u.editorTabs.SelectIndex(4)
+	u.key(u.surface.fx[0].key)
+	if u.surface.held != nil || !strings.Contains(u.status.Text, "press Space") {
+		t.Fatalf("while stopped: held %v, %q", u.surface.held, u.status.Text)
+	}
+	u.togglePlay()
+	block := make([]float32, groove.BlockSize*2)
+	check := func(where string) {
+		t.Helper()
+		for _, pad := range u.surface.fx {
+			for _, keyboard := range []bool{true, false} {
+				if keyboard {
+					u.key(pad.key)
+				} else {
+					pad.MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+				}
+				u.player.Render(block)
+				u.drawLiveClock()
+				if u.surface.held != pad || pad.Importance != widget.HighImportance {
+					t.Fatalf("%s: %s does nothing (key: %v)", where, pad.Text, keyboard)
+				}
+				if keyboard {
+					u.effectKeyUp(&fyne.KeyEvent{Name: pad.key})
+				} else {
+					pad.MouseUp(nil)
+				}
+				if u.surface.held != nil || pad.Importance != widget.MediumImportance {
+					t.Fatalf("%s: %s is stuck (key: %v)", where, pad.Text, keyboard)
+				}
+			}
+		}
+	}
+	check("alone")
+	var menu *widget.Select
+	var fader *widget.Slider
+	for _, o := range test.LaidOutObjects(u.window.Content()) {
+		switch o := o.(type) {
+		case *widget.Select:
+			menu = o
+		case *widget.Slider:
+			fader = o
+		}
+	}
+	for _, control := range []fyne.Focusable{menu, fader} { // as after a click on it
+		u.window.Canvas().Focus(control)
+		u.drawLiveClock()
+		if u.window.Canvas().Focused() != nil {
+			t.Fatalf("%T keeps the keyboard", control)
+		}
+	}
+	u.window.Canvas().Focus(u.bpm) // but typing is left alone
+	u.drawLiveClock()
+	if u.window.Canvas().Focused() == nil {
+		t.Fatal("the tempo box lost the keyboard")
+	}
+	u.window.Canvas().Unfocus()
+	for name, open := range map[string]func(){"history": u.showHistory, "any other": func() { u.openDrawer("Tools", nil) }} {
+		open()
+		if u.activeDrawer == nil {
+			t.Fatal("no panel")
+		}
+		check(name)
+		u.activeDrawer.Close()
+		check("after " + name)
+	}
+}

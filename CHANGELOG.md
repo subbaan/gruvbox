@@ -3,6 +3,14 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.82
+
+- Fixed: **Hold FX did nothing while a side panel was open**, such as Groove
+  history. The pads and their keys now work beside any panel.
+- Fixed: the Perform keys did nothing after a menu or a fader was used, until
+  something else was clicked.
+- Holding a pad while playback is stopped now says why nothing is heard.
+
 ## 3.0.0-alpha.81
 
 - **DJ touches.** The new **Auto** button under Hold FX takes the bass out and

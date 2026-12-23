@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.81
+Version: 3.0.0-alpha.82
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 

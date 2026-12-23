@@ -301,6 +301,10 @@ silent setup, then mixes into another groove and keeps it. It takes two minutes.
 once politely and once with `kill -9`. Both files must be playable. It takes
 half a minute.
 
+`holdfx-smoke.sh` holds a pad by mouse and by key: at first, after a menu and
+after faders, and with Groove history open. Fyne gives the keyboard to whatever
+was clicked, which the test driver does not do, so key problems only show here.
+
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other
 windows called "gruvbox" may be someone's terminal or their own copy of the
