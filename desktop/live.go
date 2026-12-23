@@ -85,7 +85,7 @@ func (u *UI) drawLiveClock() {
 	roles := u.scheme.Roles()
 	playing := u.player.Playing()
 	clock := u.player.BarClock()
-	display := u.player.AudibleBarClock(u.session.Project.BPM)
+	display := u.player.AudibleBarClock(u.tempo())
 	phase := int(display*16) % 16
 	title := "Stopped"
 	if playing {

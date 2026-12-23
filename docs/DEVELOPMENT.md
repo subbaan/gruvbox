@@ -146,9 +146,21 @@ operations belong in either render loop. Test alignment with
   makes the changes, one of `mixStages` at a time. New parts are new tracks with
   fresh IDs. An old track first loses its notes, so that its echoes ring out,
   and is removed a stage later unless another pattern or a song section needs
-  it. No stage may leave synths of both grooves playing.
+  it. Synths of both grooves may only overlap if their keys are `related`, and
+  two basses or kicks never.
+- `groove/deck.go` is a DJ's mixer for that: channels with a fader, a low cut
+  and a high cut. `mixLanes` holds their movement by bar and `Mix.begin` puts
+  each track in a channel. `Player.SetRide` hands a `Ride` to the next Publish,
+  and Render follows it by bar position. Give it up with `Ride.Release`, never
+  by dropping it: a part would jump, or stay faded out. Tracks in no channel
+  (and held ones) take the old path, bit for bit. Exports have no ride, and
+  **Keep last** does not record the fades.
+- `QueueMixFill` is the fill before a mix's drop. Unlike a cued fill it leaves
+  every loop's place alone, and `loopsFromTop` lines them up at the drop.
 - `desktop/mix.go` schedules it. `u.mix.run` is the mix under way: Jam and Auto
-  Conductor wait for it, and `u.heard` lays its gliding tempo over the project.
+  Conductor wait for it. `u.tempo()` is the tempo playing: a mix keeps the one
+  it began at, and `creepTick` then moves it to the project's own in small
+  steps. Use it, not `session.Project.BPM`, for anything about what is heard.
   The stages share one undo step through `Session.DoJam`'s merge key.
   `Session.Mix` remembers what the last one brought in, for the line above the
   tabs. Call `u.endMix` before switching the pattern or the transport, and

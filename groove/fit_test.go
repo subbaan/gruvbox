@@ -227,6 +227,7 @@ func collisionRate(bass Pattern, line []Step) (rate, density float64) {
 // of their notes land on bass notes than an unrelated line's would, and they
 // keep at least half their notes.
 func TestUpperPartsAnswerTheBass(t *testing.T) {
+	t.Parallel()
 	var rate, density float64
 	n := 0
 	for _, style := range GrooveStyles {

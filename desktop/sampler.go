@@ -341,7 +341,7 @@ func (u *UI) tempoTools(id string) fyne.CanvasObject {
 	guess := widget.NewButton("Guess", func() {
 		t := track()
 		start, end := groove.SampleRegion(*t)
-		setBeats(float64(groove.GuessBeats(end-start, t.Sample.Rate(), u.session.Project.BPM)))
+		setBeats(float64(groove.GuessBeats(end-start, t.Sample.Rate(), u.tempo())))
 	})
 	use := widget.NewButton("Set project tempo", func() {
 		bpm := math.Round(groove.LoopBPM(*track())*100) / 100

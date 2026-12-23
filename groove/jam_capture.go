@@ -64,7 +64,7 @@ func (p *Player) jamDownbeat(start bool) {
 		r.count.Store(n + 1)
 	}
 	launch := p.patternLaunch.Load()
-	if start || launch != r.launch || r.cue != nil || p.performance != nil {
+	if start || launch != r.launch || r.cue != nil || p.performance != nil && !p.performance.flows {
 		r.offset = 0
 	} else {
 		r.offset++

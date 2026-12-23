@@ -199,3 +199,8 @@ restores it as an undoable edit.
   - `recent` puts off grooves played lately, and the one playing is never picked. New grooves sit at their style's usual tempo where the 10% allows, which pulls a long run back to normal tempos.
   - Found on the way: tracks added during playback started off the beat, synced echoes clicked on a tempo change, and Keep last refused after a lineup change. All fixed.
   - Follow-ups: bring in samplers from saved projects; mix from a chosen folder.
+- **2026-12-23 (alpha.79)** User on alpha.78's mixes: "not as smooth as a real DJ and the one thing that is easy to notice is bpm changes". Agreed four steps, with a listen after each: alpha.79 smoother mixes, alpha.80 recording the set, alpha.81 DJ touches (bass kill and so on, sparingly, following Jam's amount), alpha.82 varied mixes. An energy curve over the whole set was offered and not chosen.
+  - Causes: the whole tempo difference (up to 10%) glided across in 16 bars, parts swapped outright, and the fill sent every loop back to its first bar.
+  - Tempo: steady in the mix, then half a BPM every 8 bars. `grabRing` forgets its bars at a tempo change, hence few steps and not a glide.
+  - Fades: `groove/deck.go`. All of the old groove now leaves at the drop, as it has faded by then. Nearly every groove is a 303 lead that carries the low end plus one second part, so that second part is what comes in early (never a "layer", which doubles the lead an octave down).
+  - Measured over 16 mixes: never more than 0.5 dB above the louder groove or 1.3 dB below the quieter one (alpha.78: 0.5 and 1.9).

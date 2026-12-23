@@ -60,12 +60,14 @@ type playTrack struct {
 	baseLeft, baseRight float32
 	level               float64 // fader and trim, before panning
 	soloMuted           bool
+	channel             int // of the ride's, or 0
 	effects             []preparedEffect
 	vocal               *vocalRest // nil unless the track is tagged as a vocal
 }
 type playback struct {
 	atBeat       uint64 // zero for a normal block-boundary edit
 	jam          *jamSource
+	ride         *Ride
 	project      Project
 	tracks       []playTrack // Audio-owned current bank.
 	live         []playTrack
@@ -78,6 +80,8 @@ type playback struct {
 // publication adopts the newest prepared state only at the next audio block.
 type Player struct {
 	conductor                                                 conductor
+	ride                                                      *Ride // control thread only
+	decks                                                     decks // audio thread only
 	bus                                                       *liveBus
 	grabbing                                                  *grabRing // audio thread only; nil offline
 	grabNext, grabDone                                        atomic.Pointer[grabRing]
@@ -151,7 +155,7 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 		beat = next.atBeat
 	}
 	state := &playback{atBeat: beat, project: project.Clone(), liveRevision: 1}
-	state.jam = prepareJamSource(state.project)
+	state.jam, state.ride = prepareJamSource(state.project), p.ride
 	if previous := p.prepared; previous != nil {
 		state.liveRevision = previous.liveRevision
 		changed := project.Pattern != previous.project.Pattern || len(project.Tracks) != len(previous.project.Tracks)
@@ -212,7 +216,7 @@ func (p *Player) PublishAtBeat(project Project, beat uint64) {
 				track = withTrackState(track, track.Patterns[slot].State)
 			}
 			level := track.mixLevel() * .45
-			tracks[i] = playTrack{track: track, voice: nextCache[track.ID], level: level, baseLeft: float32(level * math.Sqrt((1-track.Pan)/2)), baseRight: float32(level * math.Sqrt((1+track.Pan)/2))}
+			tracks[i] = playTrack{track: track, channel: state.ride.channel(track), voice: nextCache[track.ID], level: level, baseLeft: float32(level * math.Sqrt((1-track.Pan)/2)), baseRight: float32(level * math.Sqrt((1+track.Pan)/2))}
 			solo = solo || track.Solo
 		}
 		for i := range tracks {
@@ -508,7 +512,11 @@ func (p *Player) adoptPlayback(next *playback, restart bool) {
 	if !reset && p.wasPlaying {
 		p.joinVoices(previous)
 	}
+	p.decks.adopt(next.ride, p.bar())
 }
+
+// bar is the transport's position in bars since Play.
+func (p *Player) bar() float64 { return float64(p.barsPlayed) + p.barPhase/4 }
 
 // joinVoices puts tracks that were just added in step with the others, which
 // have been playing since phraseStart. The step under way is left out.
@@ -710,8 +718,18 @@ func (p *Player) renderTracks(output []float32, stems []stemBlock) {
 			if stems != nil {
 				stems[i][frame*2], stems[i][frame*2+1] = left, right
 			}
+			if t.channel != 0 && p.decks.ride != nil {
+				p.decks.sums[t.channel][0] += left
+				p.decks.sums[t.channel][1] += right
+				continue
+			}
 			output[frame*2] += left
 			output[frame*2+1] += right
+		}
+		if p.decks.ride != nil {
+			both := p.decks.mix(p.bar())
+			output[frame*2] += both[0]
+			output[frame*2+1] += both[1]
 		}
 		p.barPhase += project.BPM / (60 * SampleRate)
 	}

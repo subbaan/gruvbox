@@ -231,9 +231,10 @@ func (u *UI) content() fyne.CanvasObject {
 	u.bpm = newCommitEntry(fmt.Sprintf("%.0f", u.session.Project.BPM), func(value string) {
 		bpm, err := strconv.ParseFloat(value, 64)
 		if err != nil || bpm < 40 || bpm > 300 {
-			u.bpm.SetValue(fmt.Sprintf("%.0f", u.session.Project.BPM))
+			u.bpm.SetValue(fmt.Sprintf("%.0f", u.tempo()))
 			return
 		}
+		u.mix.bpm = 0
 		u.edit("Tempo", func(p *groove.Project) error { p.BPM = bpm; return nil })
 	})
 	bpmBox := container.NewGridWrap(fyne.NewSize(65, 34), u.bpm)
@@ -465,7 +466,7 @@ func (u *UI) refreshTransport() {
 	u.updatePlaybackLabel()
 	u.updateJam()
 	u.updateProjectTitle()
-	setEntry(u.bpm, fmt.Sprintf("%.0f", p.BPM))
+	u.drawTempo()
 	if u.liveSlider != u.swing {
 		setSlider(u.swing, p.Swing*100)
 		setLabel(u.swingLabel, fmt.Sprintf("Swing %.0f%%", u.swing.Value))
@@ -523,16 +524,19 @@ func (u *UI) togglePlay() {
 	u.jam.next, u.jam.cue = 0, ""
 	u.stopConducting()
 	u.endMix()
+	u.creepTick()
 	u.updateJam()
 	u.refresh()
 }
 func (u *UI) undo() {
 	u.finishLiveSlider()
 	run, stage := u.mix.run, strings.HasPrefix(u.session.LastAction, mixAction)
+	mix, tempo := u.session.Mix, u.tempo()
 	if u.session.Undo() {
 		if run != nil && (stage || u.session.Mix != run) {
 			u.dropMix()
 		}
+		u.keepTempo(mix, tempo)
 		clear(u.surface.pending)
 		u.publish(0)
 		u.refresh()
@@ -540,7 +544,9 @@ func (u *UI) undo() {
 }
 func (u *UI) redo() {
 	u.finishLiveSlider()
+	mix, tempo := u.session.Mix, u.tempo()
 	if u.session.Redo() {
+		u.keepTempo(mix, tempo)
 		clear(u.surface.pending)
 		u.publish(0)
 		u.refresh()

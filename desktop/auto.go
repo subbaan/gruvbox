@@ -41,12 +41,10 @@ type autoMode struct {
 const driftSteps = 8
 
 // heard is the project as it sounds: the session's, with the faders where
-// Auto has them and the tempo a mix has reached.
+// Auto has them and at the tempo that is playing.
 func (u *UI) heard() groove.Project {
 	p := u.auto.values.Over(u.session.Project)
-	if u.gliding() {
-		p.BPM = u.mix.bpm
-	}
+	p.BPM = u.tempo()
 	return p
 }
 

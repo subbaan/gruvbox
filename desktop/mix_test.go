@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,23 +58,21 @@ func TestMixNowMovesToASavedGrooveAndUndoesInOne(t *testing.T) {
 	u.togglePlay()
 	playBars(u, 1, nil)
 	test.Tap(u.mix.nowButton)
-	target, last := 284., from
+	const target = 284.
 	started := -1.
 	playBars(u, 26, func() {
 		if u.mix.run != nil && started < 0 {
 			started = u.mix.start
 		}
-		bpm := u.heard().BPM
-		if bpm < last-1e-9 || bpm-last > .5 {
-			t.Fatalf("the tempo jumped from %.2f to %.2f", last, bpm)
+		if bpm := u.heard().BPM; u.mix.run != nil && bpm != from {
+			t.Fatalf("the tempo moved to %.2f during the mix", bpm)
 		}
-		last = bpm
 	})
 	if started < 0 || math.Mod(started, 4) != 0 {
 		t.Fatalf("started at bar %.2f", started)
 	}
-	if u.mix.run != nil || last != target || u.session.Project.BPM != target {
-		t.Fatalf("still mixing: %v, at %.2f BPM, not %.2f", u.mix.run != nil, last, target)
+	if u.mix.run != nil || u.heard().BPM > from+1 || u.session.Project.BPM != target {
+		t.Fatalf("still mixing: %v, at %.2f BPM", u.mix.run != nil, u.heard().BPM)
 	}
 	if u.session.Mix == nil || u.session.Mix.Source.ID != path || !strings.HasPrefix(u.jam.indicator.Text, "mine") {
 		t.Fatalf("the line above the tabs says %q", u.jam.indicator.Text)
@@ -83,16 +83,64 @@ func TestMixNowMovesToASavedGrooveAndUndoesInOne(t *testing.T) {
 	if !u.hasTheme() || !u.regenerated || len(u.history.recent) != 2 {
 		t.Fatal("no theme, no overwrite warning or no history", u.hasTheme(), u.regenerated, len(u.history.recent))
 	}
+	playing := u.heard().BPM
 	u.undo()
 	if !reflect.DeepEqual(u.session.Project, before) {
 		t.Fatal("one undo did not take the mix back")
 	}
-	if u.session.Mix != nil || u.heard().BPM != from {
-		t.Fatal("the mix is still marked")
+	if u.session.Mix != nil || u.heard().BPM != playing {
+		t.Fatalf("the mix is still marked, or the tempo jumped from %.1f to %.1f", playing, u.heard().BPM)
 	}
 	u.redo()
-	if u.session.Mix == nil || u.session.Project.BPM != target {
+	if u.session.Mix == nil || u.session.Project.BPM != target || u.heard().BPM != playing {
 		t.Fatal("redo did not bring it back")
+	}
+}
+
+// After a mix the tempo creeps to the groove's own: half a BPM at a time, on
+// the downbeat of every eighth bar.
+func TestTempoCreepsAfterAMix(t *testing.T) {
+	u := mixUI(t, 1)
+	saveGroove(t, u, config.ProjectsDir, "mine", 272, 2)
+	u.mix.from = mixSaved
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	last, steps := 270., []float64{}
+	watch := func() {
+		if bpm := u.heard().BPM; bpm != last {
+			steps, last = append(steps, bpm), bpm
+			if bar := u.player.BarClock() + jamLead; math.Mod(bar, creepBars) > .2 {
+				t.Fatalf("the tempo moved at bar %.2f", bar)
+			}
+			if u.bpm.Text != strconv.FormatFloat(math.RoundToEven(bpm), 'f', 0, 64) {
+				t.Fatalf("playing at %.1f, but the box says %s", bpm, u.bpm.Text)
+			}
+		}
+	}
+	playBars(u, 40, watch)
+	if u.session.Mix == nil || !reflect.DeepEqual(steps, []float64{270.5, 271, 271.5}) && !reflect.DeepEqual(steps, []float64{270.5, 271}) {
+		t.Fatal("steps", steps)
+	}
+	u.togglePlay() // a stop lets it go
+	if u.heard().BPM != 272 || u.bpm.Text != "272" {
+		t.Fatalf("stopped at %.1f, box %s", u.heard().BPM, u.bpm.Text)
+	}
+}
+
+func TestTypingATempoTakesOver(t *testing.T) {
+	u := mixUI(t, 1)
+	saveGroove(t, u, config.ProjectsDir, "mine", 290, 2)
+	u.mix.from = mixSaved
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	playBars(u, 24, nil)
+	if u.mix.run != nil || u.session.Project.BPM != 290 || u.heard().BPM > 271 {
+		t.Fatal("no mix to take over from", u.heard().BPM)
+	}
+	u.bpm.SetText("290") // the groove's own, but now
+	u.bpm.OnSubmitted("")
+	if u.heard().BPM != 290 {
+		t.Fatalf("still at %.1f", u.heard().BPM)
 	}
 }
 
@@ -128,10 +176,8 @@ func TestMixMarksNewGroovesUntilSaved(t *testing.T) {
 
 func TestMixesComeOnTimeAndTakeTurns(t *testing.T) {
 	u := mixUI(t, 5)
-	// New grooves are slower where they can be, as styles are, so the second
-	// file is near the one made after the first.
-	saveGroove(t, u, config.ProjectsDir, "one", 244, 6)
-	saveGroove(t, u, config.ProjectsDir, "two", 225, 7)
+	saveGroove(t, u, config.ProjectsDir, "one", 250, 6)
+	saveGroove(t, u, config.ProjectsDir, "two", 246, 7)
 	u.mix.from, u.mix.every = mixBoth, 64
 	u.jam.every = 4
 	u.setJam(true)
@@ -211,6 +257,28 @@ func TestInterruptedMixes(t *testing.T) {
 		if u.mix.run != nil || u.session.Mix != nil {
 			t.Fatal("undo did not stop the mix")
 		}
+		// No part may stay as the mix's faders left it.
+		p := u.session.Project
+		hat := slices.IndexFunc(p.Tracks, func(t groove.Track) bool {
+			return t.Kind == groove.ClosedHat && !t.Mute && !groove.PatternEmpty(groove.Project{Tracks: []groove.Track{t}}, p.Pattern)
+		})
+		if hat < 0 {
+			t.Fatal("no hat to listen to")
+		}
+		id, level := p.Tracks[hat].ID, func(u *UI) (peak float32) {
+			u.edit("Solo", func(p *groove.Project) error { p.Track(p.Tracks[hat].ID).Solo = true; return nil })
+			playBars(u, 2, nil)
+			block := make([]float32, groove.SampleRate*2)
+			u.player.Render(block)
+			return slices.Max(block)
+		}
+		fresh := mixUI(t, 11)
+		fresh.togglePlay()
+		playBars(fresh, 12, nil)
+		if got, want := level(u), level(fresh); got < want*.7 {
+			t.Fatalf("%s came back at %.4f, not %.4f", id, got, want)
+		}
+		u.undo()
 		playBars(u, 20, nil)
 		if u.session.Mix != nil {
 			t.Fatal("the mix went on")
@@ -237,6 +305,101 @@ func TestInterruptedMixes(t *testing.T) {
 			t.Fatal("the mix outlived its project")
 		}
 	})
+}
+
+// peakOf is the loudest sample over the next bars.
+func peakOf(u *UI, bars int) (peak float32) {
+	block := make([]float32, 512)
+	for end := u.player.BarClock() + float64(bars); u.player.BarClock() < end; {
+		u.player.Render(block)
+		u.autoTick()
+		u.jamTick()
+		peak = max(peak, slices.Max(block))
+	}
+	return
+}
+
+// Tracks that another pad needs stay in the project, and must be heard there.
+func TestOtherPadsSoundTheSameAfterAMix(t *testing.T) {
+	begin := func() *UI {
+		u := mixUI(t, 11)
+		p := u.session.Project.Clone()
+		for i := range p.Tracks {
+			p.Tracks[i].Mute = p.Tracks[i].Kind != groove.ClosedHat
+			steps := p.Tracks[i].Patterns[0].Steps
+			for n := range steps {
+				steps[n].Active = steps[n].Active || p.Tracks[i].Kind == groove.ClosedHat
+			}
+			p.Tracks[i].Patterns[5] = groove.Pattern{Steps: slices.Clone(steps), Resolution: p.Tracks[i].Patterns[0].Resolution}
+		}
+		u.replaceProject(p, "")
+		u.mix.from = mixNew
+		u.togglePlay()
+		return u
+	}
+	u, fresh := begin(), begin()
+	test.Tap(u.mix.nowButton)
+	playBars(u, 24, nil)
+	if u.mix.run != nil || u.session.Mix == nil {
+		t.Fatal("no mix, or not finished")
+	}
+	for _, u := range []*UI{u, fresh} {
+		u.edit("Solo", func(p *groove.Project) error {
+			for i := range p.Tracks {
+				p.Tracks[i].Mute = p.Tracks[i].Kind != groove.ClosedHat
+			}
+			return nil
+		})
+		u.selectPattern(5)
+		playBars(u, 2, nil)
+	}
+	if got, want := peakOf(u, 2), peakOf(fresh, 2); want == 0 || got < want*.7 {
+		t.Fatalf("the other pad plays at %.4f, not %.4f", got, want)
+	}
+}
+
+// A mix that cannot make its next change yet must not fade on without it.
+func TestAMixWaitsWithItsFaders(t *testing.T) {
+	u := mixUI(t, 11)
+	only := func(p *groove.Project, kinds ...groove.Kind) {
+		for i := range p.Tracks {
+			p.Tracks[i].Mute = !slices.Contains(kinds, p.Tracks[i].Kind) || p.Tracks[i].Role == "second"
+		}
+	}
+	// Until the bass changes, the old lead is all there is to hear.
+	style, _ := groove.StyleNamed(u.session.Project.Style)
+	next := groove.NewGrooveInStyle(style, rand.New(rand.NewPCG(4, 9)))
+	next.BPM = 270
+	only(&next, groove.Acid, groove.Kick)
+	if err := groove.Save(filepath.Join(config.ProjectsDir, "bare.gruvbox3"), next); err != nil {
+		t.Fatal(err)
+	}
+	u.edit("Mute", func(p *groove.Project) error { only(p, groove.Acid); return nil })
+	u.mix.from = mixSaved
+	u.togglePlay()
+	test.Tap(u.mix.nowButton)
+	playBars(u, 6, nil)
+	if u.mix.run == nil {
+		t.Fatal("no mix")
+	}
+	start := u.mix.start
+	for u.player.BarClock() < start+6 {
+		playBars(u, .125, nil)
+	}
+	before := peakOf(u, 1)
+	u.liveSlider = u.swing // a drag that goes on past the change of bass
+	playBars(u, 8, nil)
+	if during := peakOf(u, 2); during < before*.6 {
+		t.Fatalf("it faded to %.4f from %.4f while waiting", during, before)
+	}
+	if u.mix.run == nil || u.mix.run.NextBar() != 8 {
+		t.Fatal("it did not wait")
+	}
+	u.liveSlider = nil
+	playBars(u, 14, nil)
+	if u.mix.run != nil || u.session.Mix == nil || !u.session.Mix.Done() {
+		t.Fatal("it did not finish afterwards")
+	}
 }
 
 func TestMixSettingsAreRemembered(t *testing.T) {

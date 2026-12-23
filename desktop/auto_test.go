@@ -370,7 +370,7 @@ func TestWriteAutoJams(t *testing.T) {
 			var pcm []byte
 			block := make([]float32, groove.BlockSize*2)
 			action, cue, shown := u.session.LastAction, groove.ConductorCue(""), groove.MacroValues{}
-			stage := -1
+			stage, bpm := -1, u.tempo()
 			for bar := 0; bar < bars; {
 				u.player.Render(block)
 				for _, v := range block {
@@ -391,6 +391,10 @@ func TestWriteAutoJams(t *testing.T) {
 						}
 					}
 					note("mix, playing %s · %.1f BPM", strings.Join(playing, ", "), u.heard().BPM)
+				}
+				if now := u.tempo(); now != bpm {
+					bpm = now
+					note("tempo %.1f of %.1f BPM", bpm, u.session.Project.BPM)
 				}
 				if active, _ := u.player.Conductor(); active.Cue != cue {
 					cue = active.Cue

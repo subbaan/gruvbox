@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.78
+Version: 3.0.0-alpha.79
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -422,10 +422,23 @@ Then choose how often: every **64**, **128** or **256 bars**, which is about 2,
 Either way the next groove is within 10% of the tempo, and related keys are
 preferred. Mix starts at **off**, and your choices are remembered.
 
-A mix takes 16 bars. The hats change first, then the snare or clap. After a
-drum fill the kick, bass and key change together, so two keys never clash, and
-the other synths come in last. The tempo glides across, and the new groove is
-matched to the loudness of the old one. Then it becomes Jam's theme.
+A mix takes 16 bars, and parts fade in and out as on a DJ's mixer:
+
+| Bars | Old groove | New groove |
+|---|---|---|
+| 1–4 | plays on | hats fade in |
+| 5–8 | hats, snare and toms fade out, synths close their filters | snare or clap fades in, and a melody if the keys go together |
+| 9 | everything left stops | kick, bass and key come in together, after a drum fill |
+| 9–16 | echoes ring out | the bass opens up, then the other synths fade in |
+
+The new groove is matched to the loudness of the old one, and then becomes
+Jam's theme.
+
+**The tempo stays put during a mix.** A DJ matches the next record's speed to
+the one playing, and so does Gruvbox. Afterwards the tempo creeps to the new
+groove's own, by half a BPM every 8 bars. The BPM box shows what is playing.
+Type a tempo to set it at once. Stopping also goes to the groove's own tempo,
+which is the one **Save as…** saves.
 
 The line above the tabs says what is playing. A groove that is saved nowhere is
 marked **NEW**, for example *NEW · Acid · A minor · 128 BPM*:
@@ -592,6 +605,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.79** makes [mixes](#mix-into-other-grooves) smoother: parts fade
+in and out like records on a DJ's mixer, and the tempo holds still.
 
 **3.0.0-alpha.78** lets Jam [mix into other grooves](#mix-into-other-grooves):
 your saved projects, your favourites, or new ones it marks so you can keep them.

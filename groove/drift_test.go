@@ -127,6 +127,7 @@ func TestMacroOverlayLeavesTheProjectAndHeldTracksAlone(t *testing.T) {
 // it, in its loud direction, all at once. With -v it also measures how much
 // single parts come up, which takes much longer.
 func TestAutoFadersKeepTheMixSteady(t *testing.T) {
+	t.Parallel()
 	const grooves = 40
 	type lift struct{ mix, part float64 }
 	names, travels := append(slices.Clone(JamAmounts), "Furthest"), append(slices.Clone(driftTravel[:]), autoTravel(JamWild, AutoPaces))

@@ -3,6 +3,20 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.79
+
+- **Mixes are smoother.** Parts now fade in and out over several bars, where
+  they used to switch on and off. The old groove's synths close their filters
+  before the change of bass, and the new bass opens up after it.
+- **The tempo no longer moves during a mix.** The new groove plays at the tempo
+  of the old one. Afterwards the tempo creeps to its own by half a BPM every 8
+  bars. The BPM box shows the tempo that is playing.
+- If the keys go together, one of the new melodies comes in under the old
+  groove, before the bass changes.
+- The drum fill in a mix is a snare, clap and tom roll only, and melodies no
+  longer jump back to their start for it.
+- Grooves near the tempo playing are preferred for the next mix.
+
 ## 3.0.0-alpha.78
 
 - **Jam can mix into other grooves.** The new **Mix** row in the Jam panel moves

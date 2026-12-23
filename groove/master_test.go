@@ -98,6 +98,7 @@ func TestMasterBusLimitsSmoothlyBelowCeilingAndRecovers(t *testing.T) {
 // Generated grooves used to peak near -10 dBFS with RMS near -27 dBFS. Through
 // the master bus they should sit at a normal level and never pass the ceiling.
 func TestGeneratedGroovesComeOutAtANormalLevel(t *testing.T) {
+	t.Parallel()
 	ceiling := math.Pow(10, MasterCeilingDB/20)
 	for _, style := range GrooveStyles {
 		for seed := uint64(1); seed <= 2; seed++ {

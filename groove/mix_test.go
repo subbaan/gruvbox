@@ -33,9 +33,17 @@ func sounding(p Project) (old []Track) {
 	return
 }
 
+// Two melodies may overlap if their keys go together. Two basses or kicks never.
 func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) {
+	t.Parallel()
+	overlaps := 0
 	for seed := uint64(0); seed < 30; seed++ {
 		p, m, _ := mixPair(t, seed)
+		goTogether := related(p.Key, m.Source.Groove.Key)
+		low := lowSynths(p.Tracks, p.Pattern)
+		for id := range lowSynths(m.parts, p.Pattern) {
+			low[id] = true
+		}
 		was := map[string]bool{}
 		for _, track := range p.Tracks {
 			was[track.ID] = true
@@ -47,17 +55,26 @@ func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) {
 			if err := p.Validate(); err != nil {
 				t.Fatalf("seed %d stage %d: %v", seed, stages, err)
 			}
-			oldSynth, newSynth, kicks := false, false, 0
+			oldSynth, newSynth, kicks, basses := false, false, 0, map[bool]bool{}
 			for _, track := range sounding(p) {
 				if track.Kind.synthPart() {
 					oldSynth, newSynth = oldSynth || was[track.ID], newSynth || !was[track.ID]
+				}
+				if low[track.ID] {
+					basses[was[track.ID]] = true
 				}
 				if track.Kind == Kick {
 					kicks++
 				}
 			}
 			if oldSynth && newSynth {
-				t.Fatalf("seed %d stage %d: synths of both grooves play", seed, stages)
+				overlaps++
+				if !goTogether {
+					t.Fatalf("seed %d stage %d: synths in %v and %v play", seed, stages, p.Key.Name(), m.Source.Groove.Key.Name())
+				}
+			}
+			if len(basses) > 1 {
+				t.Fatalf("seed %d stage %d: two basses", seed, stages)
 			}
 			if !oldSynth && !newSynth || kicks > 1 {
 				t.Fatalf("seed %d stage %d: synths %v, %d kicks", seed, stages, oldSynth || newSynth, kicks)
@@ -75,9 +92,13 @@ func TestMixNeverPlaysTwoKeysAtOnce(t *testing.T) {
 			}
 		}
 	}
+	if overlaps == 0 {
+		t.Fatal("no new melody came in early")
+	}
 }
 
 func TestMixLeavesOtherPadsHeldTracksAndSongAlone(t *testing.T) {
+	t.Parallel()
 	for seed := uint64(0); seed < 20; seed++ {
 		p, m, _ := mixPair(t, seed)
 		synth := slices.IndexFunc(p.Tracks, func(t Track) bool { return t.Kind.synthPart() && !t.Mute && hasNotes(t.Patterns[p.Pattern]) })
@@ -130,13 +151,15 @@ func TestMixLeavesOtherPadsHeldTracksAndSongAlone(t *testing.T) {
 }
 
 func TestMixMatchesLoudness(t *testing.T) {
+	t.Parallel()
 	worst := 0.
 	for seed := uint64(0); seed < 12; seed++ {
 		p, m, _ := mixPair(t, seed)
-		was := grooveLoudness(p)
+		was, bpm := grooveLoudness(p), p.BPM
 		for !m.Done() {
 			m.Step(&p, nil)
 		}
+		p.BPM = bpm // as a mix plays it
 		worst = max(worst, math.Abs(grooveLoudness(p)-was))
 	}
 	t.Logf("furthest apart %.1f dB", worst)
@@ -147,6 +170,7 @@ func TestMixMatchesLoudness(t *testing.T) {
 
 // Bar by bar, a mix must neither jump out nor fall away.
 func TestMixStaysLevelThroughout(t *testing.T) {
+	t.Parallel()
 	const seeds, lead, tail = 16, 4, 4
 	rise, fall := make([]float64, seeds), make([]float64, seeds)
 	at := make([]int, seeds)
@@ -173,9 +197,18 @@ func TestMixStaysLevelThroughout(t *testing.T) {
 			if now := int(player.BarClock()); now > bar {
 				levels[bar] = 10 * math.Log10(sum/float64(frames)+1e-12)
 				sum, frames, bar = 0, 0, now
-				if next := bar + 1 - lead; next >= 0 && !m.Done() && m.NextBar() == next {
+				next := bar + 1 - lead
+				if next >= 0 && !m.Done() && m.NextBar() == next {
+					bpm := p.BPM
 					m.Step(&p, nil)
+					p.BPM = bpm // the tempo stands still
+					if next == 0 {
+						player.SetRide(m.Ride(uint64(bar + 1)))
+					}
 					player.PublishAtBar(p, uint64(bar+1))
+				}
+				if next == MixFill {
+					player.QueueMixFill(p)
 				}
 			}
 		}
@@ -209,6 +242,7 @@ func TestMixMutesSamplersInsteadOfClearingThem(t *testing.T) {
 }
 
 func TestPickMixPrefersFitsNotPlayedLately(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(1, 2))
 	p, _ := NewGroove(r)
 	sources := []MixSource{}

@@ -84,6 +84,7 @@ func fft(x []float64) []complex128 {
 // The bank must be broad (sounds spread across the spectrum), have unique
 // names, and every patch must sit near the plain voice's loudness.
 func TestAcidBankIsVariedAndBalanced(t *testing.T) {
+	t.Parallel()
 	bank := FactorySounds(Acid)
 	if len(bank) < 24 {
 		t.Fatalf("bank has %d patches", len(bank))
@@ -187,6 +188,7 @@ func drumRMS(t *testing.T, kind Kind, preset SoundPreset) float64 {
 }
 
 func TestDrumBanksAreBalanced(t *testing.T) {
+	t.Parallel()
 	for _, kind := range Kinds {
 		if kind.synthPart() || kind == Sampler {
 			continue
