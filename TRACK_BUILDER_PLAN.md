@@ -224,4 +224,5 @@ restores it as an undoable edit.
   - Folders get equal turns. By file count, `long` would be heard once in nine.
   - Five of the 150 short takes have a real pause and become verses of two bars.
   - Not heard by the user yet: answer levels (-4 and -8 LU), and whether every short line should be answered this often.
+- **2026-12-23 (alpha.88)** Cued and running states on the buttons, the user's idea; see `UI_REDESIGN_PLAN.md`.
 - **Next:** hear what the user thinks of the touches and the vocals, then step 4 of the DJ plan, varied mixes.

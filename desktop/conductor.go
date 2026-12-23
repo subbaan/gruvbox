@@ -16,6 +16,7 @@ type conductorPanel struct {
 	faders  [4]*widget.Slider
 	buttons map[groove.ConductorCue]*widget.Button
 	syncing bool
+	dropDue float64 // the downbeat of a Drop that is queued, or 0
 }
 
 var conductorKeys = []struct {
@@ -38,9 +39,9 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	for _, item := range conductorKeys {
 		b := widget.NewButton(fmt.Sprintf("%s  [%s]", item.cue, item.key), func() { u.cueConductor(item.cue) })
 		c.buttons[item.cue] = b
-		pads.Add(b)
+		pads.Add(u.withLamp(b, b))
 	}
-	help := u.helpButton("Auto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you. ×2 to ×4 make it move up to that many times more often, and ×3 and ×4 also take half as long over each move.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
+	help := u.helpButton("A button in Perform pulses on the beat while its move waits for its bar, and is solid while the move runs. Those that Auto presses do the same.\n\nAuto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you. ×2 to ×4 make it move up to that many times more often, and ×3 and ×4 also take half as long over each move.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop. Keep last captures these changes in Song.")
 	faders := container.NewGridWithColumns(4)
 	for i, name := range []string{"Energy", "Density", "Tension", "Evolution"} {
 		s := widget.NewSlider(0, 100)
@@ -132,16 +133,19 @@ func (u *UI) syncConductor() {
 		hint = auto
 	}
 	setLabel(c.status, hint)
-	for cue, b := range c.buttons {
+	switch clock := u.player.BarClock(); { // a Drop is over as soon as it lands
+	case !ready:
+		c.dropDue = 0
+	case queued.Cue == groove.Drop:
+		c.dropDue = math.Floor(clock) + 1
+	case c.dropDue > 0:
+		if active.Cue == "" && clock > c.dropDue-jamLead/2 { // it was not cancelled
+			u.landed(dropAll, c.dropDue)
+		}
+		c.dropDue = 0
+	}
+	for _, b := range c.buttons {
 		setButtonEnabled(b, ready)
-		importance := widget.MediumImportance
-		if cue == queued.Cue || queued.Cue == "" && cue == active.Cue {
-			importance = widget.HighImportance
-		}
-		if b.Importance != importance {
-			b.Importance = importance
-			b.Refresh()
-		}
 	}
 	levels := active.Levels
 	if queued.Cue == groove.Manual {

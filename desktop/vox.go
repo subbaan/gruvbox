@@ -72,7 +72,7 @@ func (u *UI) voxRow() fyne.CanvasObject {
 	// Two rows: in one, this would be wider than the Jam panel beside it, and the
 	// window could not be made as narrow as before.
 	return container.NewVBox(
-		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Vocals"), v.button, u.paceSelect(&v.pace, func() { v.next = 0 }), level), help, v.drop),
+		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Vocals"), v.button, u.paceSelect(&v.pace, func() { v.next = 0 }), level), help, u.withLamp(v.drop, v.drop)),
 		container.NewBorder(nil, nil, folders, nil, v.label))
 }
 

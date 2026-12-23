@@ -3,6 +3,21 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.88
+
+- **Buttons show what is cued and what is running.** One that waits for its bar
+  has an outline that pulses softly on the beat. Once its move begins it is
+  solid. This goes for the Conductor's moves, mute pads, Hold FX, Jam's moves,
+  Return now, Mix now, fills and variations, vocals' Drop one and the pattern
+  pads at the top.
+- **You can watch Auto play.** The pad or button for each of its moves pulses
+  for the bar before and is lit while it runs. A bass dip, a bass kill and a
+  filter ride show on Low cut. The gap has no pad.
+- Moves that are over at once, such as Thin out or Drop, stay lit for half a bar.
+- Both Drop buttons now show the same.
+- Pressing Mix now during a mix says that one is under way. It used to be greyed
+  out.
+
 ## 3.0.0-alpha.87
 
 - **Vocals are quieter.** Medium is now what soft was, and soft and loud have

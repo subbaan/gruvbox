@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.87
+Version: 3.0.0-alpha.88
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -363,6 +363,18 @@ Probability runs again, and notes or effects across section boundaries can
 sound different. Movements within a bar are not recorded. When tracks are
 added or removed, as a mix does, capture starts again from there.
 
+### See what is cued
+
+Moves in Perform wait for the next bar, and their buttons show it:
+
+- **Pulsing outline:** cued. It pulses on the beat until the move begins.
+- **Solid:** running. Moves that are over at once, such as Thin out or a Drop,
+  stay lit for half a bar.
+- **Plain:** nothing is waiting.
+
+The Auto buttons light the same ones, so you can watch what they are about to
+do. The pattern pads at the top pulse too while a pattern waits for its bar.
+
 ### Conduct a build and drop
 
 In **Perform**, play a pattern and leave **Transition** on **8 bars**.
@@ -719,6 +731,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.88** shows [what is cued and what is running](#see-what-is-cued):
+buttons pulse on the beat until their move begins, then light up, whether you
+pressed them or Auto did.
 
 **3.0.0-alpha.87** makes [vocals](#drop-in-vocals) quieter and part of the music:
 short lines are answered or come closer, long ones are spoken in time, and you

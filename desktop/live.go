@@ -21,6 +21,7 @@ type liveSurface struct {
 	rows             *fyne.Container // the whole of Perform
 	grid             *fyne.Container
 	pads             map[string]*widget.Button
+	order            []string // of the pads: track IDs
 	pending          map[string]muteRequest
 	timing           *widget.Select
 	cancel           *widget.Button
@@ -166,7 +167,7 @@ func (u *UI) drawLiveClock() {
 
 func (u *UI) mutePanel() fyne.CanvasObject {
 	l := &u.surface
-	l.grid = container.NewGridWithColumns(6)
+	l.grid, l.order = container.NewGridWithColumns(6), nil
 	l.pending = make(map[string]muteRequest)
 	l.timing = widget.NewSelect([]string{"Immediate", "Next beat", "Next bar", "Every 4 bars"}, nil)
 	l.timing.SetSelectedIndex(2)
@@ -185,22 +186,20 @@ func (u *UI) syncMutePads() {
 	if run := u.mix.run; run != nil {
 		tracks = slices.DeleteFunc(slices.Clone(tracks), func(t groove.Track) bool { return run.Leaving(t.ID) })
 	}
-	rebuild := len(l.grid.Objects) != len(tracks)
-	if !rebuild {
-		for i, t := range tracks {
-			if l.pads[t.ID] != l.grid.Objects[i] {
-				rebuild = true
-				break
-			}
-		}
+	order := make([]string, len(tracks))
+	for i, t := range tracks {
+		order[i] = t.ID
 	}
-	if rebuild {
-		l.grid.Objects = nil
+	if l.pads == nil || !slices.Equal(l.order, order) {
+		for _, pad := range l.pads {
+			delete(u.lamps, pad)
+		}
+		l.grid.Objects, l.order = nil, order
 		l.pads = map[string]*widget.Button{}
 		for _, t := range tracks {
 			id := t.ID
 			pad := widget.NewButton("", func() { u.cueMute(id) })
-			l.grid.Objects = append(l.grid.Objects, pad)
+			l.grid.Objects = append(l.grid.Objects, u.withLamp(pad, pad))
 			l.pads[id] = pad
 		}
 		l.grid.Refresh()
@@ -229,13 +228,15 @@ func (u *UI) syncMutePads() {
 			label = "Muted · " + label
 			level = widget.DangerImportance
 		}
-		if req, ok := l.pending[t.ID]; ok {
+		req, waits := l.pending[t.ID]
+		if waits {
 			label = "→ Play · " + t.Name
 			if req.mute {
 				label = "→ Mute · " + t.Name
 			}
-			level = widget.HighImportance
+			level = widget.MediumImportance
 		}
+		u.cueLamp(pad, waits)
 		if t.Hold {
 			label = "H · " + label
 		}
@@ -363,15 +364,13 @@ func (u *UI) pressEffect(p *effectPad, keyboard bool) {
 	u.releaseEffect()
 	u.surface.held, u.surface.keyboard = p, keyboard
 	u.player.HoldEffect(p.effect)
-	p.Importance = widget.HighImportance
-	p.Refresh()
+	u.lightPads()
 }
 func (u *UI) releaseEffect() {
 	if pad := u.surface.held; pad != nil {
 		u.player.HoldEffect(groove.Dry)
 		u.surface.held = nil
-		pad.Importance = widget.MediumImportance
-		pad.Refresh()
+		u.lightPads()
 	}
 }
 
@@ -391,13 +390,13 @@ func (u *UI) effectPanel() fyne.CanvasObject {
 		pad := &effectPad{ui: u, key: key, effect: groove.LiveEffect(i + 1)}
 		pad.Text = fmt.Sprintf("%s   [%s]", name, key)
 		pad.ExtendBaseWidget(pad)
-		grid.Add(pad)
+		grid.Add(u.withLamp(pad, &pad.Button))
 		u.surface.fx = append(u.surface.fx, pad)
 	}
 	if c, ok := u.window.Canvas().(desktop.Canvas); ok {
 		c.SetOnKeyUp(u.effectKeyUp)
 	}
-	help := u.helpButton("Hold a pad or its key, then release to return to the running groove. Stutter repeats a 1/32 note and Beat repeat an eighth note. Dub echo throws a dotted eighth into a stereo delay. Filter sweeps down and Tape stop slows to silence. Low cut takes the bass out until you let go. Loop roll repeats the last beat in shorter and shorter pieces. Echo out cuts the music and lets its last notes ring on. Only the last pad held is active. These master effects are heard live, in Grab and in a recorded set.\n\nAuto makes a DJ's touches by itself while Jam is on. Each ends on the downbeat of a Jam change or of Auto Conductor's Drop, so that the bass and the change arrive together. Gentle thins the bass out for 2 or 4 bars. Evolving can also take it out, ride a filter up over 8 bars or echo out the last beat. Wild adds loop rolls and a beat of silence. It is about one every 64 bars on Evolving, fewer on Gentle and more on Wild; ×2 to ×4 makes them more frequent. The same one never comes twice running, except on Gentle, which has only one. None comes just before or during a mix, and holding a pad ends one.")
+	help := u.helpButton("Hold a pad or its key, then release to return to the running groove. Stutter repeats a 1/32 note and Beat repeat an eighth note. Dub echo throws a dotted eighth into a stereo delay. Filter sweeps down and Tape stop slows to silence. Low cut takes the bass out until you let go. Loop roll repeats the last beat in shorter and shorter pieces. Echo out cuts the music and lets its last notes ring on. Only the last pad held is active. These master effects are heard live, in Grab and in a recorded set.\n\nAuto makes a DJ's touches by itself while Jam is on. Each ends on the downbeat of a Jam change or of Auto Conductor's Drop, so that the bass and the change arrive together. Gentle thins the bass out for 2 or 4 bars. Evolving can also take it out, ride a filter up over 8 bars or echo out the last beat. Wild adds loop rolls and a beat of silence. It is about one every 64 bars on Evolving, fewer on Gentle and more on Wild; ×2 to ×4 makes them more frequent. The same one never comes twice running, except on Gentle, which has only one. None comes just before or during a mix, and holding a pad ends one.\n\nA pad pulses for the bar before Auto uses it and is lit while it runs. Bass dips, bass kills and filter rides show on Low cut. The beat of silence has no pad.")
 	u.touch.button = widget.NewButton("Auto", u.toggleAutoTouches)
 	auto := container.NewHBox(u.touch.button, u.paceSelect(&u.touch.pace, func() { u.touch.next = 0 }))
 	name := container.NewVBox(widget.NewLabelWithStyle("Hold FX", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), auto)

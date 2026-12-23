@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/config"
@@ -292,6 +294,25 @@ func TestScreenshots(t *testing.T) {
 	}
 	u.layoutPerformance()
 	shot("mix")
+	for u.mix.run != nil {
+		playBars(u, 1, u.setTick)
+	}
+	u.setJam(false)
+	u.touch.on = false
+	test.Tap(u.conductor.buttons[groove.Strip])
+	playBars(u, 2.1, nil)
+	u.syncMutePads()
+	test.Tap(u.conductor.buttons[groove.Rise])
+	test.Tap(u.performanceActions[0])
+	test.Tap(u.surface.pads[u.session.Project.Tracks[1].ID])
+	for math.Mod(u.player.AudibleBarClock(u.tempo())*4, 1) > .13 { // on the beat
+		playBars(u, 1./32, nil)
+	}
+	u.surface.fx[1].MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+	u.syncMutePads()
+	lampTick(u)
+	shot("lamps")
+	u.surface.fx[1].MouseUp(nil)
 	was := config.VocalsDir
 	config.VocalsDir = filepath.Join(t.TempDir(), "vox")
 	defer func() { config.VocalsDir = was }()

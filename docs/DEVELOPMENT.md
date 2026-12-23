@@ -214,6 +214,11 @@ operations belong in either render loop. Test alignment with
   any touch. A new one needs an entry in `touchChoices`, `TouchNames` and
   `NewTouch`. `TestTouchesLeaveEverythingElseAlone` checks that nothing outside
   it changes and that it is never louder.
+- `desktop/lamps.go` shows what is cued and what is running. `withLamp` lays a
+  glow over a button when it is made, and `drawLamps`, last in the tick, sets the
+  state of each. The state is read from the player and the modes, never stored by
+  a click, so Auto's moves show as well. A new button that cues something needs
+  both. Mute pads and pattern pads have colours of their own and use `cueLamp`.
 - `desktop/touch.go` decides when. `touchTick` chooses one up to 8 bars ahead,
   for the next downbeat on which Jam or Auto Conductor changes something, and
   sends it just before it starts. `touchFits` lists what is in its way. Mixes

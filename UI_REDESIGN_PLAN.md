@@ -230,3 +230,8 @@ possible follow-ups. Other ideas:
 - **2026-12-23 (alpha.85):** The user spent "ages" looking for Keep and Save as…, which came and went with each mix and moved with the step pages. Rule from now on: a button that does not apply is greyed out or says so; it does not disappear, and nothing to its left may change width.
 - **2026-12-23 (alpha.86):** Asked whether Keep should take the groove as heard or as it came in, the user chose as heard. In the second half of a mix it still takes the incoming groove whole, since some parts have yet to come in and Jam waits.
 - **2026-12-23 (alpha.87):** Folders… on the Vocals row opens a side panel with a tick for each folder in `samples/vox`, as the user suggested. It is a panel and not a menu so that it can stay open while listening. In one row with the rest, the button made the window at least 1402 wide; the two halves of Perform are equal, so a wide row counts twice. Only the real driver keeps to minimum sizes, so screenshots do not show it: `vocals-smoke.sh` did.
+- **2026-12-23 (alpha.88):** The user asked for buttons that show when they are cued and when they run, and agreed to one rule for all: a soft pulse on the beat, then solid. `desktop/lamps.go`.
+  - The glow lies over the button, not under it: after a click the pointer is still there, and Fyne's hover colour would hide anything below. It is thin enough to keep the text at 4.5:1 in any theme; the outline does most of the work.
+  - Moves that are over at once stay lit for half a bar, the user's choice.
+  - Jam makes a move an eighth of a bar early, so `jamLamp` keeps pulsing until the downbeat.
+  - Text, size and place never change (`TestLampsKeepStill`).

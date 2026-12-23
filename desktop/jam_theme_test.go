@@ -102,7 +102,8 @@ func TestThemeFollowsYourEditsAndChoices(t *testing.T) {
 	}
 	u.editorTabs.SelectIndex(4)
 	test.Tap(u.jam.themeNow)
-	if u.jam.label.Text != "Queued · Return now · next bar" || u.jam.themeNow.Importance != widget.HighImportance {
+	u.drawLamps()
+	if u.jam.label.Text != "Queued · Return now · next bar" || lampOf(t, u, u.jam.themeNow) != lampCued {
 		t.Fatal("Return now does not show that it is queued: ", u.jam.label.Text)
 	}
 	playBars(u, 1, nil)

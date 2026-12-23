@@ -43,7 +43,7 @@ func (u *UI) themeRow() fyne.CanvasObject {
 		u.updateJam()
 	})
 	help := u.helpButton("The theme is the groove as it was when you switched Jam on. After this many changes, Jam brings its synth lines back, and its drum patterns at the change after. Then it varies them again.\n\nOnly the notes return. Sounds, effects and faders stay where Jam has taken them. Parts Jam dropped play again, and parts it added to silent tracks go. Held tracks and parts you muted stay as they are.\n\nNotes you edit become part of the theme. Randomise, a restored groove or another pattern pad starts a new one.\n\nReturn now brings the synth lines back at the next bar, and the drums at Jam's next change or when you press it again. With Jam off, both return together.\n\nSet theme makes the groove as it is now the one to return to.")
-	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Theme"), every, u.jam.themeNow, keep), help)
+	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Theme"), every, u.withLamp(u.jam.themeNow, u.jam.themeNow), keep), help)
 }
 
 // hasTheme reports whether there is a theme for the selected pattern.

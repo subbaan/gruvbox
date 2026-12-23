@@ -30,7 +30,9 @@ type jamMode struct {
 	amount    *widget.Select
 	label     *widget.Label
 	themeNow  *widget.Button
-	tries     int // changes made or tried
+	tries     int     // changes made or tried
+	landed    string  // the last move that was made
+	landedAt  float64 // its downbeat
 }
 
 // jamLead is how early, in bars, a move is applied so it is in place for the
@@ -78,7 +80,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 			}
 		})
 		u.jam.controls = append(u.jam.controls, button)
-		buttons.Add(button)
+		buttons.Add(u.withLamp(button, button))
 	}
 	u.jam.length = widget.NewSelect([]string{"1 bar", "4 bars", "8 bars", "16 bars"}, func(string) { u.updateJam() })
 	u.jam.length.SetSelectedIndex(3)
@@ -173,14 +175,6 @@ func (u *UI) updateJam() {
 			ready = ready && u.hasTheme()
 		}
 		setButtonEnabled(button, ready)
-		level := widget.MediumImportance
-		if button.Text == u.jam.cue {
-			level = widget.HighImportance
-		}
-		if button.Importance != level {
-			button.Importance = level
-			button.Refresh()
-		}
 	}
 	if u.jam.capture != nil {
 		bars := min(u.player.JamBarsOf(u.session.Project), u.captureLength())
@@ -341,4 +335,5 @@ func (u *UI) jamMove(cue string, bar uint64) {
 	u.regenerated = true
 	u.jam.state = state
 	u.noteSet(float64(bar), "Jam · "+info, true)
+	u.landed(cue, float64(bar))
 }

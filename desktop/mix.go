@@ -103,7 +103,7 @@ func (u *UI) mixRow() fyne.CanvasObject {
 	m.source = from
 	m.nowButton = widget.NewButton("Mix now", u.mixNow)
 	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. It takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW. ☆ Keep there adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until the bass changes and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted at the change of bass, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
-	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Mix"), from, every, style, m.nowButton), help)
+	return container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Mix"), from, every, style, u.withLamp(m.nowButton, m.nowButton)), help)
 }
 
 // keepButtons sit in the line above the tabs. They are always there, and
@@ -175,6 +175,7 @@ func (u *UI) mixNow() {
 	m := &u.mix
 	switch {
 	case m.run != nil:
+		u.status.SetText("Already mixing: undo takes a mix back")
 		return
 	case m.now:
 		m.now, m.next = false, 0
@@ -589,15 +590,7 @@ func (u *UI) mixAhead() string {
 func (u *UI) drawMix() {
 	m := &u.mix
 	if m.nowButton != nil {
-		setButtonEnabled(m.nowButton, u.player.Playing() && !u.player.SongMode() && m.run == nil)
-		importance := widget.MediumImportance
-		if m.now || m.run != nil {
-			importance = widget.HighImportance
-		}
-		if m.nowButton.Importance != importance {
-			m.nowButton.Importance = importance
-			m.nowButton.Refresh()
-		}
+		setButtonEnabled(m.nowButton, u.player.Playing() && !u.player.SongMode())
 	}
 	if m.keep == nil {
 		return

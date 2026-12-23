@@ -74,6 +74,7 @@ type UI struct {
 	touch                              touchMode
 	vox                                voxMode
 	conductor                          conductorPanel
+	lamps                              map[*widget.Button]*lamp
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
 	liveEdit                           bool
@@ -159,6 +160,7 @@ func Run(themeDir string, noAudio bool) error {
 					u.setTick()
 					u.muteTick()
 					u.drawLiveClock()
+					u.drawLamps()
 					u.samplerTick()
 					u.vocalTick()
 					if u.recordingRefresh != nil {
@@ -224,6 +226,7 @@ func (u *UI) commitEdit(beat uint64, do func() error) bool {
 	return true
 }
 func (u *UI) content() fyne.CanvasObject {
+	u.lamps = nil
 	brand := canvas.NewText("GRUVBOX 3", colour(u.scheme.Roles().Text))
 	brand.TextSize = 23
 	brand.TextStyle = fyne.TextStyle{Bold: true, Monospace: true}
@@ -261,7 +264,7 @@ func (u *UI) content() fyne.CanvasObject {
 		pad := pad
 		button := widget.NewButton(strconv.Itoa(pad+1), func() { u.selectPattern(u.bankView*groove.BankSize + pad) })
 		u.patternPads = append(u.patternPads, button)
-		pads.Add(button)
+		pads.Add(u.withLamp(button, button))
 	}
 	u.patternMode = widget.NewButton("Pattern", func() { u.setSongMode(false) })
 	u.songMode = widget.NewButton("Song", func() { u.setSongMode(true) })
@@ -1013,9 +1016,11 @@ func (u *UI) updatePatternPads() {
 			importance = widget.LowImportance
 		}
 		text := strconv.Itoa(slot%groove.BankSize + 1)
-		if slot == queued && u.player.Playing() {
-			text = "→" + text
+		waits := slot == queued && u.player.Playing()
+		if waits {
+			text, importance = "→"+text, widget.MediumImportance
 		}
+		u.cueLamp(pad, waits)
 		if pad.Importance != importance || pad.Text != text {
 			pad.Importance = importance
 			pad.Text = text
