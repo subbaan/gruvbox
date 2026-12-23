@@ -270,7 +270,8 @@ func TestScreenshots(t *testing.T) {
 	u.mapMacro(0)
 	shot("map-macro")
 	u.modals["Map Brightness"].Close()
-	u.auto.faders = false
+	u.auto.faders, u.touch.on = false, true
+	u.drawAuto()
 	u.cue(groove.Drop, 1)
 	u.mix.source.SetSelected("new")
 	u.window.Resize(fyne.NewSize(1320, 960)) // room for the whole tab

@@ -103,6 +103,9 @@ func (u *UI) drawLiveClock() {
 			beats := int(math.Ceil((due - clock) * 4))
 			hint = fmt.Sprintf("Jam in %d beat%s", beats, plural(beats))
 		}
+		if text := u.touchHint(clock); text != "" {
+			hint = text
+		}
 		if _, queued := u.player.Conductor(); queued.Cue != "" {
 			beats := int(math.Ceil((math.Floor(clock) + 1 - clock) * 4))
 			hint = fmt.Sprintf("%s in %d beat%s", queued.Cue, beats, plural(beats))
@@ -371,10 +374,10 @@ func (u *UI) effectKeyUp(ev *fyne.KeyEvent) {
 }
 
 func (u *UI) effectPanel() fyne.CanvasObject {
-	grid := container.NewGridWithColumns(5)
+	grid := container.NewGridWithColumns(4)
 	u.surface.fx = nil
-	for i, name := range []string{"Stutter", "Beat repeat", "Dub echo", "Filter sweep", "Tape stop"} {
-		key := fyne.KeyName(string("QWETY"[i]))
+	for i, name := range []string{"Stutter", "Beat repeat", "Dub echo", "Filter sweep", "Tape stop", "Low cut", "Loop roll", "Echo out"} {
+		key := fyne.KeyName(string("QWETYZCV"[i]))
 		pad := &effectPad{ui: u, key: key, effect: groove.LiveEffect(i + 1)}
 		pad.Text = fmt.Sprintf("%s   [%s]", name, key)
 		pad.ExtendBaseWidget(pad)
@@ -384,6 +387,9 @@ func (u *UI) effectPanel() fyne.CanvasObject {
 	if c, ok := u.window.Canvas().(desktop.Canvas); ok {
 		c.SetOnKeyUp(u.effectKeyUp)
 	}
-	help := u.helpButton("Hold a pad or its key, then release to return to the running groove. Stutter repeats a 1/32 note and Beat repeat an eighth note. Dub echo throws a dotted eighth into a stereo delay. Filter sweeps down and Tape stop slows to silence. Only the last pad held is active. These master effects are heard live only.")
-	return container.NewBorder(nil, nil, widget.NewLabelWithStyle("Hold FX", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), help, grid)
+	help := u.helpButton("Hold a pad or its key, then release to return to the running groove. Stutter repeats a 1/32 note and Beat repeat an eighth note. Dub echo throws a dotted eighth into a stereo delay. Filter sweeps down and Tape stop slows to silence. Low cut takes the bass out until you let go. Loop roll repeats the last beat in shorter and shorter pieces. Echo out cuts the music and lets its last notes ring on. Only the last pad held is active. These master effects are heard live, in Grab and in a recorded set.\n\nAuto makes a DJ's touches by itself while Jam is on. Each ends on the downbeat of a Jam change or of Auto Conductor's Drop, so that the bass and the change arrive together. Gentle thins the bass out for 2 or 4 bars. Evolving can also take it out, ride a filter up over 8 bars or echo out the last beat. Wild adds loop rolls and a beat of silence. It is about one every 64 bars on Evolving, fewer on Gentle and more on Wild; ×2 to ×4 makes them more frequent. The same one never comes twice running, except on Gentle, which has only one. None comes just before or during a mix, and holding a pad ends one.")
+	u.touch.button = widget.NewButton("Auto", u.toggleAutoTouches)
+	auto := container.NewHBox(u.touch.button, u.paceSelect(&u.touch.pace, func() { u.touch.next = 0 }))
+	name := container.NewVBox(widget.NewLabelWithStyle("Hold FX", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), auto)
+	return container.NewBorder(nil, nil, name, help, grid)
 }

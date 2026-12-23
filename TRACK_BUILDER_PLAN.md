@@ -209,3 +209,10 @@ restores it as an undoable edit.
   - The track list is for pointing at a moment ("at 14:02 it jarred") as much as for names. It never replaces an older list, because the dialog only asks about the WAV.
   - An early end keeps its message on screen until it is closed: these recordings run with nobody there.
   - Next: alpha.81 DJ touches. Note each touch in the track list.
+- **2026-12-23 (alpha.81)** Step 3 of 4: DJ touches (`groove/touch.go`, `desktop/touch.go`), as agreed: sparing, bolder with Jam's amount, ending on Jam's change or Auto's Drop.
+  - A touch that is nearly due comes a little early if there is a Drop to land on. Otherwise a gap could follow two bars after a Drop that had nothing.
+  - The roll plays at 0.75: a kick that comes more often made it 1.7 dB louder. No touch is now more than 1 dB louder than the plain mix in any beat.
+  - Not measured by ear yet. If they are too rare or too frequent, change `TouchGap`; if a kind is unwelcome, its weights in `touchChoices`.
+- **Next:** **vocal drops**, which the user wants after the DJ touches (2026-12-23). Step 4 of the DJ plan, varied mixes, is still to do. The user is building a local AI tool that makes voice samples and asked what suits: short, flat, slow, dry lines of 1 to 5 words.
+  - Idea: a vocals folder that Jam draws from, sparingly. A line every few minutes, in a breakdown or just before a Drop, with another effect each time and never the same line twice running. The timing and the echo out of `touchTick` can be reused.
+  - To solve: a mix mutes sampler tracks at the change of bass (unless held with H), so a vocal has to live outside the groove's own tracks.

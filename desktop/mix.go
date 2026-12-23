@@ -165,7 +165,7 @@ func (u *UI) mixTick() {
 	if m.next == 0 || clock < m.next-jamLead {
 		return
 	}
-	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != "" || u.conducting()
+	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != "" || u.conducting() || u.touchingAt(m.next)
 	if !ready || busy {
 		m.next = nextGroup(clock, map[bool]float64{true: 4, false: 8}[m.now])
 		return

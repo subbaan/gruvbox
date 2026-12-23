@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.80
+Version: 3.0.0-alpha.81
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -512,10 +512,36 @@ Release to return to the groove. One effect can be held at a time.
 | E | Dub echo sends the mix into a dotted-eighth stereo delay that rings out on release |
 | T | Filter sweep closes a low-pass filter |
 | Y | Tape stop slows the mix to silence |
+| Z | Low cut takes the bass out until you let go |
+| C | Loop roll repeats the last beat in shorter and shorter pieces |
+| V | Echo out cuts the music and lets its last notes ring on |
 
 These effects process the live master output, including held tracks.
 They are absent from WAV exports and rolling song captures. To keep them,
 [record the set](#record-the-set).
+
+### Let a DJ's touch in
+
+**Auto** under **Hold FX** makes a DJ's moves by itself while Jam is on. Each
+one ends on the downbeat of a Jam change, or of a Drop by Auto Conductor, so the
+bass and the change arrive together.
+
+| Touch | What you hear | From |
+|---|---|---|
+| Bass dip | the lows thin out for 2 or 4 bars | Gentle |
+| Bass kill | the lows are gone for 2 or 4 bars, back on the one | Evolving |
+| Filter ride | a low cut climbs for 8 bars, then snaps open | Evolving |
+| Echo out | the last beat is cut and its echo rings on | Evolving |
+| Loop roll | the last bar repeats in shorter and shorter pieces | Wild |
+| The gap | a beat of silence before the one | Wild |
+
+How bold they are follows Jam's own setting: Gentle, Evolving or Wild. They are
+meant to be rare, about one every 64 bars on Evolving. The menu beside Auto
+makes them up to four times as frequent.
+
+None comes twice running, except on Gentle, which has only one. None comes just
+before or during a mix, and holding a pad ends one. The line at the top of
+Perform counts down to the moment everything comes back.
 
 ### Record the set
 
@@ -534,6 +560,7 @@ A track list with the same name sits beside it, as plain text:
     0:00  Dub · D Natural minor · 124 BPM
     4:08  Mix → NEW · Dub · G Natural minor · 126 BPM
     4:23      The bass, kick and key change
+    5:40      Touch · Bass kill
     6:12      Conductor · Rise
 ```
 
@@ -620,6 +647,7 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | D, B, N | Thin out, build up, make one Jam change |
 | U, I, O, P, X in Perform | Strip, Build, Rise, Break, Drop |
 | Hold Q, W, E, T, Y in Perform | Stutter, beat repeat, dub echo, filter sweep, tape stop |
+| Hold Z, C, V in Perform | Low cut, loop roll, echo out |
 | Hold Q–I, A–K in Sampler | Pads 1–8 and 9–16 of the bank shown |
 | Hold Z, X, C, V in Sampler | Reverse, half speed, freeze, scramble |
 | L in Sampler | Record pads into the pattern |
@@ -634,6 +662,10 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.81** adds [a DJ's touches](#let-a-djs-touch-in): the bass drops
+out and comes back on the beat, filters ride up, the last beat echoes away. By
+itself, or by hand on three new pads.
 
 **3.0.0-alpha.80** can [record the set](#record-the-set): everything you hear,
 for as long as you like, with a track list beside it.

@@ -16,17 +16,23 @@ const (
 	EchoThrow
 	FilterSweep
 	TapeStop
+	LowCut
+	LoopRoll
+	EchoCut
+	silence // for a Touch only
 )
 
 type stereo [2]float32
 
 const historyFrames = SampleRate * 2
 const fadeFrames = SampleRate / 200
+const rollGain = .75 // as a kick comes more often in a roll
 
 // Only the request and meter cross threads. The delay lines are allocated
 // when the desktop player is created, never in Render or during export.
 type liveBus struct {
 	request                     atomic.Uint32
+	touch                       atomic.Pointer[Touch]
 	meter                       atomic.Uint32
 	history, echo               [historyFrames]stereo
 	loop                        [SampleRate]stereo // longest slice is half a beat at 40 BPM
@@ -34,6 +40,7 @@ type liveBus struct {
 	mode                        LiveEffect
 	fade, elapsed, length       int
 	filter                      stereo
+	cut, thin                   cutFilter // of the whole mix, and of what EchoCut repeats
 	echoPos, echoAge, echoDelay int
 	peak                        float32
 }
@@ -42,7 +49,7 @@ type liveBus struct {
 // It also starts recording for grabs (sample_live.go).
 func (p *Player) EnableLiveBus() { p.bus, p.grabbing = &liveBus{}, newGrabRing() }
 func (p *Player) HoldEffect(fx LiveEffect) {
-	if p.bus != nil && fx <= TapeStop {
+	if p.bus != nil && fx <= EchoCut {
 		p.bus.request.Store(uint32(fx))
 	}
 }
@@ -57,6 +64,7 @@ func (b *liveBus) reset() {
 	b.mode = Dry
 	b.fade, b.valid, b.write, b.echoAge, b.echoDelay = 0, 0, 0, 0, 0
 	b.peak = 0
+	b.cut = cutFilter{}
 	b.meter.Store(0)
 }
 
@@ -69,7 +77,11 @@ func (b *liveBus) begin(mode LiveEffect, beat int) {
 		b.length = beat / 2
 	case TapeStop:
 		b.length = SampleRate * 3 / 4
-	case EchoThrow:
+	case LoopRoll:
+		b.length = beat
+	case EchoThrow, EchoCut:
+		b.thin = cutFilter{mix: 1}
+		b.thin.tune(180, true)
 		if b.echoDelay == 0 {
 			b.echoDelay = beat * 3 / 4
 			b.echoAge, b.echoPos = 0, 0
@@ -86,10 +98,30 @@ func (b *liveBus) back(frames int) stereo {
 	return b.history[(b.write+historyFrames-frames)%historyFrames]
 }
 
-func (b *liveBus) process(out []float32, bpm float64) {
-	want := LiveEffect(b.request.Load())
+// process plays the effect that is held, or else the touch if its time has
+// come. The block starts at bar, by the bar clock.
+func (b *liveBus) process(out []float32, bpm, bar float64) {
+	held, touch := LiveEffect(b.request.Load()), b.touch.Load()
 	beat := int(60*SampleRate/bpm + .5)
+	perBar := 240 * SampleRate / bpm
+	from, to := 0, 0 // frames of this block that the touch has
+	if touch != nil && held == Dry {
+		from = int(math.Round((touch.Start() - bar) * perBar))
+		to = int(math.Round((touch.End-bar)*perBar)) - touchRelease
+	}
 	for i := 0; i+1 < len(out); i += 2 {
+		want, touching := held, i/2 >= from && i/2 < to
+		if touching {
+			want = touch.effect
+		}
+		cut := held == LowCut || touching && len(touch.low) > 0
+		if cut != b.cut.on || cut && i/2%stripFrames == 0 {
+			hz := float64(bassKillHz)
+			if touching && cut {
+				hz = touch.low.at(bar + float64(i/2)/perBar - touch.End).low
+			}
+			b.cut.tune(hz, cut)
+		}
 		if b.mode != want && b.fade == 0 {
 			b.begin(want, beat)
 		}
@@ -120,6 +152,24 @@ func (b *liveBus) process(out []float32, bpm float64) {
 				b.elapsed = -1
 				b.fade = 0
 			}
+		case LoopRoll:
+			// The start of the last beat, twice, then 4 and 8 times a beat.
+			if b.valid >= b.length || b.elapsed > 0 {
+				slice := b.length / min(8, 2<<min(2, b.elapsed/b.length))
+				if b.elapsed < b.length/2 {
+					b.loop[b.elapsed] = b.back(b.length)
+				}
+				phase := b.elapsed % b.length % slice
+				wet = b.loop[phase]
+				gain := float32(min(phase, slice-1-phase, fadeFrames)) / fadeFrames * rollGain
+				wet[0] *= gain
+				wet[1] *= gain
+			} else {
+				b.elapsed = -1
+				b.fade = 0
+			}
+		case EchoCut, silence:
+			wet = stereo{}
 		case FilterSweep:
 			t := float32(min(b.elapsed, SampleRate/2)) / (SampleRate / 2)
 			coefficient := .024 + .82*(1-t)*(1-t)*(1-t)
@@ -152,12 +202,21 @@ func (b *liveBus) process(out []float32, bpm float64) {
 			if b.mode == EchoThrow {
 				send = mix
 				b.echoAge = 0
+			} else if b.mode == EchoCut {
+				b.echoAge = 0
 			} else {
 				b.echoAge++
 			}
 			tail := stereo{}
 			if b.echoPos >= b.echoDelay {
 				tail = b.echo[b.echoPos%b.echoDelay]
+			}
+			if b.mode == EchoCut && b.elapsed < b.echoDelay {
+				// As if the echo had been fed all along, but for the lows.
+				last := b.thin.process(b.back(b.echoDelay), true)
+				gain := float32(min(b.elapsed, fadeFrames)) / fadeFrames * mix
+				tail[0] += last[0] * gain
+				tail[1] += last[1] * gain
 			}
 			var next stereo
 			for ch := range tail {
@@ -169,6 +228,10 @@ func (b *liveBus) process(out []float32, bpm float64) {
 			if b.echoAge > 16*b.echoDelay {
 				b.echoDelay = 0
 			}
+		}
+		if b.cut.on || b.cut.mix > 0 {
+			x := b.cut.process(stereo{out[i], out[i+1]}, true)
+			out[i], out[i+1] = x[0], x[1]
 		}
 		if b.mode != Dry {
 			b.elapsed++

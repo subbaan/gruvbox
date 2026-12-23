@@ -18,7 +18,7 @@ func TestLiveBusBypassGestureReleaseAndAllocations(t *testing.T) {
 		dry[i] = float32(i%997)/2000 - .25
 	}
 	block := slices.Clone(dry)
-	b.process(block, 120)
+	b.process(block, 120, 0)
 	if !slices.Equal(block, dry) {
 		t.Fatal("dry mix changed")
 	}
@@ -26,10 +26,10 @@ func TestLiveBusBypassGestureReleaseAndAllocations(t *testing.T) {
 		b.reset()
 		b.request.Store(uint32(Dry))
 		copy(block, dry)
-		b.process(block, 120)
+		b.process(block, 120, 0)
 		b.request.Store(uint32(fx))
 		copy(block, dry)
-		b.process(block, 120)
+		b.process(block, 120, 0)
 		if slices.Equal(block, dry) {
 			t.Fatalf("effect %d unchanged", fx)
 		}
@@ -50,19 +50,19 @@ func TestLiveBusBypassGestureReleaseAndAllocations(t *testing.T) {
 		if fx == TapeStop && block[len(block)-1] != 0 {
 			t.Fatal("tape did not stop")
 		}
-		if n := testing.AllocsPerRun(20, func() { b.process(block[:512], 120) }); n != 0 {
+		if n := testing.AllocsPerRun(20, func() { b.process(block[:512], 120, 0) }); n != 0 {
 			t.Fatalf("effect %d allocated %v", fx, n)
 		}
 		b.request.Store(uint32(Dry))
 		copy(block, dry)
-		b.process(block, 120)
+		b.process(block, 120, 0)
 		if fx == EchoThrow {
 			if slices.Equal(block, dry) {
 				t.Fatal("missing echo tail")
 			}
 			for range 7 {
 				copy(block, dry)
-				b.process(block, 120)
+				b.process(block, 120, 0)
 			}
 		}
 		if !slices.Equal(block[fadeFrames*2:], dry[fadeFrames*2:]) {

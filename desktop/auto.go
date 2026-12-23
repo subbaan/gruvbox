@@ -55,6 +55,7 @@ func (u *UI) publish(beat uint64) { u.player.PublishAtBeat(u.heard(), beat) }
 func (u *UI) autoTick() {
 	u.driftTick()
 	u.conductTick()
+	u.touchTick()
 }
 
 func (u *UI) driftTick() {
@@ -163,7 +164,7 @@ func (u *UI) conductTick() {
 	if clock < a.next-jamLead {
 		return
 	}
-	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != ""
+	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != "" || u.touchingAt(a.next)
 	if a.turn == u.jam.tries || u.mix.next > 0 && u.mix.next < a.next+mixPrepare+groove.GesturePhrase {
 		a.next += groove.GesturePhrase
 		return
@@ -192,6 +193,8 @@ func (u *UI) resetAuto() {
 	u.auto.drift.Clear()
 	u.auto.values, u.auto.step = groove.MacroValues{}, -1
 	u.stopConducting()
+	u.dropTouch()
+	u.touch.next = 0
 }
 
 func (u *UI) toggleAutoMacros() {
@@ -242,7 +245,7 @@ func (u *UI) drawAuto() {
 	for _, b := range []struct {
 		button *widget.Button
 		on     bool
-	}{{a.macros, a.faders}, {a.conductor, a.conduct}} {
+	}{{a.macros, a.faders}, {a.conductor, a.conduct}, {u.touch.button, u.touch.on}} {
 		importance := widget.MediumImportance
 		if b.on {
 			importance = widget.HighImportance
@@ -290,6 +293,8 @@ type jamSettings struct {
 	AutoConductor bool   `json:"auto_conductor"`
 	MacroPace     int    `json:"auto_macros_pace,omitempty"` // 0 = 1, from before alpha.77
 	ConductorPace int    `json:"auto_conductor_pace,omitempty"`
+	AutoTouches   bool   `json:"auto_touches,omitempty"`
+	TouchPace     int    `json:"auto_touches_pace,omitempty"`
 	StillMacros   []int  `json:"still_macros,omitempty"`
 	ThemeEvery    int    `json:"theme_every_changes,omitempty"` // 0 = never
 	MixFrom       string `json:"mix_from,omitempty"`            // "" = off
@@ -301,7 +306,7 @@ func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.
 
 // loadJamSettings runs while the window is built, before the Perform tab.
 func (u *UI) loadJamSettings() {
-	u.auto.step, u.auto.pace, u.auto.cues = -1, 1, 1
+	u.auto.step, u.auto.pace, u.auto.cues, u.touch.pace = -1, 1, 1, 1
 	u.jam.every, u.jam.state.Amount = 8, groove.JamEvolving
 	u.mix.every, u.mix.fresh = mixChoices[0], true
 	data, err := os.ReadFile(u.jamSettingsFile())
@@ -331,6 +336,7 @@ func (u *UI) loadJamSettings() {
 	u.mix.from, u.mix.any = mixFrom(max(0, slices.Index(mixFroms, s.MixFrom))), s.MixAnyStyle
 	u.auto.faders, u.auto.conduct = s.AutoMacros, s.AutoConductor
 	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
+	u.touch.on, u.touch.pace = s.AutoTouches, max(1, min(groove.AutoPaces, s.TouchPace))
 	for _, slot := range s.StillMacros {
 		if slot >= 0 && slot < groove.MacroCount {
 			u.auto.still[slot] = true
@@ -343,7 +349,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any}
 	if u.mix.from != mixOff {
 		s.MixFrom = mixFroms[u.mix.from]
 	}

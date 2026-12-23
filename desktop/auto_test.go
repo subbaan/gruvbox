@@ -359,8 +359,10 @@ func TestWriteAutoJams(t *testing.T) {
 				}
 			}
 			if pace, err := strconv.Atoi(os.Getenv("GRUVBOX_JAM_PACE")); err == nil {
-				u.auto.pace, u.auto.cues = pace, pace
+				u.auto.pace, u.auto.cues, u.touch.pace = pace, pace, pace
 			}
+			u.touch.on = os.Getenv("GRUVBOX_JAM_TOUCHES") != ""
+			var touch *groove.Touch
 			u.setJam(true)
 			u.togglePlay()
 			log := []string{info}
@@ -391,6 +393,10 @@ func TestWriteAutoJams(t *testing.T) {
 						}
 					}
 					note("mix, playing %s · %.1f BPM", strings.Join(playing, ", "), u.heard().BPM)
+				}
+				if run := u.touch.run; u.touch.sent && run != touch {
+					touch = run
+					note("%s, back at bar %.0f", run.Name(), run.End+1)
 				}
 				if now := u.tempo(); now != bpm {
 					bpm = now

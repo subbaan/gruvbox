@@ -481,7 +481,8 @@ func (v *voice) setParameter(id string, value float64) {
 func (p *Player) Render(output []float32) {
 	p.renderMix(output)
 	if p.bus != nil && p.wasPlaying && p.active != nil {
-		p.bus.process(output, p.active.project.BPM)
+		bpm := p.active.project.BPM
+		p.bus.process(output, bpm, p.bar()-float64(len(output)/2)*bpm/(240*SampleRate))
 	}
 	if p.grabbing != nil {
 		if p.wasPlaying && p.active != nil {

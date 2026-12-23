@@ -53,11 +53,13 @@ shot start
 click 125 216
 row=0
 for offset in 0 38 76; do
-    click 135 $((427 + offset))
+    click 135 $((465 + offset))
     if grep -q '"auto_macros": true' "$data/jam.json"; then row=$offset; break; fi
 done
 grep -q '"auto_macros": true' "$data/jam.json" || fail "the Auto button did not switch on"
-top=$((490 + row)) bottom=$((566 + row)) handle=$((503 + row))
+top=$((528 + row)) bottom=$((604 + row)) handle=$((541 + row))
+click 39 $((418 + row)) # Auto under Hold FX
+grep -q '"auto_touches": true' "$data/jam.json" || fail "the DJ touches did not switch on"
 xdotool key j
 sleep 1
 # The faders' two rows; the first sets off within a bar or two.
@@ -86,13 +88,13 @@ done
 xdotool key d
 sleep 3
 shot dropped
-click 290 $((700 + row))
+click 290 $((738 + row))
 shot returning
 sleep 3
-click 290 $((700 + row))
+click 290 $((738 + row))
 sleep 3
 shot returned
-click 135 $((700 + row))
+click 135 $((738 + row))
 shot choices
 xdotool key Down Down Return
 sleep .5
@@ -100,12 +102,12 @@ shot chosen
 grep -q '"theme_every_changes": ' "$data/jam.json" || fail "the theme setting was not saved"
 # Mix from both sources (the last of four), then mix now. It starts within
 # four bars and takes sixteen; the new groove can be kept from its third bar.
-click 95 $((738 + row))
+click 95 $((776 + row))
 xdotool key Down Down Down Down Return
 sleep .5
 shot mix-chosen
 grep -q '"mix_from": "both"' "$data/jam.json" || fail "the mix setting was not saved"
-click 383 $((738 + row))
+click 383 $((776 + row))
 favourites="$data/favourite-grooves.json"
 for _ in {1..30}; do
     sleep 1

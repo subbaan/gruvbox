@@ -3,6 +3,17 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.81
+
+- **DJ touches.** The new **Auto** button under Hold FX takes the bass out and
+  brings it back, rides a filter up, echoes out the last beat, rolls a loop or
+  leaves a beat of silence, while Jam is on. Each ends on the downbeat of a Jam
+  change or an automatic Drop. How bold they are follows Jam's amount, and
+  ×1 to ×4 sets how frequent. It is off to begin with.
+- Three new Hold FX pads: **Low cut** [Z], **Loop roll** [C] and **Echo out**
+  [V].
+- Touches appear in the track list of a recorded set.
+
 ## 3.0.0-alpha.80
 
 - **● Record set** in Perform and in the ≡ menu records everything you hear to a

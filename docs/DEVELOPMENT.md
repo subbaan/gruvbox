@@ -206,6 +206,19 @@ operations belong in either render loop. Test alignment with
   thread hands Render an empty ring and gets the full one back, so neither
   thread touches a buffer the other is using. `TakeGrab` joins rings, because
   each starts empty.
+- `groove/touch.go` has a DJ's touches. A `Touch` is worked out beforehand and
+  carries its own end, so none can get stuck. `Player.SetTouch` hands it to the
+  live bus, which plays it by bar position, as the same `LiveEffect` a pad would
+  hold or as a low cut. It lets go 256 frames before the downbeat, so that the
+  kick there is whole. A held pad goes first, and starting the transport ends
+  any touch. A new one needs an entry in `touchChoices`, `TouchNames` and
+  `NewTouch`. `TestTouchesLeaveEverythingElseAlone` checks that nothing outside
+  it changes and that it is never louder.
+- `desktop/touch.go` decides when. `touchTick` chooses one up to 8 bars ahead,
+  for the next downbeat on which Jam or Auto Conductor changes something, and
+  sends it just before it starts. `touchFits` lists what is in its way. Mixes
+  and Auto Conductor wait only for a touch that goes on past their own start: a
+  plain "one is playing" starved the Conductor at ×4.
 - `groove/set_recorder.go` records a set. Render copies its finished output,
   after the master, into a `setRing` and drops the block if the ring is full; it
   never waits. A goroutine writes the file, brings its header up to date every
@@ -267,7 +280,7 @@ names a directory:
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
 | `GRUVBOX_BANK_WAVS` | `go test ./groove -run TestWriteBankSamples` | The 303 sound bank |
 | `GRUVBOX_JAM_WAVS` | `go test ./groove -run TestWriteJams` | A groove jammed for 96 bars at each amount, with a log |
-| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace, and `GRUVBOX_JAM_MIX=1` writes 224 bars with three mixes instead |
+| `GRUVBOX_JAM_WAVS` | `go test ./desktop -run TestWriteAutoJams` | 160 bars with Jam, both Auto buttons and a return every 6 changes, with a log. `GRUVBOX_JAM_PACE=1`–`4` sets the pace, `GRUVBOX_JAM_TOUCHES=1` adds DJ touches, and `GRUVBOX_JAM_MIX=1` writes 224 bars with three mixes instead |
 | `GRUVBOX_PEDAL_WAVS` | `go test ./groove -run TestWritePedalSamples` | A groove through every pedalboard |
 
 `scripts/*-smoke.sh` drive the real app under Xvfb with xdotool and

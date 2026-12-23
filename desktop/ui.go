@@ -71,6 +71,7 @@ type UI struct {
 	auto                               autoMode
 	mix                                mixMode
 	set                                setMode
+	touch                              touchMode
 	conductor                          conductorPanel
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
@@ -1086,7 +1087,7 @@ J  Auto Jam     D  Thin out     B  Build up     N  One Jam move
 Ctrl+H  Groove history: recent randomised grooves and favourites
 F  Queue drum fill (while playing)
 Perform   U Strip   I Build   O Rise   P Break   X Drop
-Hold Q W E T Y for live effects in Perform
+Hold Q W E T Y Z C V for live effects in Perform
 Sampler   Q–I, A–K Pads   hold Z X C V Reverse, half speed, freeze, scramble   L Record
 Ctrl+Shift+G  Grab the last bars you heard as a sampler track
 M  Mute     S  Solo
