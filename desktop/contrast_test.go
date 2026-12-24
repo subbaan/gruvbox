@@ -51,6 +51,7 @@ func TestThemeTextStaysReadableOnHighlights(t *testing.T) {
 			{ftheme.ColorNameForeground, ftheme.ColorNameFocus, 4.5},
 			{ftheme.ColorNameForeground, ftheme.ColorNameSelection, 4.5},
 			{ftheme.ColorNameForegroundOnPrimary, ftheme.ColorNamePrimary, 4.5},
+			{ftheme.ColorNameForegroundOnSuccess, ftheme.ColorNameSuccess, 4.5},
 		} {
 			fg, bg := hexOf(th.Color(pair.fg, 0)), hexOf(th.Color(pair.bg, 0))
 			least := pair.min
@@ -68,6 +69,7 @@ func TestThemeTextStaysReadableOnHighlights(t *testing.T) {
 			{ftheme.ColorNameForeground, ftheme.ColorNameBackground},
 			{ftheme.ColorNameForegroundOnPrimary, ftheme.ColorNamePrimary},
 			{ftheme.ColorNameForegroundOnError, ftheme.ColorNameError},
+			{ftheme.ColorNameForegroundOnSuccess, ftheme.ColorNameSuccess},
 		} {
 			fg, bg := hexOf(th.Color(pair[0], 0)), hexOf(th.Color(pair[1], 0))
 			under := mixHex(bg, hexOf(hover), float64(hover.A)/255)

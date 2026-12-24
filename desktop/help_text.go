@@ -35,7 +35,7 @@ var helpSections = []helpSection{
 			{"Keep it", "☆ Keep adds the groove to your favourites. Ctrl+S saves the whole project."},
 		}},
 		{title: "Things you might not expect", rows: []helpRow{
-			{"An endless mix", "Press Live mix, above the tabs, and Gruvbox plays by itself for hours: it varies the groove, then mixes into new ones as a DJ would."},
+			{"An endless mix", "Press Live mix, the green button beside Play, and Gruvbox plays by itself for hours: it varies the groove, then mixes into new ones as a DJ would."},
 			{"A whole track", "Ctrl+G grows the loop into a full arrangement, with an intro, a breakdown and two drops."},
 			{"Sample yourself", "Ctrl+Shift+G takes the last bars you heard and puts them on pads, sliced and ready to play."},
 			{"Record a set", "≡ → Record set… writes everything you hear to a WAV, for as long as you like, with a track list beside it."},
@@ -125,9 +125,9 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{title: "Perform", tab: "Perform", topics: []helpTopic{
-		{title: "An endless mix", intro: "Live mix, above the tabs, plays by itself until you stop it.", rows: []helpRow{
+		{title: "An endless mix", intro: "Live mix, the green button beside Play, plays by itself until you stop it.", rows: []helpRow{
 			{"Start it", "Press Live mix or Ctrl+J. The groove changes every few bars, and a new one is mixed in about every two minutes."},
-			{"Keep a groove", "Press ☆ Keep when you like what you hear. Kept grooves can come back in a later mix."},
+			{"Keep a groove", "Press ☆ Keep when you like what you hear. It is green while a new groove plays that is saved nowhere. Kept grooves can come back in a later mix."},
 			{"Pause", "Space stops and starts it."},
 			{"Stay on this groove", "Press J. The mix ends and the groove plays on, for you to work on."},
 			{"End it", "Press Live mix again."},

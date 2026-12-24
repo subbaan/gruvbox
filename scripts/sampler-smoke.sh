@@ -129,7 +129,7 @@ shot low-latency-pad
 xdotool keyup a
 same latency low-latency-pad 40 640 && fail "pads stopped after changing latency"
 # A slider that was clicked has the keyboard; pads must still go down and up.
-click 440 28
+click 525 28
 xdotool keydown a
 sleep .4
 shot slider-pad-held

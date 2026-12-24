@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.97
+Version: 3.0.0-alpha.98
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -93,9 +93,9 @@ These are where the dialogs start. You can save anywhere you like.
 3. Select a track and press **G** (**Fit groove**) for a new part that suits
    the groove, or **R** for a new sound. The buttons at the top of the
    inspector hold more generators.
-4. **+ Track** adds an instrument, set up the way the groove's style would
+4. **Track**, with the plus, adds an instrument, set up the way the groove's style would
    use it. Press **G** to give it a part.
-5. **Live mix**, above the tabs, plays an [endless mix](#live-mix) by itself.
+5. **Live mix**, the green button beside Play, plays an [endless mix](#live-mix) by itself.
    **Ctrl+G** grows the pattern into a whole song, and **J** starts Jam.
 6. **Ctrl+H** opens groove history if you want an earlier groove back.
 7. **≡ → Export WAV** writes the pattern or the song. **Ctrl+S** saves.
@@ -344,12 +344,13 @@ in Perform.
 
 ### Live mix
 
-Press **Live mix**, above the tabs, or **Ctrl+J**, and Gruvbox plays by itself for
+Press **Live mix**, the green button beside Play, or **Ctrl+J**, and Gruvbox plays by itself for
 as long as you like. The groove keeps changing, builds and drops, and every two
 minutes or so it mixes into another one, as a DJ would.
 
-- **☆ Keep** adds the groove you hear to your favourites. Kept grooves can come
-  back in a later mix.
+- **☆ Keep** adds the groove you hear to your favourites. It is green while a new
+  groove plays that is saved nowhere: keep it if you like it. Kept grooves can
+  come back in a later mix.
 - **Space** pauses. **J** ends the mix and leaves the groove playing, for you to
   work on. Pressing **Live mix** again ends it and stops the music.
 - To keep the whole thing, [record the set](#record-the-set).
@@ -517,6 +518,8 @@ marked **NEW**, for example *NEW · Acid · A minor · 128 BPM*:
   or in a breakdown when the new melody comes in), and for the new one after
   that. **≡ → Groove history** lists your favourites and takes them
   out again.
+- Keep is **green** for a NEW groove until you keep or save it. After that it stays
+  plain, whatever Jam changes.
 - **Save as…** saves the project as it is now.
 
 Both buttons are always there, at the left of that line, whatever is playing.
@@ -802,6 +805,9 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.98** has [Live mix](#live-mix) in green beside Play, and Keep lights
+up when a new groove is worth a listen.
 
 **3.0.0-alpha.97** has a [Live mix](#live-mix) button: one press for an endless mix.
 

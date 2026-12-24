@@ -36,12 +36,12 @@ func readableFill(r theme.Roles, fill string) string {
 }
 
 // hoverTint is laid over whatever the pointer is on: a plain button, a list
-// row, or one lit in the accent or red. It is the text colour, see-through
+// row, or one lit in the accent, red or green. It is the text colour, see-through
 // enough that the highlight and the text on it both still show.
 func hoverTint(r theme.Roles, on func(string) string) color.Color {
 	for alpha := 40; alpha > 10; alpha -= 2 {
 		readable := true
-		for _, pair := range [][2]string{{r.Text, r.Panel}, {r.Text, r.Background}, {r.SelectedText, r.Focus}, {on(r.Error), r.Error}} {
+		for _, pair := range [][2]string{{r.Text, r.Panel}, {r.Text, r.Background}, {r.SelectedText, r.Focus}, {on(r.Error), r.Error}, {on(r.Success), r.Success}} {
 			// A theme with dim text to begin with must not lose much more.
 			least := min(4.5, .9*theme.Contrast(pair[0], pair[1]))
 			readable = readable && theme.Contrast(pair[0], mixHex(pair[1], r.Text, float64(alpha)/255)) >= least

@@ -3,6 +3,18 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.98
+
+- **Live mix sits beside Play, in green**: outlined while it is off and filled while
+  it is on. Yellow still means playing or selected.
+- **Keep lights up green for a new groove**, one that a mix brought in and that is
+  saved nowhere. It goes plain once you keep or save it, and stays plain for
+  grooves you already have.
+- Track, Patterns and Save as… have icons, so they are quicker to find.
+- To make room, the logo is smaller, the pattern bank menu has lost its label and the
+  Swing slider is a little shorter. Nothing in the top row moves any more when you
+  press Play or change the swing.
+
 ## 3.0.0-alpha.97
 
 - **Live mix.** One button above the tabs, on every tab, plays an endless mix: it

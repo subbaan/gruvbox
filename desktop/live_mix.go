@@ -2,8 +2,13 @@ package desktop
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	fynetheme "fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -11,10 +16,11 @@ import (
 // mixing into other grooves. For someone who has not set up Mix it lends a
 // setup that suits, which is never saved and goes back when it ends.
 type liveMix struct {
-	on     bool
-	lent   mixSetup // what Live mix chose
-	own    mixSetup // what was there before
-	button *widget.Button
+	on      bool
+	lent    mixSetup // what Live mix chose
+	own     mixSetup // what was there before
+	button  *widget.Button
+	outline *canvas.Rectangle // over the button, while it is off
 }
 
 // mixSetup is what Live mix may lend.
@@ -105,14 +111,31 @@ func (u *UI) endLiveMix() {
 	u.drawLiveMix()
 }
 
+// liveMixButton is green, on or off, so that it is found at a glance: an
+// outline while it is off, and filled while it is on.
+func (u *UI) liveMixButton() fyne.CanvasObject {
+	u.dj.button = widget.NewButtonWithIcon("Live mix", fynetheme.NewSuccessThemedResource(fynetheme.MediaMusicIcon()), u.toggleLiveMix)
+	u.dj.outline = canvas.NewRectangle(color.Transparent)
+	u.dj.outline.CornerRadius = fynetheme.InputRadiusSize()
+	u.drawLiveMix()
+	return container.NewStack(u.dj.button, u.dj.outline)
+}
+
 func (u *UI) drawLiveMix() {
-	b := u.dj.button
-	importance := widget.MediumImportance
-	if u.dj.on {
-		importance = widget.HighImportance
+	b, outline := u.dj.button, u.dj.outline
+	if b == nil {
+		return
 	}
-	if b != nil && b.Importance != importance {
+	importance, width := widget.MediumImportance, float32(1.5)
+	if u.dj.on {
+		importance, width = widget.SuccessImportance, 0
+	}
+	if b.Importance != importance {
 		b.Importance = importance
 		b.Refresh()
+	}
+	if green := colour(u.scheme.Roles().Success); outline.StrokeColor != green || outline.StrokeWidth != width {
+		outline.StrokeColor, outline.StrokeWidth = green, width
+		outline.Refresh()
 	}
 }

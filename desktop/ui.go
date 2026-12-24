@@ -230,7 +230,7 @@ func (u *UI) commitEdit(beat uint64, do func() error) bool {
 func (u *UI) content() fyne.CanvasObject {
 	u.lamps = nil
 	brand := canvas.NewText("GRUVBOX 3", colour(u.scheme.Roles().Text))
-	brand.TextSize = 23
+	brand.TextSize = 18
 	brand.TextStyle = fyne.TextStyle{Bold: true, Monospace: true}
 	u.brand = brand
 	version := canvas.NewText("v"+config.Version, colour(u.scheme.Roles().Secondary))
@@ -257,11 +257,11 @@ func (u *UI) content() fyne.CanvasObject {
 		u.swingLabel.SetText(fmt.Sprintf("Swing %.0f%%", v))
 		u.edit("Swing", func(p *groove.Project) error { p.Swing = v / 100; return nil })
 	})
-	swingBox := container.NewGridWrap(fyne.NewSize(96, 32), swing)
+	swingBox := container.NewGridWrap(fyne.NewSize(74, 32), swing)
 	u.bankButton = widget.NewButtonWithIcon("A", fynetheme.MenuDropDownIcon(), nil)
 	u.bankButton.IconPlacement = widget.ButtonIconTrailingText
 	u.bankButton.OnTapped = func() { u.showBankMenu(u.bankButton) }
-	pads := container.NewHBox(widget.NewLabel("Bank"), u.bankButton)
+	pads := container.NewHBox(u.bankButton)
 	u.patternPads = nil
 	for pad := 0; pad < groove.BankSize; pad++ {
 		pad := pad
@@ -279,12 +279,15 @@ func (u *UI) content() fyne.CanvasObject {
 	u.menuButton = widget.NewButtonWithIcon("", fynetheme.MenuIcon(), u.showMainMenu)
 	help := widget.NewButtonWithIcon("", fynetheme.QuestionIcon(), u.toggleHelp)
 	help.Importance = widget.LowImportance
+	// Set widths: nothing to the right may move when these texts change.
+	playBox := container.New(&fixedWidth{max(u.play.MinSize().Width, widget.NewButtonWithIcon("Stop", fynetheme.MediaStopIcon(), nil).MinSize().Width)}, u.play)
+	swingReading := container.New(&fixedWidth{widget.NewLabel("Swing 50%").MinSize().Width}, u.swingLabel)
 	brandBox := container.NewVBox(layout.NewSpacer(), brand, version, layout.NewSpacer())
-	transport := container.NewHBox(brandBox, u.play, widget.NewLabel("BPM"), bpmBox, u.swingLabel, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomLineup, randomParts), undo, redo, u.menuButton, help)
+	transport := container.NewHBox(brandBox, playBox, u.liveMixButton(), widget.NewLabel("BPM"), bpmBox, swingReading, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomLineup, randomParts), undo, redo, u.menuButton, help)
 	u.projectLabel = widget.NewLabel("")
 	u.playbackLabel = widget.NewLabel("")
-	u.addTrackButton = widget.NewButton("+ Track", u.addTrack)
-	patternTools := widget.NewButton("Patterns", nil)
+	u.addTrackButton = widget.NewButtonWithIcon("Track", fynetheme.ContentAddIcon(), u.addTrack)
+	patternTools := widget.NewButtonWithIcon("Patterns", fynetheme.GridIcon(), nil)
 	patternTools.OnTapped = func() { u.patternTools(patternTools) }
 	pages := container.NewHBox(widget.NewLabel("Steps"))
 	u.pageButtons = nil
@@ -490,6 +493,7 @@ func (u *UI) refreshTransport() {
 	u.brand.Refresh()
 	u.versionText.Color = colour(u.scheme.Roles().Secondary)
 	u.versionText.Refresh()
+	u.drawLiveMix()
 	u.updatePatternPads()
 	u.updatePageButtons()
 	if u.player.Playing() {

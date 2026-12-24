@@ -9,6 +9,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	fynetheme "fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 )
@@ -73,6 +74,7 @@ type mixMode struct {
 
 	leaving     *groove.GrooveSnapshot // the groove it takes over from
 	leavingName string
+	leavingNew  bool                   // and Keep was lit for it
 	kept        *groove.GrooveSnapshot // the last that Keep took of the pattern itself
 	keptAt      int                    // and the Session.Edits it had then
 	mixedAt     int                    // the Session.Edits after the last mix
@@ -112,7 +114,7 @@ func (u *UI) mixRow() fyne.CanvasObject {
 	from.OnChanged, every.OnChanged, style.OnChanged, ways.OnChanged = changed, changed, changed, changed
 	m.source, m.ways = from, ways
 	m.nowButton = widget.NewButton("Mix now", u.mixNow)
-	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. A blend takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nMix style, varied: picks one of four ways each time, never the same twice running. Besides the blend, there is one with the bass out for the two bars before the change, a cut (the old groove plays four more bars, its last beat echoes away and the new one lands whole) and a breakdown (the drums fall away, the new melody comes in alone, then its kick and bass land). A cut is at most one mix in four, and more likely if the keys do not go together.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW. ☆ Keep there adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until that stops and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted when the old groove stops, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
+	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. A blend takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nMix style, varied: picks one of four ways each time, never the same twice running. Besides the blend, there is one with the bass out for the two bars before the change, a cut (the old groove plays four more bars, its last beat echoes away and the new one lands whole) and a breakdown (the drums fall away, the new melody comes in alone, then its kick and bass land). A cut is at most one mix in four, and more likely if the keys do not go together.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW, and Keep is green until you keep or save it. ☆ Keep adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until that stops and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted when the old groove stops, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
 	// Two rows, or the window could not be made as narrow as before.
 	return container.NewVBox(
 		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Mix"), from, every, style, u.withLamp(m.nowButton, m.nowButton)), help),
@@ -124,9 +126,7 @@ func (u *UI) mixRow() fyne.CanvasObject {
 func (u *UI) keepButtons() fyne.CanvasObject {
 	m := &u.mix
 	m.keep = widget.NewButton("☆ Keep", u.keepPlaying)
-	u.dj.button = widget.NewButton("Live mix", u.toggleLiveMix)
-	u.drawLiveMix()
-	return container.NewHBox(widget.NewButton("Save as…", u.saveAs), m.keep, u.dj.button)
+	return container.NewHBox(widget.NewButtonWithIcon("Save as…", fynetheme.DocumentSaveIcon(), u.saveAs), m.keep)
 }
 
 // keepPlaying adds the groove that is playing to the favourites. It never
@@ -164,6 +164,25 @@ func (u *UI) toKeep() *groove.GrooveSnapshot {
 		return m.kept
 	}
 	return nil
+}
+
+// keepWanted reports whether the groove that plays is a new one from a mix that
+// has been neither kept nor saved. Once some version of it has been kept, Keep
+// stays plain, whatever Jam does to it.
+func (u *UI) keepWanted() bool {
+	m := &u.mix
+	if u.mixLeaving() {
+		return m.leavingNew && !u.inFavourites(m.leaving.ID)
+	}
+	kept := m.own
+	mix := m.run
+	if mix != nil {
+		kept = nil // of the old groove
+	} else if u.mixedInto() != "" {
+		mix = u.session.Mix
+	}
+	return mix != nil && mix.Source.New && m.saved[mix.Source.ID] == "" &&
+		!u.inFavourites(mix.Source.Groove.ID) && !slices.ContainsFunc(kept, u.inFavourites)
 }
 
 func (u *UI) isKept() bool {
@@ -339,6 +358,7 @@ func (u *UI) beginMix(bar float64) {
 	if m.leaving, m.leavingName = u.toKeep(), u.grooveName(); m.leaving == nil {
 		m.leaving = &old
 	}
+	m.leavingNew = u.keepWanted()
 	m.run, m.plan, m.now = m.plan, nil, false
 	m.start, m.next, m.filled = bar, 0, 0
 	m.touch, m.sent = m.run.Touch(bar), false
@@ -679,5 +699,13 @@ func (u *UI) drawMix() {
 	}
 	if m.keep.Text != text {
 		m.keep.SetText(text)
+	}
+	importance := widget.MediumImportance
+	if u.keepWanted() {
+		importance = widget.SuccessImportance
+	}
+	if m.keep.Importance != importance {
+		m.keep.Importance = importance
+		m.keep.Refresh()
 	}
 }

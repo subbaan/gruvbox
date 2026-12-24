@@ -103,8 +103,8 @@ grep -q '"theme_every_changes": ' "$data/jam.json" || fail "the theme setting wa
 # Keep is always there, in one place. A second click must not take it back.
 favourites="$data/favourite-grooves.json"
 kept() { python3 -c 'import json, sys; print(open(sys.argv[1]).read().count("\"saved\""))' "$favourites" 2>/dev/null || echo 0; }
-click 257 86
-click 257 86
+click 324 81
+click 324 81
 [[ "$(kept)" == 1 ]] || fail "Keep did not keep the groove"
 # Mix from both sources (the last of four), then mix now. It starts within
 # four bars and takes sixteen, so after 25 seconds the bass has changed and
@@ -118,7 +118,7 @@ click 383 $((776 + row))
 sleep 25
 shot mixing
 before="$(kept)"
-click 257 86
+click 324 81
 [[ "$(kept)" == $((before + 1)) ]] || fail "the new groove was not kept"
 sleep 4
 shot mix-late

@@ -52,10 +52,10 @@ sleep .5
 import -window "$(help_window)" "$out/help-perform.png"
 f1; expect closed "F1 in the main window again"
 click 35 125 # Steps
-click 295 28 # BPM
+click 368 28 # BPM
 f1; expect open "F1 in the BPM field"
 f1; expect closed "and again"
-click 440 28 # the Swing slider, which keeps the keyboard
+click 525 28 # the Swing slider, which keeps the keyboard
 f1; expect open "F1 after a slider"
 f1; expect closed "and again"
 click 1292 35 # ? in the top bar
@@ -75,25 +75,25 @@ space() {
     ! playing || { echo "Space after $1: does not stop"; failed=1; }
 }
 space "nothing"
-click 450 28; space "a slider"
+click 528 28; space "a slider"
 click 1177 87; space "a tick box" # Lock step
 click 282 125; click 190 216; xdotool key Down Return; sleep .4 # a menu in Perform
 space "a menu in Perform"
 click 35 125
-click 295 28; xdotool key ctrl+a; xdotool type 131; xdotool key Return; sleep .3
+click 368 28; xdotool key ctrl+a; xdotool type 131; xdotool key Return; sleep .3
 space "Enter in the BPM field"
 # Live mix: lit and playing, then paused, then ended.
-lit() { # X Y: whether the button there has the accent colour
+lit() { # X Y: whether the button there is filled with colour
     import -window "$window" "$out/help-live.png"
     (( $(magick "$out/help-live.png" -crop "4x4+$1+$2" +repage -colorspace gray -format '%[fx:int(100*mean)]' info:) > 45 ))
 }
 check() { # WHAT WANTED-PLAYING WANTED-LIT
     local p=no l=no
     if playing; then p=yes; fi
-    if lit 296 74; then l=yes; fi
+    if lit 196 16; then l=yes; fi
     if [[ "$p$l" == "$2$3" ]]; then echo "$1: ok"; else echo "$1: playing $p, lit $l"; failed=1; fi
 }
-click 325 87; xdotool mousemove --window "$window" 600 700; sleep .4
+click 237 35; xdotool mousemove --window "$window" 600 700; sleep .4
 check "Live mix" yes yes
 cp "$out/help-live.png" "$out/live-mix.png"
 xdotool key space; sleep .4; check "Space pauses it" no yes

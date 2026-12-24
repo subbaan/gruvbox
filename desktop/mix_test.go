@@ -180,11 +180,14 @@ func TestKeepStaysPut(t *testing.T) {
 	at := func(o fyne.CanvasObject) fyne.Position {
 		return fyne.CurrentApp().Driver().AbsolutePositionForObject(o)
 	}
-	keep := at(u.mix.keep)
+	keep, live := at(u.mix.keep), at(u.dj.button)
 	check := func(when string) {
 		t.Helper()
 		if now := at(u.mix.keep); now != keep || !u.mix.keep.Visible() || u.mix.keep.Disabled() || u.mix.keep.Size().Width < 50 {
 			t.Fatalf("%s: Keep is at %v and %v wide, not at %v", when, now, u.mix.keep.Size().Width, keep)
+		}
+		if now := at(u.dj.button); now != live {
+			t.Fatalf("%s: Live mix is at %v, not at %v", when, now, live)
 		}
 		if text := at(u.jam.indicator); text.X < keep.X+u.mix.keep.Size().Width {
 			t.Fatalf("%s: the text starts under Keep", when)
