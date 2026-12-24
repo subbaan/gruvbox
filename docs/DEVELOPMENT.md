@@ -206,7 +206,11 @@ written, so change `firstJam` and not the fallbacks in `loadJamSettings`. `TestM
 empties `firstJam`; use `newUserUI` to test what a new user gets.
 `desktop/pace.go` has the Pace menu, which only sets `jam.every` and `mix.every`;
 nothing else is stored. `drawPace` keeps the three menus in step, so call it after
-changing either. `mixWait` makes the first mix early while `u.dj.early` is set.
+changing either. `desktop/news.go` writes the line beside it: `news` asks one
+function per part, in order of importance, and the first with something to say
+wins. A new kind of touch or cue needs words there (`TestEveryMoveHasWords`). Do
+not name things that change several times a bar, and announce short ones a bar
+ahead, or nobody can read them. `mixWait` makes the first mix early while `u.dj.early` is set.
 
 ## Sampler
 

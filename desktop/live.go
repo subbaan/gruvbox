@@ -129,6 +129,9 @@ func (u *UI) drawLiveClock() {
 		}
 	}
 	setLabel(l.countdown, hint)
+	if u.pace.label != nil {
+		setLabel(u.pace.label, u.news())
+	}
 	paint := func(cell *canvas.Rectangle, c string) {
 		if cell.FillColor != colour(c) {
 			cell.FillColor = colour(c)

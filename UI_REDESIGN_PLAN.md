@@ -258,3 +258,4 @@ possible follow-ups. Other ideas:
   - Next: that line. It goes beside Pace, where the text now only describes the pace. It should name the section it speaks of ("Hold FX is taking the bass out"), so that people learn each one as they hear it work.
   - Lively is the default for new users. In 600 bars it has 14 Jam changes and 9 mixes, against 4 and 6 for Background; touches, Conductor moves and vocals are about as frequent.
   - Perform is one row, 38, taller, and everything in it moved down by that. The version under the logo has lost its "v", as alpha.100 would have made the top row wider.
+- **2026-12-24 (alpha.101):** The plain-words line beside Pace (`desktop/news.go`), the last of the three things agreed instead of a tour. Read out over two mixes, the first version named the faders that Live macros moved and changed several times a bar; now it only says that they move. The user on the whole approach: "once again you nailed it". Not heard by them yet.

@@ -128,7 +128,7 @@ var helpSections = []helpSection{
 		{title: "An endless mix", intro: "Live mix, the green button beside Play, plays by itself until you stop it.", rows: []helpRow{
 			{"Start it", "Press Live mix or Ctrl+J. The groove keeps changing, and a new one is mixed in every few minutes."},
 			{"Livelier or calmer", "Choose a Pace at the top of the Perform tab: Lively, Relaxed or Background."},
-			{"Watch and join in", "The note on the Perform tab is green while it plays. Everything it does lights up there, and you can press any of it yourself."},
+			{"Watch and join in", "The note on the Perform tab is green while it plays. The line at the top there says in plain words what you are hearing. Everything it does lights up there, and you can press any of it yourself."},
 			{"Keep a groove", "Press ☆ Keep when you like what you hear. It is green while a new groove plays that is saved nowhere. Kept grooves can come back in a later mix."},
 			{"Pause", "Space stops and starts it."},
 			{"Stay on this groove", "Press J. The mix ends and the groove plays on, for you to work on."},

@@ -342,8 +342,8 @@ func TestPace(t *testing.T) {
 	if s := savedJam(t, u); s.Every != 64 || s.MixEvery != 128 || s.MixFrom != "" {
 		t.Fatalf("saved %+v", s)
 	}
-	if strings.Contains(r.label.Text, "new groove") {
-		t.Fatalf("promises grooves with Mix off: %q", r.label.Text)
+	if !strings.Contains(r.label.Text, "every 64 bars and a new groove about every 4 minutes") {
+		t.Fatalf("the line says %q", r.label.Text)
 	}
 	r.jam.SetSelected("every 8 bars")
 	if r.pace.Selected != "" || u.jam.every != 8 || u.mix.every != 128 {
@@ -357,9 +357,13 @@ func TestPace(t *testing.T) {
 	if r.pace.Selected != "" {
 		t.Fatalf("says %q", r.pace.Selected)
 	}
+	u.editorTabs.SelectIndex(4)
 	u.toggleLiveMix()
-	if !strings.Contains(r.label.Text, "new groove") {
-		t.Fatalf("does not mention mixes: %q", r.label.Text)
+	playBars(u, 1, nil)
+	r.pace.SetSelected("Lively")
+	playBars(u, .5, u.drawLiveClock)
+	if r.label.Text != "A change every 16 bars · a new groove about every 2 minutes" {
+		t.Fatalf("after a choice while it plays: %q", r.label.Text)
 	}
 }
 

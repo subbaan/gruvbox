@@ -34,6 +34,7 @@ type jamMode struct {
 	tries     int     // changes made or tried
 	landed    string  // the last move that was made
 	landedAt  float64 // its downbeat
+	did       string  // and what it changed, in words
 }
 
 // jamLead is how early, in bars, a move is applied so it is in place for the
@@ -265,6 +266,7 @@ func (u *UI) jamTick() {
 	u.mixTick()
 	if !u.player.Playing() || u.player.SongMode() {
 		u.jam.next, u.jam.owed, u.jam.cue = 0, 0, ""
+		u.jam.landed, u.jam.did = "", "" // the clock starts again
 		return
 	}
 	if u.jam.on && !u.hasTheme() { // another pad, or undone to before Jam
@@ -383,4 +385,5 @@ func (u *UI) jamMove(cue string, bar uint64) {
 	u.jam.state = state
 	u.noteSet(float64(bar), "Jam · "+info, true)
 	u.landed(cue, float64(bar))
+	u.jam.did = info
 }

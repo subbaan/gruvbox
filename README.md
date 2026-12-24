@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.100
+Version: 3.0.0-alpha.101
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -374,6 +374,10 @@ your own Jam settings.
 If you have not set up Mix, the first new groove comes sooner, after about a minute.
 The menus beside **Jam** and **Mix** further down set the bars one by one. Pace then
 says *custom*.
+
+The line beside Pace says in plain words what you are hearing, such as *Hold FX has
+taken the bass out. It all comes back in 8 beats*. It names the part of Perform that
+is at work, so watching it for a few minutes shows you what each one does.
 
 ### Play a live arrangement
 
@@ -818,6 +822,8 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.101** says at the top of Perform, in plain words, what you are hearing.
 
 **3.0.0-alpha.100** has a [Pace](#live-mix) menu at the top of Perform: Lively, Relaxed
 or Background.

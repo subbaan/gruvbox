@@ -3,6 +3,14 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.101
+
+- **Perform says what is happening, in plain words.** The line beside Pace follows the
+  music: "Hold FX has taken the bass out. It all comes back in 8 beats", "Mix: blending
+  into a new groove", or "This new groove is saved nowhere yet. If you like it, press
+  ☆ Keep above". Each sentence names the part of Perform it is about, so you learn what
+  they do by hearing them work.
+
 ## 3.0.0-alpha.100
 
 - **Pace**, at the top of Perform, sets how much happens in one choice: **Lively** (a

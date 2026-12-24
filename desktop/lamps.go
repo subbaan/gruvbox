@@ -131,7 +131,9 @@ func glowShare(r theme.Roles) float64 {
 }
 
 // landed keeps a move that is over at once lit for a moment.
-func (u *UI) landed(name string, bar float64) { u.jam.landed, u.jam.landedAt = name, bar }
+func (u *UI) landed(name string, bar float64) {
+	u.jam.landed, u.jam.landedAt, u.jam.did = name, bar, ""
+}
 
 // jamLamp is the state of one of Jam's moves. Auto Jam's own changes show on
 // Jam move. Drop is the Conductor's too, and shows the same in both places.
