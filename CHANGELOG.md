@@ -3,6 +3,23 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.91
+
+- **Vocal hooks.** Now and then, Auto vocals use one line three times to tie the
+  music together: its first word is teased in the old groove, the line is said
+  across a mix and ends as the new bass lands, and its last words come back once
+  in the new groove. Without mixes it leads up to a return of Jam's theme, or to a
+  phrase. The **Hooks** button beside Folders… turns them off.
+- The status line and a recorded set's track list say which part of a hook it is.
+
+## 3.0.0-alpha.90
+
+- **Longer lengths.** Jam can make a change every 32 or 64 bars, and a Conductor
+  move can take 32.
+- At those lengths DJ touches and vocals also come at the start of a 16-bar
+  phrase, so they are as frequent as before. A change that a Conductor move holds
+  up is made soon after the Drop, and a mix counts as a change.
+
 ## 3.0.0-alpha.89
 
 - **Varied mixes.** A new **Mix style** menu under the Mix row in Perform: with

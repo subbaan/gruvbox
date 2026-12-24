@@ -24,6 +24,7 @@ type jamMode struct {
 	on        bool
 	every     int     // bars between moves
 	next      float64 // bar clock of the next move; 0 = not scheduled
+	owed      float64 // the same for one that a Conductor move holds up, or 0
 	state     groove.JamState
 	rand      *rand.Rand
 	button    *widget.Button
@@ -39,7 +40,15 @@ type jamMode struct {
 // next downbeat rather than landing just after it.
 const jamLead = 1. / 8
 
-var jamChoices = []int{4, 8, 16}
+var jamChoices = []int{4, 8, 16, 32, 64}
+
+// From jamLong bars between changes, a phrase of jamPhrase bars also counts as
+// a place for touches and vocals to land, and a change that something holds up
+// is made soon after. Otherwise everything would wait for minutes.
+const (
+	jamLong   = 32
+	jamPhrase = 16.
+)
 
 func (u *UI) jamPanel() fyne.CanvasObject {
 	u.jam.button = widget.NewButton("Jam", func() { u.setJam(!u.jam.on) })
@@ -55,7 +64,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	}
 	every.OnChanged = func(string) {
 		u.jam.every = jamChoices[every.SelectedIndex()]
-		u.jam.next = 0
+		u.jam.next, u.jam.owed = 0, 0
 		u.saveJamSettings()
 		u.updateJam()
 	}
@@ -68,7 +77,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	u.jam.amount = amount
 	u.jam.label = widget.NewLabel("")
 	u.jam.label.Truncation = fyne.TextTruncateEllipsis
-	help := u.helpButton("J toggles automatic changes. D drops a part, B brings one back or adds a new part, N makes one change. X in Perform brings back all parts dropped by Jam. Press again to cancel. These work with Jam off too.\n\nGentle: one small move: a couple of steps of one part, a part dropped out or brought back, or a 303's cutoff, resonance, decay or envelope nudged.\n\nEvolving: one or two moves, which can also give a drum a new pattern or sound, write a new phrase into part of a 303 line (in key, keeping its opening), bring in a silent track (clap, rimshot, tom, crash…) and ride echo and reverb mixes. It builds for six changes (parts come in, filters open) then releases for six (parts drop out, it gets wetter), so it rises and falls.\n\nWild: two or three moves at a time and bigger nudges, with whole new drum sounds instead of part of the way to one.\n\nChanges keep their place in the mix: a new sound is matched to the loudness of the old one, and a part that comes in stays under the kick. Your faders do not move.\n\nEach change is prepared just before the bar, plays on the downbeat and is a normal edit, so undo steps back through them. Held tracks (H) are never touched, and Jam waits while Song mode plays or you are dragging a control.")
+	help := u.helpButton("J toggles automatic changes. D drops a part, B brings one back or adds a new part, N makes one change. X in Perform brings back all parts dropped by Jam. Press again to cancel. These work with Jam off too.\n\nGentle: one small move: a couple of steps of one part, a part dropped out or brought back, or a 303's cutoff, resonance, decay or envelope nudged.\n\nEvolving: one or two moves, which can also give a drum a new pattern or sound, write a new phrase into part of a 303 line (in key, keeping its opening), bring in a silent track (clap, rimshot, tom, crash…) and ride echo and reverb mixes. It builds for six changes (parts come in, filters open) then releases for six (parts drop out, it gets wetter), so it rises and falls.\n\nWild: two or three moves at a time and bigger nudges, with whole new drum sounds instead of part of the way to one.\n\nChanges keep their place in the mix: a new sound is matched to the loudness of the old one, and a part that comes in stays under the kick. Your faders do not move.\n\nEach change is prepared just before the bar, plays on the downbeat and is a normal edit, so undo steps back through them. Held tracks (H) are never touched, and Jam waits while Song mode plays or you are dragging a control.\n\nEvery 32 or 64 bars holds on to a groove for a minute or two at a time. DJ touches and vocals still come in between, at the start of a 16-bar phrase. A mix counts as a change, so with a mix every 64 bars and Jam at 64, Jam makes none of its own.")
 	u.jam.controls = nil
 	buttons := container.NewGridWithColumns(4)
 	for _, name := range []string{layerOut, oneMove, layerIn, dropAll} {
@@ -92,7 +101,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 }
 
 func (u *UI) setJam(on bool) {
-	u.jam.on, u.jam.next, u.jam.cue = on, 0, ""
+	u.jam.on, u.jam.next, u.jam.owed, u.jam.cue = on, 0, 0, ""
 	if on && u.jam.rand == nil {
 		u.jam.rand = newRand()
 	}
@@ -250,7 +259,7 @@ func (u *UI) jamTick() {
 	defer u.updateJam()
 	u.mixTick()
 	if !u.player.Playing() || u.player.SongMode() {
-		u.jam.next, u.jam.cue = 0, ""
+		u.jam.next, u.jam.owed, u.jam.cue = 0, 0, ""
 		return
 	}
 	if u.jam.on && !u.hasTheme() { // another pad, or undone to before Jam
@@ -258,12 +267,16 @@ func (u *UI) jamTick() {
 	}
 	clock := u.player.BarClock()
 	automatic := false
-	if u.conducting() || u.mix.run != nil {
-		u.jam.next = 0
+	if u.mix.run != nil { // a change in itself
+		u.jam.next, u.jam.owed = 0, 0
+	} else if u.conducting() {
+		if u.jam.next > 0 {
+			u.jam.next, u.jam.owed = 0, u.jam.next
+		}
 	} else if u.jam.on {
 		every := float64(u.jam.every)
 		if u.jam.next == 0 || clock < u.jam.next-every-1 {
-			u.jam.next = (math.Floor((clock+jamLead)/every) + 1) * every
+			u.jam.next = u.jamNext(clock)
 		}
 		automatic = clock >= u.jam.next-jamLead
 		if automatic {
@@ -278,6 +291,9 @@ func (u *UI) jamTick() {
 		if manual {
 			u.jam.due = math.Max(u.jam.due+1, math.Floor(clock)+1)
 		}
+		if automatic && u.jam.every >= jamLong {
+			u.jam.next += groove.GesturePhrase - float64(u.jam.every)
+		}
 		return
 	}
 	cue := oneMove
@@ -285,6 +301,32 @@ func (u *UI) jamTick() {
 		cue, u.jam.cue = u.jam.cue, ""
 	}
 	u.jamMove(cue, uint64(math.Floor(clock)+1))
+}
+
+// jamNext is when Jam makes its next change, after a pause or at the start.
+func (u *UI) jamNext(clock float64) float64 {
+	every, owed := float64(u.jam.every), u.jam.owed
+	u.jam.owed = 0
+	switch {
+	case u.jam.every < jamLong:
+		return nextGroup(clock, every)
+	case owed > clock+every+1: // the clock has started again
+	case owed > clock+jamLead:
+		return owed
+	case owed > 0:
+		return nextGroup(clock, groove.GesturePhrase)
+	}
+	return nextGroup(clock, groove.GesturePhrase) - groove.GesturePhrase + every
+}
+
+// jamLanding is the first downbeat, from a bar on, for something that should
+// arrive with one of Jam's changes. Jam must have one scheduled.
+func (u *UI) jamLanding(bar float64) float64 {
+	step, least := float64(u.jam.every), 0.
+	if u.jam.every >= jamLong {
+		step, least = jamPhrase, math.Inf(-1)
+	}
+	return u.jam.next + max(least, math.Ceil((bar-u.jam.next)/step))*step
 }
 
 func (u *UI) jamMove(cue string, bar uint64) {

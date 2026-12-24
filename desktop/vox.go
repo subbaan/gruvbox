@@ -40,7 +40,12 @@ type voxMode struct {
 	said   []string    // the same once the one that is ready has been
 	last   groove.VoxEffect
 	tried  *groove.Gesture // nothing fits before its Drop
+	hook   *voxHook        // a line that is being used three times, or nil
+	plain  bool            // no hooks
+	since  int             // other lines since the last hook
+	asked  float64         // the mix, return or line that a hook was last considered for
 	button *widget.Button
+	hooks  *widget.Button
 	drop   *widget.Button
 	label  *widget.Label
 }
@@ -65,7 +70,8 @@ func (u *UI) voxRow() fyne.CanvasObject {
 	}
 	v.drop = widget.NewButton("Drop one", u.dropVocal)
 	folders := widget.NewButton("Folders…", u.showVoxFolders)
-	help := u.helpButton("Drops a spoken line over the music now and then, with a different effect each time: a dub echo, a radio voice, slower and deeper, far away in a big room, its first sound chopped and repeated, or a swell that runs into it.\n\nA short line does not just come and go. At a change it is answered two bars later from further away, and once more, fainter still. Before a Drop it comes closer: far off, nearer, then right in front. Now and then one is said only once. A long line with pauses is said sentence by sentence, each on a downbeat.\n\nPut WAVs, up to 30 seconds, in " + tidyHome(config.VocalsDir) + ", in folders if you like. Folders… chooses which to use, and each gets an equal turn. New files join in while it plays. The start of a file's name is taken as the line, so several takes of one line can sit side by side. A line does not come back until half of the others in its folder have been heard.\n\nAuto works while Jam is on. It leaves two to four minutes between lines; ×2 to ×4 makes them more frequent. A line leads up to one of Jam's changes or begins with it. If Auto Conductor is on, it waits a while for a breakdown and speaks there.\n\nThe volume is set against the groove that is playing. Mixes do not cut a line off. Lines are heard live, in Grab and in a recorded set, but not in Keep last or an exported WAV.\n\nDrop one says a line at the next bar, with Jam off too.")
+	v.hooks = widget.NewButton("Hooks", u.toggleVoxHooks)
+	help := u.helpButton("Drops a spoken line over the music now and then, with a different effect each time: a dub echo, a radio voice, slower and deeper, far away in a big room, its first sound chopped and repeated, or a swell that runs into it.\n\nA short line does not just come and go. At a change it is answered two bars later from further away, and once more, fainter still. Before a Drop it comes closer: far off, nearer, then right in front. Now and then one is said only once. A long line with pauses is said sentence by sentence, each on a downbeat.\n\nHooks: now and then, one line is used three times to tie the music together. Its first word is teased, chopped, in the old groove. The line is said across a mix, up to where the new bass lands. Its last words come back once in the new groove. Without mixes it leads up to a return of Jam's theme, or else to a phrase. At least two other lines come before the next hook.\n\nPut WAVs, up to 30 seconds, in " + tidyHome(config.VocalsDir) + ", in folders if you like. Folders… chooses which to use, and each gets an equal turn. New files join in while it plays. The start of a file's name is taken as the line, so several takes of one line can sit side by side. A line does not come back until half of the others in its folder have been heard.\n\nAuto works while Jam is on. It leaves two to four minutes between lines; ×2 to ×4 makes them more frequent. A line leads up to one of Jam's changes or begins with it. If Auto Conductor is on, it waits a while for a breakdown and speaks there.\n\nThe volume is set against the groove that is playing. Mixes do not cut a line off. Lines are heard live, in Grab and in a recorded set, but not in Keep last or an exported WAV.\n\nDrop one says a line at the next bar, with Jam off too.")
 	v.label = widget.NewLabel("")
 	v.label.Truncation = fyne.TextTruncateEllipsis
 	u.drawVox()
@@ -73,7 +79,7 @@ func (u *UI) voxRow() fyne.CanvasObject {
 	// window could not be made as narrow as before.
 	return container.NewVBox(
 		container.NewBorder(nil, nil, container.NewHBox(widget.NewLabel("Vocals"), v.button, u.paceSelect(&v.pace, func() { v.next = 0 }), level), help, u.withLamp(v.drop, v.drop)),
-		container.NewBorder(nil, nil, folders, nil, v.label))
+		container.NewBorder(nil, nil, container.NewHBox(folders, v.hooks), nil, v.label))
 }
 
 // drawVox says what is being spoken, or when the next line may come.
@@ -89,6 +95,11 @@ func (u *UI) drawVox() {
 		text = "“" + v.sent.Line + "”"
 	case v.sent != nil || v.want:
 		text = "Next bar"
+	case v.hook != nil && v.hook.stage != groove.VoxTease:
+		text = "“" + v.hook.line + "” returns"
+		if v.hook.stage == groove.VoxBridge && v.hook.aim == hookMix {
+			text += " in the mix"
+		}
 	case !v.on || v.next == 0:
 	case bars > 0:
 		text = fmt.Sprintf("In %d bar%s or more", bars, plural(bars))
@@ -129,7 +140,7 @@ func (u *UI) voxTick() {
 	v := &u.vox
 	clock := u.player.BarClock()
 	if !u.player.Playing() {
-		v.sent, v.want, v.next = nil, false, 0
+		v.sent, v.want, v.next, v.hook, v.asked = nil, false, 0, nil, 0
 		return
 	}
 	auto := v.on && u.jam.on && !u.player.SongMode()
@@ -140,14 +151,19 @@ func (u *UI) voxTick() {
 	if s := v.sent; s != nil {
 		if !v.noted && clock >= s.Start-s.Lead {
 			v.noted = true
-			text := fmt.Sprintf("“%s” · %s", s.Line, groove.VoxEffectNames[s.Effect])
+			text := fmt.Sprintf("“%s” · %s", s.Line, s.How())
 			u.status.SetText("Vocal: " + text)
 			u.noteSet(s.Start, "Vocal · "+text, true)
 		}
 		if clock >= s.Start+s.Bars || s.Start > clock+voxPrepare { // or the clock has started again
-			v.sent, v.next = nil, 0
-			if auto {
+			v.sent = nil
+			switch {
+			case !auto || s.Start > clock+voxPrepare:
+				v.next, v.hook = 0, nil
+			case v.hook == nil:
 				v.next = gap(math.Floor(clock))
+			case s.Shape.Hook():
+				u.hookHeard(s, clock)
 			}
 		}
 		if !v.want {
@@ -160,6 +176,10 @@ func (u *UI) voxTick() {
 	case v.next == 0 || v.next > clock+400: // the first comes sooner
 		v.next = math.Floor(clock) + math.Ceil((gap(0)/2)/groove.GesturePhrase)*groove.GesturePhrase
 	}
+	u.hookTick(clock, auto)
+	if v.ready != nil && v.ready.Shape.Hook() && (v.want || v.hook == nil) {
+		v.ready = nil
+	}
 	if v.ready != nil && math.Abs(u.tempo()-v.bpm) > .05 { // the last of a verse would be late
 		v.ready = nil
 	}
@@ -167,7 +187,7 @@ func (u *UI) voxTick() {
 		v.ready = nil
 	}
 	if v.ready == nil {
-		if !v.busy && (v.want || auto && v.next-clock < voxPrepare) {
+		if !v.busy && (v.want || auto && v.hook == nil && v.next-clock < voxPrepare || auto && v.hook != nil && u.hookRoom(clock) > 0) {
 			u.makeVox()
 		}
 		if v.ready == nil {
@@ -185,6 +205,9 @@ func (u *UI) voxTick() {
 	}
 	v.sent, v.ready, v.want, v.noted = v.ready.At(start), nil, false, false
 	v.recent, v.last = v.said, v.sent.Effect
+	if !v.sent.Shape.Hook() {
+		v.since++
+	}
 	u.player.SetVox(v.sent)
 }
 
@@ -192,6 +215,9 @@ func (u *UI) voxTick() {
 // wait. It may still be some bars away.
 func (u *UI) voxSpot(clock float64) float64 {
 	v, a := &u.vox, &u.auto
+	if v.ready.Shape.Hook() {
+		return u.hookSpot(clock)
+	}
 	end, due := u.jam.next, v.next
 	switch swap := u.mixLands(); {
 	case a.gesture != nil:
@@ -205,6 +231,9 @@ func (u *UI) voxSpot(clock float64) float64 {
 		}
 		if a.conduct && a.next > 0 && a.next-v.next < voxWait { // a breakdown is coming
 			return 0
+		}
+		if u.jam.every >= jamLong {
+			end = u.jamLanding(max(due, clock+v.ready.Lead+v.ready.Voice+jamLead))
 		}
 	}
 	if end < due {
@@ -234,6 +263,9 @@ func (u *UI) voxSpot(clock float64) float64 {
 // going on. One that comes closer is for a Drop, with room to arrive; one that
 // is answered would run into it.
 func (u *UI) voxSuits(ready *groove.Vox, clock float64) bool {
+	if ready.Shape.Hook() {
+		return u.hookSuits(clock)
+	}
 	g := u.auto.gesture
 	if g == nil {
 		return ready.Shape != groove.VoxApproach
@@ -258,11 +290,30 @@ func (u *UI) makeVox() {
 	project := u.session.Project.Clone()
 	project.BPM = u.tempo()
 	recent, last, level, r := slices.Clone(v.recent), v.last, v.level, newRand()
+	hook, asked := v.hook, v.want
+	var piece voxHook
+	if asked {
+		hook = nil
+	}
+	if hook != nil {
+		piece, room = *hook, u.hookRoom(u.player.BarClock())
+	}
 	fileWork(func() {
-		vox, heard, err := loadVox(r, config.VocalsDir, off, recent, last, project, groove.VoxLevels[level], room)
+		var vox *groove.Vox
+		var heard []string
+		var err error
+		if hook != nil {
+			vox, piece.file, heard, err = loadHook(r, piece, off, recent, last, project, groove.VoxLevels[level], room)
+		} else {
+			vox, heard, err = loadVox(r, config.VocalsDir, off, recent, last, project, groove.VoxLevels[level], room)
+		}
 		fyne.Do(func() {
 			v.busy = false
+			if !asked && (hook != v.hook || hook != nil && hook.stage != piece.stage) { // things have moved on
+				return
+			}
 			if err != nil {
+				v.hook = nil
 				if v.want || v.on {
 					u.status.SetText("Vocals: " + err.Error())
 				}
@@ -276,6 +327,10 @@ func (u *UI) makeVox() {
 				return
 			}
 			v.ready, v.said, v.bpm, v.pickup = vox, heard, project.BPM, r.IntN(5) < 3
+			if hook != nil {
+				hook.file, hook.line = piece.file, vox.Line
+				return
+			}
 			if room > 0 && !voxFits(vox, room) {
 				v.tried = gesture
 			}
@@ -286,22 +341,9 @@ func (u *UI) makeVox() {
 // loadVox makes one of the lines in a folder ready. It passes over a few files
 // that cannot be used. If there is a Drop to come, room is the bars until then.
 func loadVox(r *rand.Rand, dir string, off, recent []string, last groove.VoxEffect, p groove.Project, level, room float64) (*groove.Vox, []string, error) {
-	folders, err := voxPools(dir)
+	pools, err := voxChoices(dir, off)
 	if err != nil {
 		return nil, nil, err
-	}
-	if len(folders) == 0 {
-		_ = os.MkdirAll(dir, 0o755) // so that it can be found
-		return nil, nil, fmt.Errorf("put some spoken WAVs in %s", tidyHome(dir))
-	}
-	pools := [][]string{}
-	for _, f := range folders {
-		if !slices.Contains(off, f.name) {
-			pools = append(pools, f.files)
-		}
-	}
-	if len(pools) == 0 {
-		return nil, nil, errors.New("every folder is switched off. Tick one in Folders…")
 	}
 	loudness := groove.GrooveLoudness(p) + level
 	var fallback *groove.Vox // too long for the room there is
@@ -330,12 +372,37 @@ func loadVox(r *rand.Rand, dir string, off, recent []string, last groove.VoxEffe
 	return nil, nil, err
 }
 
-func readVox(r *rand.Rand, file string, last groove.VoxEffect, bpm, loudness, room float64) (*groove.Vox, error) {
+// voxChoices are the files of each folder that is ticked.
+func voxChoices(dir string, off []string) (pools [][]string, err error) {
+	folders, err := voxPools(dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(folders) == 0 {
+		_ = os.MkdirAll(dir, 0o755) // so that it can be found
+		return nil, fmt.Errorf("put some spoken WAVs in %s", tidyHome(dir))
+	}
+	for _, f := range folders {
+		if !slices.Contains(off, f.name) {
+			pools = append(pools, f.files)
+		}
+	}
+	if len(pools) == 0 {
+		return nil, errors.New("every folder is switched off. Tick one in Folders…")
+	}
+	return pools, nil
+}
+
+func readLine(file string) (*groove.Sample, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
-	s, err := groove.LoadSample(filepath.Base(file), bytes.NewReader(data))
+	return groove.LoadSample(filepath.Base(file), bytes.NewReader(data))
+}
+
+func readVox(r *rand.Rand, file string, last groove.VoxEffect, bpm, loudness, room float64) (*groove.Vox, error) {
+	s, err := readLine(file)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.89
+Version: 3.0.0-alpha.91
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -320,12 +320,15 @@ in Perform.
   filters, then leaves a gap before the first drop. The breakdown leads to a
   kickless rebuild and a varied second drop before the outro strips the mix
   back. **Short** is about two minutes at 128 BPM, **Full** about four.
-- **Jam** (**J**, Perform tab): every 4, 8 or 16 bars it makes a change, from
-  **Gentle** (a nudge) to **Wild** (new lines and patterns). In between it
+- **Jam** (**J**, Perform tab): every 4, 8, 16, 32 or 64 bars it makes a change,
+  from **Gentle** (a nudge) to **Wild** (new lines and patterns). In between it
   builds up and breaks down: parts come in and filters open, then parts drop
   out and it gets wetter. New sounds are matched to the loudness of the old
   ones, so changes keep their place in the mix and your faders do not move.
   Each change can be undone, and held tracks are left alone.
+  At 32 or 64 bars it holds on to a groove for a minute or two at a time. DJ
+  touches and vocals still come in between, and a mix counts as a change: with a
+  mix every 64 bars and Jam at 64, Jam makes none of its own.
   [Auto](#let-the-faders-move) adds slow fader movement and builds and drops.
   [Theme](#return-to-the-theme) brings the original tune back now and then, and
   [Mix](#mix-into-other-grooves) moves on to another groove, like a DJ.
@@ -392,8 +395,8 @@ Press **X** when you want the groove back on the next downbeat.
 | P | Break | A gentler transition that ends without the kick |
 | X | Drop | The underlying groove, including parts Jam dropped |
 
-Moves start on the next bar. Choose **1, 4, 8 or 16 bars** before cueing
-a move. Press its key again before launch to cancel. Drop always takes
+Moves start on the next bar. Choose **1, 4, 8, 16 or 32 bars** before
+cueing a move. Jam makes no changes of its own until the Drop. Press its key again before launch to cancel. Drop always takes
 effect on the next bar. The parts you hear depend on the instruments in
 the lineup, their step resolution, mutes and Hold settings.
 
@@ -609,6 +612,19 @@ Lines also come and go with the music:
 - A longer line with pauses is spoken a sentence at a time, and each sentence
   starts on a downbeat.
 
+Now and then, one line becomes a **hook** that ties the music together. It is used
+three times, with a different effect each time:
+
+1. Its first word is teased, chopped, in the old groove.
+2. The line is said across the mix, first from far off, and ends as the new bass
+   lands.
+3. Its last words come back once in the new groove.
+
+Of a long line, one sentence is the hook. With **Mix** off, the line leads up to
+the return of Jam's [theme](#return-to-the-theme), or to the start of a phrase if
+that is off too. At least two other lines come before the next hook. The **Hooks**
+button turns them off.
+
 - A line comes every two to four minutes. The menu beside Auto makes them up to
   four times as frequent.
 - It leads up to one of Jam's changes, or begins with it. With Auto Conductor
@@ -749,6 +765,12 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.91** uses a vocal line as a [hook](#drop-in-vocals) now and then:
+teased before a mix, said across it and called back after it.
+
+**3.0.0-alpha.90** can hold a groove for longer: Jam changes something every 4 to
+64 bars, and a Conductor move can take 32.
 
 **3.0.0-alpha.89** can [mix in four ways](#vary-the-mixes) instead of one, and
 keeps the toms it chooses low.

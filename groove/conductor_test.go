@@ -103,3 +103,29 @@ func TestConductorNoAllocAndReset(t *testing.T) {
 		t.Fatal("move survived stop")
 	}
 }
+
+func TestConductorLongestRise(t *testing.T) {
+	p := NewPlayer()
+	project := NewProject()
+	project.BPM = 300
+	p.Publish(project)
+	p.SetPlaying(true)
+	bar := make([]float32, SampleRate*240/300*2)
+	p.Render(bar[:2])
+	p.QueueConductor(Rise, ConductorLongest+10, ConductorLevels{})
+	p.Render(bar[2:])
+	last := NeutralLevels()
+	for i := 1; i <= ConductorLongest; i++ {
+		p.Render(bar[:2])
+		a, _ := p.Conductor()
+		if a.Bar != i || a.Bars != ConductorLongest || a.Waiting || a.Levels[Tension] <= last[Tension] {
+			t.Fatal(i, a)
+		}
+		last = a.Levels
+		p.Render(bar[2:])
+	}
+	p.Render(bar)
+	if a, _ := p.Conductor(); !a.Waiting {
+		t.Fatal("did not hold after the rise")
+	}
+}

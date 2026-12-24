@@ -100,6 +100,13 @@ timing, faders and weights. The Mix style menu starts at blends only.
 - **Echo-out cut:** lands on bar 5 of 8, with an `EchoOut` touch.
 - **Breakdown mix:** kick out on bar 5, new melody and key on 9, kick and bass on 13.
 
+## 6. Next ideas — not agreed yet
+
+- **Ambient / deep minimal techno** as a style, which the user wants at some point:
+  mellow, with long holds. Look at slower Auto fader glides (now 8 to 16 bars) too.
+- **Keep last** still holds 16 bars. With Auto faders on every bar is unique, so
+  64 bars would need 64 free pads and there are at most 63.
+
 ## Session log
 
 - 2026-11-06: plan written.
@@ -240,4 +247,13 @@ timing, faders and weights. The Mix style menu starts at blends only.
   - A second part is mixed to sit well under the lead. Alone in a breakdown it left a hole of up to 24 dB, so `bareMelody` measures it and turns it up until the rest lands. Now at most 14 dB under the grooves (RMS, 12 mixes), 11 in a bass kill, and no style is more than 0.5 dB above them.
   - A cut keeps the mix open for 4 bars after it lands: ending there would let go of the faders and the echo an eighth of a bar early.
   - Toms: the user found a root pitch over 150 Hz too noticeable. Only pitches the app chooses are limited, by octaves so the sound keeps its character. Notes in a pattern can still take a tom up to an octave above its root. Saved grooves with high toms are left alone, so a mix can still bring one in.
-- **Where things stand (2026-12-23):** alpha.79 to alpha.89 are committed and not pushed. The DJ plan is complete. The user has not yet said how the DJ touches (alpha.81), the new vocals (alpha.87) or the varied mixes (alpha.89) sound: ask before tuning any of them. If a style is unwelcome or too frequent, change `mixWeights`.
+- **2026-12-23** Verdicts: the DJ touches are "fantastic", with nothing out of place so far, and the long vocals are great; the user runs vocals at ×4. Leave both as they are.
+- **2026-12-23 (alpha.90)** Jam every 32 or 64 bars and Conductor moves of 32, at the user's request (64 for the Conductor was too much: over a minute of snare roll in a Rise): with all that varies now, a groove can be held longer.
+  - Touches and vocals landed only on Jam's changes and would have gone quiet, so from 32 bars they may also land on 16-bar phrases (`jamLanding`). At ×4 and 64 bars there are at least 5 of each in 200 bars.
+  - Auto Conductor used to wait for a Jam change between moves, and a move wiped out a change that was due. From 32 bars the change is kept (`jam.owed`) and made at the next phrase after the Drop.
+- **2026-12-23 (alpha.91)** Vocal hooks: the user's idea of using a sample a few times to tie things together after a mix or a new jam. The user agreed to the plan (tease, bridge, callback) before it was built.
+  - Two in three mixes have one, once two other lines have been heard since the last. With everything on (vocals ×4, mixes every 64 bars): 2 hooks and 6 other lines in 520 bars. To change how often, see `hookRest` and the odds in `hookTick`.
+  - The hook of a long line is the sentence nearest to 2 seconds. On the user's own takes the tease is 0.2 to 0.7 s and the hook 0.4 to 3.8 s; all of the 70 tried have room to come from afar in a blend. A cut is shorter, so a long one is said there only once.
+  - Lines without a gap near the end are called back whole (21 of 50 short ones).
+  - Not heard by the user yet.
+- **Where things stand (2026-12-23):** alpha.74 to alpha.89 were pushed on 2026-12-23. The DJ plan is complete. No verdict yet on the varied mixes (alpha.89) or the hooks (alpha.91): ask before tuning. If a style is unwelcome or too frequent, change `mixWeights`. Section 6 has what may come next.

@@ -40,6 +40,10 @@ const (
 	VoxRecede            // two answers follow it, each fainter and further away
 	VoxApproach          // it is heard twice from far off first, for a Drop
 	VoxVerse             // a line with pauses: each sentence begins on a downbeat
+	VoxTease             // the pieces of a hook: see vox_hook.go
+	VoxBridge
+	VoxArrive
+	VoxCallback
 )
 
 const (
@@ -95,7 +99,9 @@ func NewVox(line string, s *Sample, effect VoxEffect, shape VoxShape, bpm, loudn
 	beat := int(60*SampleRate/bpm + .5)
 	bar := beat * 4
 	sentences := voxSentences(voice)
-	if len(sentences) > 1 {
+	if shape.Hook() {
+		voice = voxHookSentence(sentences)
+	} else if len(sentences) > 1 {
 		shape = VoxVerse
 	} else if shape == VoxVerse {
 		shape = VoxOnce
@@ -125,6 +131,8 @@ func NewVox(line string, s *Sample, effect VoxEffect, shape VoxShape, bpm, loudn
 		parts = []voxPart{{voice: voice, effect: VoxFar, level: -8, swell: true},
 			{voice: voice, at: away, effect: VoxFar, level: -4},
 			{voice: voice, at: start, effect: effect, swell: true, throw: true}}
+	case VoxTease, VoxBridge, VoxCallback:
+		parts, words, start = voxHookParts(voice, shape, effect, beat)
 	default:
 		parts = []voxPart{{voice: voice, effect: effect, swell: true, throw: true}}
 	}

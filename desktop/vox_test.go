@@ -78,6 +78,7 @@ func voxUI(t *testing.T, seed uint64, lines ...string) *UI {
 	}
 	u := mixUI(t, seed)
 	u.jam.every, u.jam.state.Amount = 8, groove.JamEvolving
+	u.vox.plain = true // hooks have tests of their own
 	u.editorTabs.SelectIndex(4)
 	if u.vox.on { // remembered from another window of the same test
 		test.Tap(u.vox.button)

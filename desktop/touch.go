@@ -10,7 +10,8 @@ import (
 
 // touchMode makes a DJ's touches while Jam is on (alpha.81). Each ends on the
 // downbeat of one of Jam's changes or of Auto Conductor's Drop, so that the
-// bass and the change arrive together.
+// bass and the change arrive together. If Jam's changes are far apart, the start
+// of a phrase will do.
 type touchMode struct {
 	on     bool
 	pace   int           // 1 to groove.AutoPaces
@@ -94,8 +95,7 @@ func (u *UI) touchEnd() (end float64, drop bool) {
 	if u.jam.next == 0 {
 		return 0, false
 	}
-	every := float64(u.jam.every)
-	return u.jam.next + max(0, math.Ceil((u.touch.next-u.jam.next)/every))*every, false
+	return u.jamLanding(max(u.touch.next, u.player.BarClock()+1)), false
 }
 
 // touchFits reports whether nothing is in the way of the touch that is chosen

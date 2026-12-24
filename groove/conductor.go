@@ -32,10 +32,13 @@ type ConductorFrame struct {
 	Waiting   bool
 }
 
+// ConductorLongest is how many bars a move can take.
+const ConductorLongest = 32
+
 // Prepare every bar on the control thread. The audio thread only swaps pointers.
 // The final frame is held until another gesture, including the post-rise break.
 type conductorRun struct {
-	frames [17]ConductorFrame
+	frames [ConductorLongest + 1]ConductorFrame
 	count  int
 }
 type conductor struct {
@@ -83,7 +86,7 @@ func (p *Player) QueueConductor(cue ConductorCue, bars int, target ConductorLeve
 	default:
 		return
 	}
-	bars = max(1, min(16, bars))
+	bars = max(1, min(ConductorLongest, bars))
 	r := &conductorRun{count: bars}
 	for i := range bars {
 		f := ConductorFrame{Cue: cue, Bar: i + 1, Bars: bars}

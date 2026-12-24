@@ -235,6 +235,10 @@ operations belong in either render loop. Test alignment with
   sends it just before it starts. `touchFits` lists what is in its way. Mixes
   and Auto Conductor wait only for a touch that goes on past their own start: a
   plain "one is playing" starved the Conductor at ×4.
+- Jam at 32 or 64 bars (`jamLong`): ask `jamLanding` where something that should
+  arrive with a Jam change may land, as it also offers phrases of `jamPhrase`
+  bars. `jam.owed` is a change that a Conductor move holds up. Below `jamLong`
+  everything still lands on Jam's own changes only.
 - `groove/vox.go` has vocal drops. `NewVox` renders a line with its effect to a
   finished buffer, off the audio thread, so an effect may do anything. Render
   adds it after the live bus and before Grab. `Vox.Lead` is what comes before
@@ -250,6 +254,13 @@ operations belong in either render loop. Test alignment with
   its shape does not suit the moment, such as a breakdown that has begun since.
   Folders are remembered as switched off (`vocal_folders_off` in `jam.json`), so
   new ones join in.
+- Vocal hooks: `groove/vox_hook.go` lays out the pieces, each a `Vox` of its own
+  with a shape for which `Hook()` is true. `desktop/vox_hook.go` decides:
+  `hookTick` begins one or gives it up, `hookOccasion` is what it aims for,
+  `hookRoom` says when a piece can be made and `hookSpot` where it goes. The line
+  across a mix is made only once the mix is under way, because a mix may be put
+  off and its style decides where the bass lands. `voxMode.hook` moves on when a
+  piece has rung out, in `hookHeard`.
 - `groove/set_recorder.go` records a set. Render copies its finished output,
   after the master, into a `setRing` and drops the block if the ring is full; it
   never waits. A goroutine writes the file, brings its header up to date every

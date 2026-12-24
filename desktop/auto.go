@@ -166,7 +166,11 @@ func (u *UI) conductTick() {
 		return
 	}
 	busy := u.liveSlider != nil || len(u.modals) > 0 || u.player.QueuedPattern() >= 0 || u.jam.cue != "" || u.touchingAt(a.next)
-	if a.turn == u.jam.tries || u.mix.next > 0 && u.mix.next < a.next+mixPrepare+groove.GesturePhrase {
+	turn := a.turn == u.jam.tries // Jam has had none since
+	if u.jam.every >= jamLong {   // it makes up for a change that is held up, so only let one go first
+		turn = u.jam.next <= a.next
+	}
+	if turn || u.mix.next > 0 && u.mix.next < a.next+mixPrepare+groove.GesturePhrase {
 		a.next += groove.GesturePhrase
 		return
 	}
@@ -246,7 +250,7 @@ func (u *UI) drawAuto() {
 	for _, b := range []struct {
 		button *widget.Button
 		on     bool
-	}{{a.macros, a.faders}, {a.conductor, a.conduct}, {u.touch.button, u.touch.on}, {u.vox.button, u.vox.on}} {
+	}{{a.macros, a.faders}, {a.conductor, a.conduct}, {u.touch.button, u.touch.on}, {u.vox.button, u.vox.on}, {u.vox.hooks, !u.vox.plain}} {
 		importance := widget.MediumImportance
 		if b.on {
 			importance = widget.HighImportance
@@ -299,6 +303,7 @@ type jamSettings struct {
 	AutoVocals    bool     `json:"auto_vocals,omitempty"`
 	VocalPace     int      `json:"auto_vocals_pace,omitempty"`
 	VocalLevel    string   `json:"vocals_volume,omitempty"` // "" = medium; "vocals_level", in alpha.84 to 86, was 4 LU louder
+	VocalsPlain   bool     `json:"vocal_hooks_off,omitempty"`
 	VocalsOff     []string `json:"vocal_folders_off,omitempty"`
 	StillMacros   []int    `json:"still_macros,omitempty"`
 	ThemeEvery    int      `json:"theme_every_changes,omitempty"` // 0 = never
@@ -346,7 +351,7 @@ func (u *UI) loadJamSettings() {
 	u.auto.pace, u.auto.cues = max(1, min(groove.AutoPaces, s.MacroPace)), max(1, min(groove.AutoPaces, s.ConductorPace))
 	u.touch.on, u.touch.pace = s.AutoTouches, max(1, min(groove.AutoPaces, s.TouchPace))
 	u.vox.on, u.vox.pace = s.AutoVocals, max(1, min(groove.AutoPaces, s.VocalPace))
-	u.vox.off = s.VocalsOff
+	u.vox.off, u.vox.plain = s.VocalsOff, s.VocalsPlain
 	if i := slices.Index(groove.VoxLevelNames, s.VocalLevel); i >= 0 {
 		u.vox.level = i
 	}
@@ -362,7 +367,7 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: u.mix.vary}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, VocalsPlain: u.vox.plain, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: u.mix.vary}
 	if u.vox.level != voxMedium {
 		s.VocalLevel = groove.VoxLevelNames[u.vox.level]
 	}

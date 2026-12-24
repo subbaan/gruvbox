@@ -374,3 +374,50 @@ func TestVoxVerse(t *testing.T) {
 		t.Fatalf("%d sentences in one", n)
 	}
 }
+
+func TestVoxHooks(t *testing.T) {
+	const bpm = 125.
+	short, long := madeUpLine(t, .5, .4), madeUpLine(t, 1.8, .4)
+	verse := *short
+	verse.data = slices.Concat(short.data, long.data, short.data)
+	for name, line := range map[string]*Sample{"a word": short, "a line": long, "a verse": &verse} {
+		words := 1.8 * bpm / 240
+		if line == short {
+			words = .5 * bpm / 240
+		}
+		made := map[VoxShape]*Vox{}
+		for _, shape := range []VoxShape{VoxTease, VoxBridge, VoxArrive, VoxCallback} {
+			v, err := NewVox("", line, VoxDub, shape, bpm, -20)
+			if err != nil || v.Shape != shape || !shape.Hook() {
+				t.Fatal(name, shape, v, err)
+			}
+			made[shape] = v
+			main, late := loudAt(v, bpm, 0, min(v.Voice, .2)), loudAt(v, bpm, v.Bars-.02, v.Bars)
+			if late > main-30 {
+				t.Errorf("%s, %s: cut off at %.0f dB, after %.0f", name, v.How(), late, main)
+			}
+		}
+		// Of a verse, only the sentence with the best length is used.
+		for _, shape := range []VoxShape{VoxBridge, VoxArrive} {
+			if v := made[shape]; math.Abs(v.Voice-words) > .03 {
+				t.Errorf("%s: %.2f bars of words, not %.2f", name, v.Voice, words)
+			}
+		}
+		bridge := made[VoxBridge]
+		far := loudAt(bridge, bpm, -2, -2+words) - loudAt(bridge, bpm, 0, words)
+		if bridge.Lead != 2.5 || far > -2 || far < -11 {
+			t.Errorf("%s: %.2f bars ahead at %.1f dB", name, bridge.Lead, far)
+		}
+		if made[VoxTease].Lead != 0 || made[VoxArrive].Lead != .5 || made[VoxCallback].Voice > words+.03 {
+			t.Errorf("%s: tease %+v, arrive %.2f, callback %.2f", name, made[VoxTease].Lead, made[VoxArrive].Lead, made[VoxCallback].Voice)
+		}
+		tease := made[VoxTease]
+		first, third := loudAt(tease, bpm, 0, .1), loudAt(tease, bpm, .75, .85)
+		if third > first-1 || third < first-16 {
+			t.Errorf("%s: teased at %.1f and then %.1f dB", name, first, third)
+		}
+	}
+	if VoxVerse.Hook() || VoxOnce.Hook() {
+		t.Error("ordinary shapes are no hooks")
+	}
+}
