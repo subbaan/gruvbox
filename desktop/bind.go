@@ -138,6 +138,7 @@ func (u *UI) boundSelect(options []string, get func() int, set func(int)) *widge
 }
 func (u *UI) boundEntry(get func() string, commit func(string)) *commitEntry {
 	e := newCommitEntry(get(), commit)
+	e.help = u.toggleHelp
 	u.bound(func() { setEntry(e, get()) })
 	return e
 }

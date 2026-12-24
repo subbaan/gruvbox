@@ -116,6 +116,7 @@ type UI struct {
 	regenerated                        bool // a new groove was made since the last save or open
 	audioError                         error
 	panels                             map[string]fyne.Window
+	help                               *helpWindow // nil unless it is open
 }
 
 func Run(themeDir string, noAudio bool) error {
@@ -245,6 +246,7 @@ func (u *UI) content() fyne.CanvasObject {
 		u.mix.bpm = 0
 		u.edit("Tempo", func(p *groove.Project) error { p.BPM = bpm; return nil })
 	})
+	u.bpm.help = u.toggleHelp
 	bpmBox := container.NewGridWrap(fyne.NewSize(65, 34), u.bpm)
 	swing := widget.NewSlider(0, 50)
 	swing.Step = 1
@@ -274,8 +276,10 @@ func (u *UI) content() fyne.CanvasObject {
 	undo := widget.NewButtonWithIcon("", fynetheme.ContentUndoIcon(), u.undo)
 	redo := widget.NewButtonWithIcon("", fynetheme.ContentRedoIcon(), u.redo)
 	u.menuButton = widget.NewButtonWithIcon("", fynetheme.MenuIcon(), u.showMainMenu)
+	help := widget.NewButtonWithIcon("", fynetheme.QuestionIcon(), u.toggleHelp)
+	help.Importance = widget.LowImportance
 	brandBox := container.NewVBox(layout.NewSpacer(), brand, version, layout.NewSpacer())
-	transport := container.NewHBox(brandBox, u.play, widget.NewLabel("BPM"), bpmBox, u.swingLabel, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomLineup, randomParts), undo, redo, u.menuButton, u.helpButton(shortcutHelp))
+	transport := container.NewHBox(brandBox, u.play, widget.NewLabel("BPM"), bpmBox, u.swingLabel, swingBox, widget.NewSeparator(), pads, widget.NewSeparator(), container.NewHBox(u.patternMode, u.songMode), layout.NewSpacer(), container.NewHBox(randomLineup, randomParts), undo, redo, u.menuButton, help)
 	u.projectLabel = widget.NewLabel("")
 	u.playbackLabel = widget.NewLabel("")
 	u.addTrackButton = widget.NewButton("+ Track", u.addTrack)
@@ -356,7 +360,7 @@ func (u *UI) content() fyne.CanvasObject {
 	return container.NewPadded(u.root)
 }
 
-// showMainMenu opens the ≡ menu: project files, export, appearance, Ko-fi and About.
+// showMainMenu opens the ≡ menu: project files, export, appearance, help, Ko-fi and About.
 func (u *UI) showMainMenu() {
 	fromTemplate := fyne.NewMenuItem("New from template", nil)
 	fromTemplate.ChildMenu = fyne.NewMenu("New from template", u.templateItems()...)
@@ -368,7 +372,8 @@ func (u *UI) showMainMenu() {
 	export.ChildMenu = fyne.NewMenu("Export WAV", u.exportItems()...)
 	randomAll := fyne.NewMenuItem("Randomise", nil)
 	randomAll.ChildMenu = fyne.NewMenu("Randomise", u.randomiseItems()...)
-	menu := fyne.NewMenu("Gruvbox", u.newGrooveItem(), fromTemplate, randomAll, fyne.NewMenuItem("Open…", u.open), save, saveAs, fyne.NewMenuItemSeparator(), export, u.setItem(), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Appearance…", u.settings), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Support on Ko-fi…", u.openKofi), fyne.NewMenuItem("About Gruvbox…", u.showAbout))
+	help := fyne.NewMenuItem("Help · F1", func() { u.openHelp(u.helpPage()) })
+	menu := fyne.NewMenu("Gruvbox", u.newGrooveItem(), fromTemplate, randomAll, fyne.NewMenuItem("Open…", u.open), save, saveAs, fyne.NewMenuItemSeparator(), export, u.setItem(), fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Appearance…", u.settings), fyne.NewMenuItemSeparator(), help, fyne.NewMenuItem("Support on Ko-fi…", u.openKofi), fyne.NewMenuItem("About Gruvbox…", u.showAbout))
 	pop := widget.NewPopUpMenu(menu, u.window.Canvas())
 	button := u.menuButton
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(button).Add(fyne.NewPos(button.Size().Width-pop.MinSize().Width, button.Size().Height))
@@ -673,6 +678,10 @@ func (u *UI) moveTrack(delta int) {
 	})
 }
 func (u *UI) key(key fyne.KeyName) {
+	if key == fyne.KeyF1 { // also over a card, which takes every other key
+		u.toggleHelp()
+		return
+	}
 	if u.modalKey(key) {
 		return
 	}
@@ -1072,43 +1081,6 @@ func (u *UI) updatePageButtons() {
 		u.trackActions.Refresh()
 	}
 }
-
-const shortcutHelp = `Keyboard
-Space  Play / stop
-1–8  Select pattern in the bank shown
-Alt+1–8  Show bank A–H
-[ ]  Previous / next step page
-← →  Move step     ↑ ↓  Select track
-Enter  Toggle step     Delete  Clear step
-A  Accent     L  Slide     , .  Velocity down / up
-Ctrl+C / Ctrl+V  Copy / paste step (paste moves on)
-Ctrl+Shift+C / V  Copy / paste the track's pattern
-K  Lock mode (controls write step locks)
-G  Fit groove: a part that suits the groove     R  Randomise sound
-Ctrl+R  Randomise all: a fresh groove in this pattern
-Ctrl+Shift+R  Randomise drums only     Ctrl+Alt+R  Randomise synths only
-H  Hold the track: randomising leaves it alone
-Ctrl+G  Grow this pattern into a whole track (song)
-J  Auto Jam     D  Thin out     B  Build up     N  One Jam move
-Ctrl+H  Groove history: recent randomised grooves and favourites
-F  Queue drum fill (while playing)
-Perform   U Strip   I Build   O Rise   P Break   X Drop
-Hold Q W E T Y Z C V for live effects in Perform
-Sampler   Q–I, A–K Pads   hold Z X C V Reverse, half speed, freeze, scramble   L Record
-Ctrl+Shift+G  Grab the last bars you heard as a sampler track
-M  Mute     S  Solo
-Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y)  Undo / redo
-Ctrl+Tab / Ctrl+Shift+Tab  Next / previous editor tab
-Esc  Close drawer or card, then leave lock mode
-Ctrl+D  Duplicate groove to empty slot
-Ctrl+Shift+P  Store pattern state
-Ctrl+N  New groove: start again with a fresh random groove
-Ctrl+S  Save     Ctrl+Shift+S  Save as
-
-Mouse
-Click a step to toggle it; right-click to select it only
-Right-click a track name  Rename, duplicate, colour, move, remove
-H / M / S chips  Hold / mute / solo`
 
 // showBankMenu lists banks A–H; ● marks banks holding patterns and the
 // current bank is ticked.

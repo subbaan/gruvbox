@@ -325,6 +325,7 @@ names a directory:
 | Variable | Test | Writes |
 |---|---|---|
 | `GRUVBOX_SHOTS` | `go test ./desktop -run TestScreenshots` | Headless PNGs of the UI |
+| `GRUVBOX_SHOTS` | `go test ./desktop -run TestHelpScreenshots` | Headless PNGs of the help window |
 | `GRUVBOX_GROOVE_WAVS` | `go test ./groove -run TestWriteStyleSamples` | Grooves in every style |
 | `GRUVBOX_MONO_WAVS` | `go test ./groove -run TestWriteMonoPartSamples` | Dual and SH-101 parts in every style, full and solo |
 | `GRUVBOX_VOICE_WAVS` | `go test ./groove -run TestWriteVoiceSamples` | 303 character settings |
@@ -362,6 +363,9 @@ in its track list. It also unticks a folder and checks that its lines stop.
 after faders, and with Groove history open. Fyne gives the keyboard to whatever
 was clicked, which the test driver does not do, so key problems only show here.
 
+`help-smoke.sh` presses F1 in every place that could swallow it. It runs without
+audio and takes about ten seconds.
+
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other
 windows called "gruvbox" may be someone's terminal or their own copy of the
@@ -395,6 +399,12 @@ app.
   `groove/style.go`, a label in `roleLabels` (`groove/fit.go`), and say in
   `answers` whether it should play in the bass's gaps.
 - **An effect:** see the Phase B notes in `SOUND_VARIETY_PLAN.md`.
+- **A keyboard shortcut:** add it to `UI.key` or `UI.content` in `desktop/ui.go`,
+  to `helpSections` in `desktop/help_text.go` and to the table in the README.
+  `TestHelpListsEveryShortcut` reads the source and fails if the help lacks it.
+- **A feature people should know about:** describe it in `helpSections` too. A
+  section's `tab` is the editor tab F1 opens it from, and the All shortcuts page
+  is made from the topics marked `keys`.
 
 - **Newer colour themes:** `theme/collection/schemes.txt` is made from an archive
   of the Tinted Theming repository, with its licence at the top. The commands to

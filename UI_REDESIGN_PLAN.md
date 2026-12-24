@@ -120,7 +120,8 @@ Each phase stands alone: bump the version, `go build -o gruvbox`, and
 
 ## Where things live (after Phase 5)
 
-- `desktop/ui.go`: window layout (`content`), `refresh`, keys (`key`), save/save as (`save`, `saveAs`, `writeProject`), pattern pads (`selectPattern`, `updatePatternPads`), page buttons (`setPage`, `updatePageButtons`), `shortcutHelp` text. Keep `shortcutHelp` in sync when keys change.
+- `desktop/ui.go`: window layout (`content`), `refresh`, keys (`key`), save/save as (`save`, `saveAs`, `writeProject`), pattern pads (`selectPattern`, `updatePatternPads`), page buttons (`setPage`, `updatePageButtons`).
+- `desktop/help.go`, `help_text.go`: the F1 help window and its text. Keep the text in sync when keys or features change.
 - `desktop/widgets.go`: `commitEntry` (apply on Enter or blur), `helpButton` / `showHelp` / `withHelp` (popover help).
 - `desktop/bind.go`: `binder`, `u.building`, `u.bound`, the `set*` no-callback setters, and the `bound*` widget helpers.
 - `desktop/inspector.go`: `sliderParts` / `sliderRow` (one-line slider), `inspectorShape`, `refreshInspector` (sync or rebuild), `rebuildInspector` (Sound/Step/Seq/Mix tabs). `u.inspectorBuilds` counts rebuilds for tests.
@@ -241,3 +242,6 @@ possible follow-ups. Other ideas:
   - The chosen card is found by theme ID, not by `GridWrap`'s selection, which goes by position and would point at another theme after a search.
   - A few themes in the collection have dim text of their own. `contrast_test.go` runs over all of them and only asks there that highlights take away no more than a third.
   - Screenshots: `GRUVBOX_SHOTS=<dir> go test ./desktop -run TestAppearanceScreenshots`.
+- **2026-12-24 (alpha.95):** An audit of what a new user meets found the endless mix nearly impossible to discover, no F1, and help popovers taller than the window. The user chose the help window first (`desktop/help.go`). It is a window, not a side panel, because a side panel would close a generator or Groove history that is open. The Steps tab opens "Start here", since that is where the app starts. Popovers scroll now.
+  - Fyne gives the keyboard to a slider or menu that was clicked, so F1, like Space, does nothing until something else is clicked. Dragging a slider does not take it. Text fields made with `newCommitEntry` pass F1 on.
+  - Suggested next, not agreed yet: one always-visible **Live mix** button that sets off playback, Jam, mixes and the Autos without changing the saved Jam settings, then a small first-run card with three choices.

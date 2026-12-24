@@ -16,6 +16,15 @@ type commitEntry struct {
 	widget.Entry
 	baseline string
 	OnCommit func(string)
+	help     func() // F1, which the field would otherwise swallow
+}
+
+func (e *commitEntry) TypedKey(k *fyne.KeyEvent) {
+	if k.Name == fyne.KeyF1 && e.help != nil {
+		e.help()
+		return
+	}
+	e.Entry.TypedKey(k)
 }
 
 func newCommitEntry(value string, commit func(string)) *commitEntry {
@@ -43,7 +52,7 @@ func (e *commitEntry) FocusLost() {
 	e.commit()
 }
 
-const helpWidth float32 = 380
+const helpWidth, helpMargin float32 = 380, 8
 
 // helpButton replaces inline help paragraphs with a small "?" popover.
 // Fyne 2.7 has no tooltips, so this is the project's tooltip substitute.
@@ -63,14 +72,17 @@ func (u *UI) showHelp(anchor fyne.CanvasObject, text string) {
 	roles := u.scheme.Roles()
 	panel := fynecanvas.NewRectangle(colour(roles.Panel))
 	panel.StrokeColor, panel.StrokeWidth = colour(roles.Border), 1
-	pop := widget.NewPopUp(container.NewStack(panel, container.NewPadded(label)), canvas)
+	pop := widget.NewPopUp(container.NewStack(panel, container.NewPadded(container.NewVScroll(label))), canvas)
 	// A wrapping label reports its height for the width it was last laid out at.
 	label.Resize(fyne.NewSize(helpWidth, label.MinSize().Height))
-	size := fyne.NewSize(helpWidth+2*fynetheme.Padding(), label.MinSize().Height+2*fynetheme.Padding())
+	// A long text scrolls: the popover is never taller than the window.
+	height := min(label.MinSize().Height+2*fynetheme.Padding(), canvas.Size().Height-2*helpMargin)
+	size := fyne.NewSize(helpWidth+2*fynetheme.Padding(), height)
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(anchor).Add(fyne.NewPos(0, anchor.Size().Height))
-	if limit := canvas.Size().Width - size.Width - 8; pos.X > limit {
+	if limit := canvas.Size().Width - size.Width - helpMargin; pos.X > limit {
 		pos.X = max(0, limit)
 	}
+	pos.Y = min(pos.Y, canvas.Size().Height-size.Height-helpMargin)
 	pop.Resize(size)
 	pop.ShowAtPosition(pos)
 }

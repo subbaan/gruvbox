@@ -3,6 +3,15 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.95
+
+- **Help on F1.** A window with a page for each part of the app, a search and a
+  list of every shortcut. It starts with the first steps and the things you might
+  not expect, such as the endless mix, and opens at the page for the tab you are
+  on. It is also in the ≡ menu and behind the **?** in the top bar, which used to
+  show one long list. It can stay open while you play.
+- Long **?** explanations scroll. The end of the one about mixes was cut off.
+
 ## 3.0.0-alpha.94
 
 - **The ready-made Linux program runs on older distributions**, with glibc 2.28 or

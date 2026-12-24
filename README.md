@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.94
+Version: 3.0.0-alpha.95
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -99,8 +99,9 @@ These are where the dialogs start. You can save anywhere you like.
 6. **Ctrl+H** opens groove history if you want an earlier groove back.
 7. **≡ → Export WAV** writes the pattern or the song. **Ctrl+S** saves.
 
-Every change can be undone (**Ctrl+Z**). The **?** buttons explain what is
-around them, and the one in the top bar lists every shortcut.
+Every change can be undone (**Ctrl+Z**). Press **F1** for help: it opens at the
+page for the tab you are on, has a search and lists every shortcut. The **?**
+buttons explain what is around them.
 
 ## Instruments
 
@@ -750,6 +751,7 @@ and `--theme-download <name>` for a newer version of a theme from the
 
 | Keys | Action |
 |---|---|
+| F1 | Open or close the help |
 | Space | Play / stop |
 | 1–8, Alt+1–8 | Pattern in the bank shown; show bank A–H |
 | ← → ↑ ↓ | Move between steps and tracks |
@@ -779,6 +781,8 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.95** has built-in help: press [F1](#quick-start).
 
 **3.0.0-alpha.94** makes the ready-made program run on older distributions
 (see [Getting it](#getting-it)).
