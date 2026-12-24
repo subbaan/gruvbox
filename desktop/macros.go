@@ -15,7 +15,7 @@ import (
 type macroFader struct {
 	slot    int
 	custom  bool
-	slider  *widget.Slider
+	slider  *keySlider
 	label   *widget.Label
 	targets []groove.MacroTarget
 }
@@ -60,7 +60,7 @@ func (u *UI) macroPanel() fyne.CanvasObject {
 	grid := container.NewGridWithColumns(4)
 	u.jam.macros = nil
 	for i, name := range groove.MacroNames {
-		m := &macroFader{slot: i, slider: widget.NewSlider(-100, 100), label: widget.NewLabel("")}
+		m := &macroFader{slot: i, slider: newSlider(-100, 100), label: widget.NewLabel("")}
 		m.slider.Step = 1
 		m.label.Alignment = fyne.TextAlignTrailing
 		u.bindLiveSlider(m.slider, func(v float64) {

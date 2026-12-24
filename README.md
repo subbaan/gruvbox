@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.95
+Version: 3.0.0-alpha.96
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -781,6 +781,9 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.96** keeps Space and the other shortcuts working after you click a
+slider, menu or tick box.
 
 **3.0.0-alpha.95** has built-in help: press [F1](#quick-start).
 

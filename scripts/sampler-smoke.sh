@@ -128,6 +128,15 @@ sleep .4
 shot low-latency-pad
 xdotool keyup a
 same latency low-latency-pad 40 640 && fail "pads stopped after changing latency"
+# A slider that was clicked has the keyboard; pads must still go down and up.
+click 440 28
+xdotool keydown a
+sleep .4
+shot slider-pad-held
+xdotool keyup a
+sleep .3
+shot slider-pad-released
+same slider-pad-held slider-pad-released 40 640 && fail "a pad did not go down, or stayed down, after a click on a slider"
 heard="$(timeout 1 parec --device=smoke.monitor --format=s16le --rate=44100 --channels=2 2>/dev/null | od -An -v -td2 -w4 | awk '{v=$1<0?-$1:$1; if (v>m) m=v} END {print m+0}' || true)"
 (( heard > 500 )) || fail "no sound reached the audio server (peak $heard)"
 # A file named as a vocal is ticked by itself. Sliced into the pattern, it

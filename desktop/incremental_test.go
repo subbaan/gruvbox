@@ -5,20 +5,19 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 )
 
-func findNamedCheck(root fyne.CanvasObject, text string) *widget.Check {
-	var found *widget.Check
+func findNamedCheck(root fyne.CanvasObject, text string) *keyCheck {
+	var found *keyCheck
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		if found != nil {
 			return
 		}
 		switch o := obj.(type) {
-		case *widget.Check:
+		case *keyCheck:
 			if o.Text == text {
 				found = o
 			}

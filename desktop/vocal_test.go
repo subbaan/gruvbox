@@ -8,20 +8,19 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 )
 
-func vocalBoxes(root fyne.CanvasObject) (found []*widget.Check) {
+func vocalBoxes(root fyne.CanvasObject) (found []*keyCheck) {
 	walkObjects(root, func(o fyne.CanvasObject) {
-		if c, ok := o.(*widget.Check); ok && c.Text == "Vocal" {
+		if c, ok := o.(*keyCheck); ok && c.Text == "Vocal" {
 			found = append(found, c)
 		}
 	})
 	return found
 }
 
-func tick(box *widget.Check) {
+func tick(box *keyCheck) {
 	box.Tapped(&fyne.PointEvent{Position: fyne.NewPos(10, box.Size().Height/2)})
 }
 

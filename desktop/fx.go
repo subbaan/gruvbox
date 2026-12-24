@@ -61,7 +61,7 @@ func (u *UI) effectsPanel(t *groove.Track) fyne.CanvasObject {
 	for _, b := range groove.Pedalboards {
 		boards = append(boards, b.Name)
 	}
-	board := widget.NewSelect(boards, nil)
+	board := newSelect(boards, nil)
 	board.PlaceHolder = "Pedalboard…"
 	board.OnChanged = func(name string) {
 		if name == "" {
@@ -77,7 +77,7 @@ func (u *UI) effectsPanel(t *groove.Track) fyne.CanvasObject {
 	for _, k := range groove.EffectKinds {
 		kinds = append(kinds, k.Name())
 	}
-	choose := widget.NewSelect(kinds, nil)
+	choose := newSelect(kinds, nil)
 	choose.SetSelectedIndex(0)
 	add := widget.NewButtonWithIcon("Add", fynetheme.ContentAddIcon(), func() { u.addEffect(groove.EffectKinds[choose.SelectedIndex()]) })
 	panel.Add(container.NewBorder(nil, nil, nil, add, choose))

@@ -146,7 +146,7 @@ func (u *UI) paramRow(c paramControl) fyne.CanvasObject {
 	})
 	reading := widget.NewLabel(c.format(effective()))
 	reading.Alignment = fyne.TextAlignTrailing
-	slider := widget.NewSlider(sliderMin, sliderMax)
+	slider := newSlider(sliderMin, sliderMax)
 	slider.Step = step
 	slider.SetValue(to(effective()))
 	u.bindLiveSlider(slider, func(position float64) {
@@ -210,7 +210,7 @@ func (u *UI) paramSelect(c paramControl, options []string, values []float64) fyn
 
 // lockToggle is the inspector header's Lock switch; its label names the step.
 func (u *UI) lockToggle() fyne.CanvasObject {
-	check := widget.NewCheck("", func(on bool) { u.setLockMode(on) })
+	check := newCheck("", func(on bool) { u.setLockMode(on) })
 	sync := func() {
 		setCheck(check, u.lockMode)
 		if text := fmt.Sprintf("Lock step %02d", u.selectedStep+1); check.Text != text {

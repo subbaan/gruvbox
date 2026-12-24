@@ -213,12 +213,12 @@ func (u *UI) toggleAutoConductor() {
 }
 
 // paceSelect sits beside an Auto button and sets how quick it is.
-func (u *UI) paceSelect(pace *int, changed func()) *widget.Select {
+func (u *UI) paceSelect(pace *int, changed func()) *keySelect {
 	names := []string{}
 	for n := range groove.AutoPaces {
 		names = append(names, fmt.Sprintf("×%d", n+1))
 	}
-	s := widget.NewSelect(names, nil)
+	s := newSelect(names, nil)
 	s.PlaceHolder = names[0]
 	s.SetSelectedIndex(*pace - 1)
 	s.OnChanged = func(string) {

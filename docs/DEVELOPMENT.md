@@ -363,7 +363,7 @@ in its track list. It also unticks a folder and checks that its lines stop.
 after faders, and with Groove history open. Fyne gives the keyboard to whatever
 was clicked, which the test driver does not do, so key problems only show here.
 
-`help-smoke.sh` presses F1 in every place that could swallow it. It runs without
+`help-smoke.sh` presses F1 and Space in every place that could swallow them. It runs without
 audio and takes about ten seconds.
 
 When driving the real app by hand, send input only to your own process's
@@ -412,6 +412,10 @@ app.
   the dark or light half by its colours, not by its label.
 
 ## Pitfalls
+
+- Use `newSlider`, `newSelect` and `newCheck` (`desktop/keycontrols.go`), not
+  Fyne's own. Fyne's keep the keyboard after a click and swallow Space and the
+  other shortcuts.
 
 - In desktop tests, `test.LaidOutObjects` makes new renderers. A list or grid
   (`widget.GridWrap`) then scrolls one that is not on show, so find widgets with

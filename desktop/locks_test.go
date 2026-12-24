@@ -29,7 +29,7 @@ func findParamName(root fyne.CanvasObject, text string) *paramName {
 	return found
 }
 
-func drag(s *widget.Slider, v float64) {
+func drag(s *keySlider, v float64) {
 	s.OnChanged(v)
 	s.OnChangeEnded(v)
 }

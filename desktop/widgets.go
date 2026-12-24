@@ -31,7 +31,13 @@ func newCommitEntry(value string, commit func(string)) *commitEntry {
 	e := &commitEntry{OnCommit: commit}
 	e.ExtendBaseWidget(e)
 	e.SetValue(value)
-	e.OnSubmitted = func(string) { e.commit() }
+	e.OnSubmitted = func(string) {
+		e.commit()
+		// Enter is the end of it: the next Space plays again.
+		if c := fyne.CurrentApp().Driver().CanvasForObject(e); c != nil && c.Focused() == e {
+			c.Unfocus()
+		}
+	}
 	return e
 }
 

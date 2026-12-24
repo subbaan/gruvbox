@@ -317,9 +317,9 @@ func TestVocalSettingsAreRemembered(t *testing.T) {
 	u := voxUI(t, 9, "one")
 	test.Tap(u.vox.button)
 	paceOf(t, u, u.vox.button).SetSelectedIndex(2)
-	var level *widget.Select
+	var level *keySelect
 	for _, o := range test.LaidOutObjects(u.window.Content()) {
-		if s, ok := o.(*widget.Select); ok && slices.Equal(s.Options, groove.VoxLevelNames) {
+		if s, ok := o.(*keySelect); ok && slices.Equal(s.Options, groove.VoxLevelNames) {
 			level = s
 		}
 	}
@@ -358,10 +358,10 @@ func TestVocalFolders(t *testing.T) {
 	folder("deadpan", "red", "green", "blue")
 	folder("long", "slow", "calm")
 	folder("empty")
-	ticks := func() (found map[string]*widget.Check) {
-		found = map[string]*widget.Check{}
+	ticks := func() (found map[string]*keyCheck) {
+		found = map[string]*keyCheck{}
 		for _, o := range test.LaidOutObjects(u.activeDrawer.root) {
-			if c, ok := o.(*widget.Check); ok {
+			if c, ok := o.(*keyCheck); ok {
 				found[c.Text] = c
 			}
 		}

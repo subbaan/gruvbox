@@ -120,7 +120,7 @@ func (u *UI) samplerTick() {
 	}
 	if s.down != nil || s.hold != groove.HoldNothing || len(s.keys) > 0 {
 		// Something else took the keyboard, so no key-up will come.
-		stolen := u.window.Canvas().Focused() != nil && (len(s.keys) > 0 || s.holdKey != "" && s.hold != groove.HoldNothing)
+		stolen := !keysReach(u.window.Canvas()) && (len(s.keys) > 0 || s.holdKey != "" && s.hold != groove.HoldNothing)
 		if stolen || len(u.modalOrder) > 0 {
 			u.releaseSampler()
 		}
@@ -195,7 +195,7 @@ func (u *UI) samplerContent(t *groove.Track) fyne.CanvasObject {
 			ids, names = append(ids, other.ID), append(names, other.Name)
 		}
 	}
-	choose := widget.NewSelect(names, nil)
+	choose := newSelect(names, nil)
 	for i := range ids {
 		if ids[i] == id {
 			choose.SetSelectedIndex(i)
@@ -244,7 +244,7 @@ func (u *UI) regionTools() fyne.CanvasObject {
 	tool := func(text, label string, fn func(*groove.Track) error) *widget.Button {
 		return widget.NewButton(text, func() { u.editSampler(label, fn) })
 	}
-	snap := widget.NewCheck("Snap", func(on bool) { s.snap = on; u.unfocus() })
+	snap := newCheck("Snap", func(on bool) { s.snap = on; u.unfocus() })
 	snap.Checked = s.snap
 	middle := func() float32 { return s.wave.Size().Width / 2 }
 	region := container.NewHBox(rowTitle("Region"),
@@ -276,7 +276,7 @@ func (u *UI) sliceTools(id string) fyne.CanvasObject {
 		start, end := groove.SampleRegion(*t)
 		return groove.SetSlices(t, t.Sample.Transients(start, end, s.sensitivity/100))
 	}
-	sensitivity := widget.NewSlider(0, 100)
+	sensitivity := newSlider(0, 100)
 	sensitivity.Step = 1
 	sensitivity.SetValue(s.sensitivity)
 	u.bindLiveSlider(sensitivity, func(v float64) { s.sensitivity = v; u.editSampler("Slice at hits", find); s.wave.sync() })
@@ -377,13 +377,13 @@ func (u *UI) padPanel() fyne.CanvasObject {
 		setButtonEnabled(back, s.bank > 0)
 		setButtonEnabled(forward, s.bank < banks-1)
 	})
-	option := func(names []string, value *int) *widget.Select {
-		choice := widget.NewSelect(names, nil)
+	option := func(names []string, value *int) *keySelect {
+		choice := newSelect(names, nil)
 		choice.SetSelectedIndex(*value)
 		choice.OnChanged = func(string) { *value = choice.SelectedIndex(); u.unfocus() }
 		return choice
 	}
-	latency := widget.NewSelect(groove.LatencyNames, nil)
+	latency := newSelect(groove.LatencyNames, nil)
 	latency.SetSelectedIndex(int(s.latency))
 	latency.OnChanged = func(string) {
 		s.latency = groove.Latency(latency.SelectedIndex())

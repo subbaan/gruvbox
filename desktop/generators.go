@@ -68,7 +68,7 @@ func (u *UI) euclideanGenerator() {
 		}
 	})
 	velocityRow, _ := draftSlider("Velocity for new hits", .8, 0, 1, .01, func(v float64) { options.Velocity = v; refresh() })
-	mode := widget.NewSelect([]string{"Replace rhythm", "Layer onto existing hits"}, nil)
+	mode := newSelect([]string{"Replace rhythm", "Layer onto existing hits"}, nil)
 	mode.SetSelectedIndex(0)
 	mode.OnChanged = func(string) { options.Layer = mode.SelectedIndex() == 1; refresh() }
 	apply := widget.NewButton("Apply rhythm", func() {
@@ -211,13 +211,13 @@ func (u *UI) lockGenerator() {
 	preview := newGeneratorPreview(u)
 	status, target, description := widget.NewLabel(""), widget.NewLabel(""), widget.NewLabel("")
 	status.Wrapping, target.Wrapping, description.Wrapping = fyne.TextWrapWord, fyne.TextWrapWord, fyne.TextWrapWord
-	groupSelect := widget.NewSelect(nil, nil)
-	parameterSelect := widget.NewSelect(nil, nil)
+	groupSelect := newSelect(nil, nil)
+	parameterSelect := newSelect(nil, nil)
 	shapes := []string{}
 	for _, shape := range groove.LockShapes {
 		shapes = append(shapes, string(shape))
 	}
-	shape := widget.NewSelect(shapes, nil)
+	shape := newSelect(shapes, nil)
 	shape.SetSelected(string(options.Shape))
 	shape.OnChanged = func(v string) {
 		if !syncing {
@@ -225,7 +225,7 @@ func (u *UI) lockGenerator() {
 			refresh()
 		}
 	}
-	var low, high, first, last *widget.Slider
+	var low, high, first, last *keySlider
 	lowRow, low := draftSlider("Low", options.Low, parameter.Min, parameter.Max, parameter.Increment, func(v float64) {
 		if syncing {
 			return
@@ -258,7 +258,7 @@ func (u *UI) lockGenerator() {
 		options.First = min(options.First, options.Last)
 		refresh()
 	})
-	active := widget.NewCheck("Active notes only", nil)
+	active := newCheck("Active notes only", nil)
 	active.SetChecked(true)
 	active.OnChanged = func(v bool) { options.ActiveOnly = v; refresh() }
 	reroll := widget.NewButton("Reroll", func() { options.Seed = rand.Uint64(); refresh() })
@@ -347,7 +347,7 @@ func (u *UI) lockGenerator() {
 			first.Enable()
 			last.Enable()
 		}
-		for _, slider := range []*widget.Slider{low, high} {
+		for _, slider := range []*keySlider{low, high} {
 			slider.Min, slider.Max, slider.Step = parameter.Min, parameter.Max, parameter.Increment
 		}
 		low.SetValue(options.Low)

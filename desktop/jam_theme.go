@@ -26,7 +26,7 @@ func (u *UI) themeRow() fyne.CanvasObject {
 			chosen = i
 		}
 	}
-	every := widget.NewSelect(options, nil)
+	every := newSelect(options, nil)
 	every.PlaceHolder = options[len(options)-1] // sets the width
 	every.SetSelectedIndex(chosen)
 	every.OnChanged = func(string) {

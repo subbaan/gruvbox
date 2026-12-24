@@ -19,7 +19,7 @@ type jamMode struct {
 	due       float64
 	controls  []*widget.Button
 	capture   *widget.Button
-	length    *widget.Select
+	length    *keySelect
 	indicator *widget.Label
 	on        bool
 	every     int     // bars between moves
@@ -28,7 +28,7 @@ type jamMode struct {
 	state     groove.JamState
 	rand      *rand.Rand
 	button    *widget.Button
-	amount    *widget.Select
+	amount    *keySelect
 	label     *widget.Label
 	themeNow  *widget.Button
 	tries     int     // changes made or tried
@@ -56,7 +56,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 	for _, bars := range jamChoices {
 		options = append(options, fmt.Sprintf("every %d bars", bars))
 	}
-	every := widget.NewSelect(options, nil)
+	every := newSelect(options, nil)
 	for i, bars := range jamChoices {
 		if bars == u.jam.every {
 			every.SetSelectedIndex(i)
@@ -68,7 +68,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 		u.saveJamSettings()
 		u.updateJam()
 	}
-	amount := widget.NewSelect(groove.JamAmounts, nil)
+	amount := newSelect(groove.JamAmounts, nil)
 	amount.SetSelectedIndex(int(u.jam.state.Amount))
 	amount.OnChanged = func(string) {
 		u.jam.state.Amount = groove.JamAmount(amount.SelectedIndex())
@@ -91,7 +91,7 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 		u.jam.controls = append(u.jam.controls, button)
 		buttons.Add(u.withLamp(button, button))
 	}
-	u.jam.length = widget.NewSelect([]string{"1 bar", "4 bars", "8 bars", "16 bars"}, func(string) { u.updateJam() })
+	u.jam.length = newSelect([]string{"1 bar", "4 bars", "8 bars", "16 bars"}, func(string) { u.updateJam() })
 	u.jam.length.SetSelectedIndex(3)
 	u.jam.capture = widget.NewButton("Append to Song", u.keepJam)
 	captureHelp := u.helpButton("Pattern playback remembers the last 16 complete bars, even with Jam off. Append copies up to the selected length into unused pads and adds sections at the end of Song. Undo removes the whole capture. Starting Pattern playback again clears the window.\n\nEach bar uses the notes, fills, sound and mix at the downbeat. Mid-bar gestures and audio tails are not recorded. Probability runs again on playback.")

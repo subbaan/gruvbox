@@ -5,17 +5,16 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 )
 
 // findSelects lists the selects under root.
-func findSelects(root fyne.CanvasObject) []*widget.Select {
-	var out []*widget.Select
+func findSelects(root fyne.CanvasObject) []*keySelect {
+	var out []*keySelect
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
-		case *widget.Select:
+		case *keySelect:
 			out = append(out, o)
 		case *container.Scroll:
 			walk(o.Content)
@@ -47,7 +46,7 @@ func TestSH101PanelSwitchesAndEnvelope(t *testing.T) {
 	}
 	u.dualAccordion.Open(1)
 	selects := findSelects(u.dualAccordion.Items[1].Detail)
-	var rangeSelect *widget.Select
+	var rangeSelect *keySelect
 	for _, sel := range selects {
 		if len(sel.Options) == 4 && sel.Options[0] == "16'" {
 			rangeSelect = sel

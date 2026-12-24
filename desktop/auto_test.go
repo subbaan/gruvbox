@@ -36,14 +36,14 @@ func autoUI(t *testing.T) *UI {
 }
 
 // paceOf finds the ×1 to ×4 menu beside an Auto button.
-func paceOf(t *testing.T, u *UI, button *widget.Button) *widget.Select {
+func paceOf(t *testing.T, u *UI, button *widget.Button) *keySelect {
 	t.Helper()
 	var after bool
 	for _, o := range test.LaidOutObjects(u.window.Content()) {
 		if o == fyne.CanvasObject(button) {
 			after = true
 		}
-		if s, ok := o.(*widget.Select); ok && after {
+		if s, ok := o.(*keySelect); ok && after {
 			return s
 		}
 	}

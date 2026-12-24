@@ -4,17 +4,16 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 	"testing"
 )
 
-func findCheck(root fyne.CanvasObject) *widget.Check {
+func findCheck(root fyne.CanvasObject) *keyCheck {
 	if scroll, ok := root.(*container.Scroll); ok {
 		return findCheck(scroll.Content)
 	}
-	if check, ok := root.(*widget.Check); ok {
+	if check, ok := root.(*keyCheck); ok {
 		return check
 	}
 	if c, ok := root.(*fyne.Container); ok {

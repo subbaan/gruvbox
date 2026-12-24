@@ -47,7 +47,7 @@ func (u *UI) sectionTracks(id string) {
 			if overridden {
 				label += " · override"
 			}
-			check := widget.NewCheck(label, nil)
+			check := newCheck(label, nil)
 			check.SetChecked(muted)
 			check.OnChanged = func(on bool) {
 				change("Section mute", func(p *groove.Project, s *groove.SongSection) {

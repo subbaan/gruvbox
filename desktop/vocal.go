@@ -100,7 +100,7 @@ func (u *UI) rememberSavedVocal(path string, vocal bool) {
 	}
 }
 
-func (u *UI) vocalCheck(id string) *widget.Check {
+func (u *UI) vocalCheck(id string) *keyCheck {
 	return u.boundCheck("Vocal", func() bool {
 		t := u.session.Project.Track(id)
 		return t != nil && groove.IsVocal(*t)

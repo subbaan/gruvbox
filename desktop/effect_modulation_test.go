@@ -4,7 +4,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 	"testing"
@@ -27,16 +26,16 @@ func TestEffectModulationWindowLiveUndoAndProjectScope(t *testing.T) {
 	if modWindow == nil {
 		t.Fatal("FX LFOs did not open in a drawer")
 	}
-	var enabled *widget.Check
-	var depth *widget.Slider
+	var enabled *keyCheck
+	var depth *keySlider
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
-		case *widget.Check:
+		case *keyCheck:
 			if o.Text == "LFO 1 enabled" {
 				enabled = o
 			}
-		case *widget.Slider:
+		case *keySlider:
 			if depth == nil {
 				depth = o
 			}

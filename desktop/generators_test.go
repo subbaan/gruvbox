@@ -14,20 +14,20 @@ import (
 
 type generatorControls struct {
 	buttons map[string]*widget.Button
-	sliders map[string]*widget.Slider
-	selects []*widget.Select
+	sliders map[string]*keySlider
+	selects []*keySelect
 	preview *generatorPreview
 }
 
 func findGeneratorControls(w interface{ Content() fyne.CanvasObject }) generatorControls {
-	c := generatorControls{buttons: map[string]*widget.Button{}, sliders: map[string]*widget.Slider{}}
+	c := generatorControls{buttons: map[string]*widget.Button{}, sliders: map[string]*keySlider{}}
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
 		case *fyne.Container:
 			if len(o.Objects) == 2 {
 				if label, ok := o.Objects[0].(*widget.Label); ok {
-					if slider, ok := o.Objects[1].(*widget.Slider); ok {
+					if slider, ok := o.Objects[1].(*keySlider); ok {
 						c.sliders[strings.Split(label.Text, "  ")[0]] = slider
 					}
 				}
@@ -39,7 +39,7 @@ func findGeneratorControls(w interface{ Content() fyne.CanvasObject }) generator
 			walk(o.Content)
 		case *widget.Button:
 			c.buttons[o.Text] = o
-		case *widget.Select:
+		case *keySelect:
 			c.selects = append(c.selects, o)
 		case *generatorPreview:
 			c.preview = o
@@ -117,7 +117,7 @@ func TestLockDraftFXRerollApplyUndoAndRemovedEffect(t *testing.T) {
 	u.lockGenerator()
 	panel := u.drawerTitled("Parameter-lock generator")
 	c := findGeneratorControls(panel)
-	var group, parameter, shape *widget.Select
+	var group, parameter, shape *keySelect
 	for _, s := range c.selects {
 		switch {
 		case len(s.Options) > 0 && s.Options[0] == "Instrument":

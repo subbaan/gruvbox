@@ -10,7 +10,7 @@ import (
 )
 
 // Draft sliders update previews only, without opening project undo gestures.
-func draftSlider(name string, value, low, high, step float64, changed func(float64)) (*fyne.Container, *widget.Slider) {
+func draftSlider(name string, value, low, high, step float64, changed func(float64)) (*fyne.Container, *keySlider) {
 	format := func(v, increment float64) string {
 		precision := 2
 		if increment >= 1 {
@@ -21,7 +21,7 @@ func draftSlider(name string, value, low, high, step float64, changed func(float
 		return fmt.Sprintf("%s  %.*f", name, precision, v)
 	}
 	label := widget.NewLabel(format(value, step))
-	slider := widget.NewSlider(low, high)
+	slider := newSlider(low, high)
 	slider.Step = step
 	slider.SetValue(value)
 	slider.OnChanged = func(v float64) { label.SetText(format(v, slider.Step)); changed(v) }

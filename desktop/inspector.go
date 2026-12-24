@@ -30,12 +30,12 @@ func (u *UI) sliderRowFormat(name string, value, min, max, increment float64, fo
 	row, _, _ := u.sliderParts(name, value, min, max, increment, format, commit)
 	return row
 }
-func (u *UI) sliderParts(name string, value, min, max, increment float64, format func(float64) string, commit func(float64)) (fyne.CanvasObject, *widget.Slider, *widget.Label) {
+func (u *UI) sliderParts(name string, value, min, max, increment float64, format func(float64) string, commit func(float64)) (fyne.CanvasObject, *keySlider, *widget.Label) {
 	label := widget.NewLabel(name)
 	label.Truncation = fyne.TextTruncateEllipsis
 	reading := widget.NewLabel(format(value))
 	reading.Alignment = fyne.TextAlignTrailing
-	slider := widget.NewSlider(min, max)
+	slider := newSlider(min, max)
 	slider.Step = increment
 	slider.SetValue(value)
 	u.bindLiveSlider(slider, func(v float64) { reading.SetText(format(v)); commit(v) })

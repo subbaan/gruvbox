@@ -44,7 +44,7 @@ func (u *UI) building(b *binder, build func()) {
 	build()
 }
 
-func setSlider(s *widget.Slider, v float64) {
+func setSlider(s *keySlider, v float64) {
 	if s.Value == v {
 		return
 	}
@@ -53,7 +53,7 @@ func setSlider(s *widget.Slider, v float64) {
 	s.SetValue(v)
 	s.OnChanged, s.OnChangeEnded = changed, ended
 }
-func setCheck(c *widget.Check, v bool) {
+func setCheck(c *keyCheck, v bool) {
 	if c.Checked == v {
 		return
 	}
@@ -62,7 +62,7 @@ func setCheck(c *widget.Check, v bool) {
 	c.SetChecked(v)
 	c.OnChanged = changed
 }
-func setSelectIndex(s *widget.Select, i int) {
+func setSelectIndex(s *keySelect, i int) {
 	if s.SelectedIndex() == i {
 		return
 	}
@@ -120,8 +120,8 @@ func (u *UI) boundSliderFormat(name string, min, max, increment float64, get fun
 	})
 	return row
 }
-func (u *UI) boundCheck(text string, get func() bool, set func(bool)) *widget.Check {
-	check := widget.NewCheck(text, nil)
+func (u *UI) boundCheck(text string, get func() bool, set func(bool)) *keyCheck {
+	check := newCheck(text, nil)
 	check.SetChecked(get())
 	check.OnChanged = set
 	u.bound(func() { setCheck(check, get()) })
@@ -129,8 +129,8 @@ func (u *UI) boundCheck(text string, get func() bool, set func(bool)) *widget.Ch
 }
 
 // boundSelect binds a select by option index.
-func (u *UI) boundSelect(options []string, get func() int, set func(int)) *widget.Select {
-	s := widget.NewSelect(options, nil)
+func (u *UI) boundSelect(options []string, get func() int, set func(int)) *keySelect {
+	s := newSelect(options, nil)
 	setSelectIndex(s, get())
 	s.OnChanged = func(string) { set(s.SelectedIndex()) }
 	u.bound(func() { setSelectIndex(s, get()) })

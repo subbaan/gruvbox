@@ -78,13 +78,13 @@ func (u *UI) exportPanel(song bool, trackID string, stems bool) {
 		name = suggestedName(folder, name, "")
 	}
 	path.SetText(filepath.Join(folder, name))
-	tail := widget.NewSlider(0, 10)
+	tail := newSlider(0, 10)
 	tail.Step = .5
 	tail.SetValue(2)
 	tailLabel := widget.NewLabel("")
 	// A pattern loops with its tail wrapped onto the start; a song rings out.
 	modes := exportTailModes(song)
-	tailMode := widget.NewSelect(exportTailLabels(modes), nil)
+	tailMode := newSelect(exportTailLabels(modes), nil)
 	mode := func() exportTailMode { return modes[max(0, tailMode.SelectedIndex())] }
 	showTail := func() {
 		m := mode()

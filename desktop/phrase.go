@@ -45,22 +45,22 @@ func (u *UI) phraseGenerator() {
 	var candidate groove.Pattern
 	var draftError error
 	applying := false
-	mode := widget.NewSelect([]string{string(groove.PhraseAll), string(groove.PhrasePitches), string(groove.PhraseFeel)}, nil)
+	mode := newSelect([]string{string(groove.PhraseAll), string(groove.PhrasePitches), string(groove.PhraseFeel)}, nil)
 	mode.SetSelected(string(options.Mode))
 	mode.OnChanged = func(v string) { options.Mode = groove.PhraseMode(v); refresh() }
-	style := widget.NewSelect(groove.PhraseStyles(), nil)
+	style := newSelect(groove.PhraseStyles(), nil)
 	style.SetSelected(string(options.Style))
 	style.OnChanged = func(v string) { options.Style = groove.PhraseStyle(v); refresh() }
-	length := widget.NewSelect([]string{"1 bar / 16 steps", "2 bars / 32 steps", "4 bars / 64 steps"}, nil)
+	length := newSelect([]string{"1 bar / 16 steps", "2 bars / 32 steps", "4 bars / 64 steps"}, nil)
 	length.SetSelectedIndex(map[int]int{1: 0, 2: 1, 4: 2}[bars])
 	length.OnChanged = func(string) { options.Bars = []int{1, 2, 4}[length.SelectedIndex()]; refresh() }
-	root := widget.NewSelect([]string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, nil)
+	root := newSelect([]string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, nil)
 	root.SetSelectedIndex(options.Root % 12)
-	register := widget.NewSelect([]string{"Octave 1", "Octave 2", "Octave 3", "Octave 4"}, nil)
+	register := newSelect([]string{"Octave 1", "Octave 2", "Octave 3", "Octave 4"}, nil)
 	register.SetSelectedIndex(options.Root/12 - 2)
 	updateRoot := func(string) { options.Root = 24 + register.SelectedIndex()*12 + root.SelectedIndex(); refresh() }
 	root.OnChanged, register.OnChanged = updateRoot, updateRoot
-	scale := widget.NewSelect(groove.PhraseScales(), nil)
+	scale := newSelect(groove.PhraseScales(), nil)
 	scale.SetSelected(string(options.Scale))
 	scale.OnChanged = func(v string) { options.Scale = groove.PhraseScale(v); refresh() }
 	densityRow, density := draftSlider("Notes per bar", options.Density*16, 2, 16, 1, func(v float64) { options.Density = v / 16; refresh() })

@@ -3,6 +3,15 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.96
+
+- **Shortcuts work straight after you use a control.** A slider, menu or tick box
+  that you clicked kept the keyboard, so Space did not play, or changed the box
+  back, until you clicked something else. Now they keep only the arrow keys they
+  use. Enter in the BPM box, or in another number or name field, gives the
+  keyboard back too.
+- F1 and Esc also work after a click on a control in a card.
+
 ## 3.0.0-alpha.95
 
 - **Help on F1.** A window with a page for each part of the app, a search and a

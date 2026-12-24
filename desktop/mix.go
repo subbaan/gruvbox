@@ -78,26 +78,26 @@ type mixMode struct {
 	mixedAt     int                    // the Session.Edits after the last mix
 	own         []string               // IDs of the groove that is playing, as it came in and as kept
 
-	source, ways    *widget.Select
+	source, ways    *keySelect
 	nowButton, keep *widget.Button
 }
 
 func (u *UI) mixRow() fyne.CanvasObject {
 	m := &u.mix
-	from := widget.NewSelect(mixFroms, nil)
+	from := newSelect(mixFroms, nil)
 	from.PlaceHolder = mixFroms[mixSaved] // sets the width
 	from.SetSelectedIndex(int(m.from))
 	bars := []string{}
 	for _, n := range mixChoices {
 		bars = append(bars, fmt.Sprintf("%d bars", n))
 	}
-	every := widget.NewSelect(bars, nil)
+	every := newSelect(bars, nil)
 	every.PlaceHolder = bars[len(bars)-1]
 	every.SetSelectedIndex(slices.Index(mixChoices, m.every))
-	style := widget.NewSelect([]string{"similar", "any style"}, nil)
+	style := newSelect([]string{"similar", "any style"}, nil)
 	style.PlaceHolder = "any style"
 	style.SetSelectedIndex(map[bool]int{true: 1}[m.any])
-	ways := widget.NewSelect([]string{"blends only", "varied"}, nil)
+	ways := newSelect([]string{"blends only", "varied"}, nil)
 	ways.PlaceHolder = "blends only"
 	ways.SetSelectedIndex(map[bool]int{true: 1}[m.vary])
 	changed := func(string) {

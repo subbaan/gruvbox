@@ -11,9 +11,9 @@ import (
 )
 
 type conductorPanel struct {
-	length  *widget.Select
+	length  *keySelect
 	status  *widget.Label
-	faders  [4]*widget.Slider
+	faders  [4]*keySlider
 	buttons map[groove.ConductorCue]*widget.Button
 	syncing bool
 	dropDue float64 // the downbeat of a Drop that is queued, or 0
@@ -35,7 +35,7 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	for _, bars := range conductorBars {
 		lengths = append(lengths, fmt.Sprintf("%d bar%s", bars, plural(bars)))
 	}
-	c.length = widget.NewSelect(lengths, nil)
+	c.length = newSelect(lengths, nil)
 	c.length.SetSelectedIndex(2)
 	c.status = widget.NewLabel("")
 	c.status.Truncation = fyne.TextTruncateEllipsis
@@ -51,7 +51,7 @@ func (u *UI) conductorControls() fyne.CanvasObject {
 	help := u.helpButton("A button in Perform pulses on the beat while its move waits for its bar, and is solid while the move runs. Those that Auto presses do the same.\n\nAuto makes a move by itself every 50 to 90 bars or so while Jam is on, then drops back to the groove. Wild moves more often. Gentle moves less often and never takes the kick out. Cue a move or drag a fader and Auto leaves that one to you. ×2 to ×4 make it move up to that many times more often, and ×3 and ×4 also take half as long over each move.\n\nPlay a pattern and cue a move for the next bar. Tap again before launch to cancel. Strip thins the groove. Build adds layers. Rise opens filters and rolls snares and claps, then leaves the kick out. Break takes out the kick. Drop returns to the current pattern on the next bar and brings back parts dropped by Jam.\n\nMove a fader to take over on the next bar. Energy changes velocity and synth cutoff, Density shapes offbeats and hats, Tension adds rolls and Evolution shifts accents and octaves. Hold protects a track. Auto Jam waits until Drop, so it makes no changes during a long move. Keep last captures these changes in Song.")
 	faders := container.NewGridWithColumns(4)
 	for i, name := range []string{"Energy", "Density", "Tension", "Evolution"} {
-		s := widget.NewSlider(0, 100)
+		s := newSlider(0, 100)
 		s.Step = 1
 		c.faders[i] = s
 		s.OnChanged = func(float64) {

@@ -81,7 +81,7 @@ func (u *UI) mixerStrip(id string) fyne.CanvasObject {
 	}
 	mute := toggle("M", func(t *groove.Track) bool { return t.Mute }, func() { u.toggleTrackMute(id) })
 	solo := toggle("S", func(t *groove.Track) bool { return t.Solo }, func() { u.toggleTrackSolo(id) })
-	level := widget.NewSlider(0, 1)
+	level := newSlider(0, 1)
 	level.Orientation = widget.Vertical
 	level.Step = .01
 	level.SetValue(track().Level)
@@ -91,7 +91,7 @@ func (u *UI) mixerStrip(id string) fyne.CanvasObject {
 		reading.SetText(fmt.Sprintf("%.2f", v))
 		edit("Level", func(t *groove.Track) { t.Level = v })
 	})
-	pan := widget.NewSlider(-1, 1)
+	pan := newSlider(-1, 1)
 	pan.Step = .01
 	pan.SetValue(track().Pan)
 	u.bindLiveSlider(pan, func(v float64) { edit("Pan", func(t *groove.Track) { t.Pan = v }) })

@@ -206,20 +206,20 @@ func (u *UI) generationSettings() {
 	for _, style := range groove.GrooveStyles {
 		names = append(names, style.Name)
 	}
-	style := widget.NewSelect(names, nil)
+	style := newSelect(names, nil)
 	style.SetSelectedIndex(0)
 	if o.Style != "" {
 		style.SetSelected(o.Style)
 	}
 	lengths := []int{0, 1, 2, 4}
-	length := widget.NewSelect([]string{"Style length", "1 bar", "2 bars", "4 bars"}, nil)
+	length := newSelect([]string{"Style length", "1 bar", "2 bars", "4 bars"}, nil)
 	for i, n := range lengths {
 		if n == o.Bars {
 			length.SetSelectedIndex(i)
 		}
 	}
-	check := func(label string, on bool) *widget.Check {
-		c := widget.NewCheck(label, nil)
+	check := func(label string, on bool) *keyCheck {
+		c := newCheck(label, nil)
 		c.SetChecked(on)
 		return c
 	}

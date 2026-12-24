@@ -1,9 +1,5 @@
 package desktop
 
-import (
-	"fyne.io/fyne/v2/widget"
-)
-
 func (u *UI) updateProjectTitle() {
 	dirty := ""
 	if u.session.Dirty() {
@@ -19,7 +15,7 @@ func (u *UI) finishLiveSlider() {
 	u.liveSlider = nil
 	u.liveSession = nil
 }
-func (u *UI) bindLiveSlider(slider *widget.Slider, change func(float64)) {
+func (u *UI) bindLiveSlider(slider *keySlider, change func(float64)) {
 	slider.OnChanged = func(value float64) {
 		if u.liveSlider != slider || u.liveSession != u.session {
 			u.finishLiveSlider()

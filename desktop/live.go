@@ -23,7 +23,7 @@ type liveSurface struct {
 	pads             map[string]*widget.Button
 	order            []string // of the pads: track IDs
 	pending          map[string]muteRequest
-	timing           *widget.Select
+	timing           *keySelect
 	cancel           *widget.Button
 	clock, countdown *widget.Label
 	ticks, meter     []*canvas.Rectangle
@@ -84,10 +84,10 @@ func (u *UI) drawLiveClock() {
 	// A click on a menu or a fader gives it the keyboard, and then the pads' keys
 	// would do nothing. While a menu is open, the focus is the menu's own.
 	switch u.window.Canvas().Focused().(type) {
-	case *widget.Select, *widget.Slider:
+	case *keySelect, *keySlider:
 		u.window.Canvas().Unfocus()
 	}
-	if l.held != nil && (len(u.modalOrder) > 0 || !u.player.Playing() || l.keyboard && u.window.Canvas().Focused() != nil) {
+	if l.held != nil && (len(u.modalOrder) > 0 || !u.player.Playing() || l.keyboard && !keysReach(u.window.Canvas())) {
 		u.releaseEffect()
 	}
 	roles := u.scheme.Roles()
@@ -169,7 +169,7 @@ func (u *UI) mutePanel() fyne.CanvasObject {
 	l := &u.surface
 	l.grid, l.order = container.NewGridWithColumns(6), nil
 	l.pending = make(map[string]muteRequest)
-	l.timing = widget.NewSelect([]string{"Immediate", "Next beat", "Next bar", "Every 4 bars"}, nil)
+	l.timing = newSelect([]string{"Immediate", "Next beat", "Next bar", "Every 4 bars"}, nil)
 	l.timing.SetSelectedIndex(2)
 	l.cancel = widget.NewButton("Cancel mutes", func() { clear(l.pending); u.syncMutePads() })
 	l.timing.OnChanged = func(string) { clear(l.pending); u.syncMutePads() }

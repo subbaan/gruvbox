@@ -57,7 +57,7 @@ func TestFXCardsFoldAndShowLFOs(t *testing.T) {
 			if !obj.Visible() {
 				return
 			}
-			if _, ok := obj.(*widget.Slider); ok {
+			if _, ok := obj.(*keySlider); ok {
 				n++
 			}
 			if c, ok := obj.(*fyne.Container); ok {
@@ -135,11 +135,11 @@ func TestPedalboardPickerReplacesChainWithUndo(t *testing.T) {
 	if u.session.LastAction != "Pedalboard Dub tape" {
 		t.Fatalf("status %q", u.session.LastAction)
 	}
-	var picker *widget.Select
+	var picker *keySelect
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
-		case *widget.Select:
+		case *keySelect:
 			if o.PlaceHolder == "Pedalboard…" {
 				picker = o
 			}

@@ -172,12 +172,12 @@ func TestExportWindowWrapsPatternTails(t *testing.T) {
 	id := u.session.Project.Tracks[0].ID
 	u.exportWAV(false, id)
 	w := u.panels["Export WAV · "+u.session.Project.Tracks[0].Name]
-	var mode *widget.Select
+	var mode *keySelect
 	var path *widget.Entry
 	var start *widget.Button
 	walkObjects(w.Content(), func(o fyne.CanvasObject) {
 		switch o := o.(type) {
-		case *widget.Select:
+		case *keySelect:
 			mode = o
 		case *widget.Entry:
 			if path == nil {

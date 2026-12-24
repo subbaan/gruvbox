@@ -11,23 +11,23 @@ import (
 // findSlider returns the slider in the sliderRow whose name starts with prefix.
 // It searches by content rather than container shape so layout changes to
 // sliderRow do not break tests.
-func findSlider(root fyne.CanvasObject, prefix string) *widget.Slider {
-	var found *widget.Slider
-	var walk func(fyne.CanvasObject) (bool, *widget.Slider)
+func findSlider(root fyne.CanvasObject, prefix string) *keySlider {
+	var found *keySlider
+	var walk func(fyne.CanvasObject) (bool, *keySlider)
 	// walk reports whether obj contains a matching label and the first slider in it.
-	walk = func(obj fyne.CanvasObject) (bool, *widget.Slider) {
+	walk = func(obj fyne.CanvasObject) (bool, *keySlider) {
 		switch o := obj.(type) {
 		case *widget.Label:
 			return strings.HasPrefix(o.Text, prefix), nil
 		case *paramName:
 			return strings.HasPrefix(o.Text, prefix), nil
-		case *widget.Slider:
+		case *keySlider:
 			return false, o
 		case *container.Scroll:
 			return walk(o.Content)
 		case *fyne.Container:
 			labelled, matches := false, 0
-			var slider *widget.Slider
+			var slider *keySlider
 			for _, child := range o.Objects {
 				l, s := walk(child)
 				if found != nil {

@@ -265,13 +265,13 @@ func TestHoldFXWithASidePanelOpen(t *testing.T) {
 		}
 	}
 	check("alone")
-	var menu *widget.Select
-	var fader *widget.Slider
+	var menu *keySelect
+	var fader *keySlider
 	for _, o := range test.LaidOutObjects(u.window.Content()) {
 		switch o := o.(type) {
-		case *widget.Select:
+		case *keySelect:
 			menu = o
-		case *widget.Slider:
+		case *keySlider:
 			fader = o
 		}
 	}

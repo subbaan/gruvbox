@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Presses F1 in the real app: at first, again to close, in Perform, in the BPM
-# field, and after a slider was clicked and an empty spot after it. Fyne gives
-# the keyboard to whatever was clicked, which the test driver does not do.
+# field and after a slider was clicked. Then Space, after a slider, a tick box, a
+# menu and the BPM field. Fyne gives the keyboard to whatever was clicked, which
+# the test driver does not do.
 # Silent (--no-audio). Run it under Xvfb, like the other smoke scripts.
 set -euo pipefail
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -55,10 +56,31 @@ click 295 28 # BPM
 f1; expect open "F1 in the BPM field"
 f1; expect closed "and again"
 click 440 28 # the Swing slider, which keeps the keyboard
-click 1100 754 # the status line
-f1; expect open "F1 after a slider and an empty spot"
+f1; expect open "F1 after a slider"
 f1; expect closed "and again"
 click 1292 35 # ? in the top bar
 expect open "the ? button"
+f1; expect closed "and again"
+# The Play button has the accent colour while it plays.
+playing() {
+    import -window "$window" "$out/help-play.png"
+    (( $(magick "$out/help-play.png" -crop "6x6+150+16" +repage -colorspace gray -format '%[fx:int(100*mean)]' info:) > 45 ))
+}
+# space WHAT: Space must play, and then stop.
+space() {
+    xdotool windowfocus "$window"; sleep .2
+    xdotool key space; sleep .4
+    if playing; then echo "Space after $1: ok"; else echo "Space after $1: does not play"; failed=1; fi
+    xdotool key space; sleep .4
+    ! playing || { echo "Space after $1: does not stop"; failed=1; }
+}
+space "nothing"
+click 450 28; space "a slider"
+click 1177 87; space "a tick box" # Lock step
+click 282 125; click 190 216; xdotool key Down Return; sleep .4 # a menu in Perform
+space "a menu in Perform"
+click 35 125
+click 295 28; xdotool key ctrl+a; xdotool type 131; xdotool key Return; sleep .3
+space "Enter in the BPM field"
 [[ -z "$failed" ]] || exit 1
 echo "help smoke test passed"

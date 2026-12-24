@@ -6,12 +6,11 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/subbaan/gruvbox/groove"
 	"github.com/subbaan/gruvbox/theme"
 )
 
-func phraseSelect(c generatorControls, first string) *widget.Select {
+func phraseSelect(c generatorControls, first string) *keySelect {
 	for _, s := range c.selects {
 		if len(s.Options) > 0 && s.Options[0] == first {
 			return s

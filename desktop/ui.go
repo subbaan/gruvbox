@@ -78,7 +78,7 @@ type UI struct {
 	history                            grooveHistory
 	sampleViews                        map[string]sampleView
 	liveEdit                           bool
-	liveSlider                         *widget.Slider
+	liveSlider                         *keySlider
 	liveSession                        *groove.Session
 	songPanel                          *fyne.Container
 	playbackLabel                      *widget.Label
@@ -111,7 +111,7 @@ type UI struct {
 	patternMode, songMode, menuButton  *widget.Button
 	editorTabs                         *container.AppTabs
 	mixer                              *fyne.Container
-	swing                              *widget.Slider
+	swing                              *keySlider
 	path                               string
 	regenerated                        bool // a new groove was made since the last save or open
 	audioError                         error
@@ -248,7 +248,7 @@ func (u *UI) content() fyne.CanvasObject {
 	})
 	u.bpm.help = u.toggleHelp
 	bpmBox := container.NewGridWrap(fyne.NewSize(65, 34), u.bpm)
-	swing := widget.NewSlider(0, 50)
+	swing := newSlider(0, 50)
 	swing.Step = 1
 	u.swing = swing
 	u.swingLabel = widget.NewLabel("Swing 0%")

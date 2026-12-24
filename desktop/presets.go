@@ -33,7 +33,7 @@ func (u *UI) soundPresets() {
 	description.Wrapping = fyne.TextWrapWord
 	details := container.NewVScroll(description)
 	details.SetMinSize(fyne.NewSize(0, 100))
-	includeFX := widget.NewCheck("Recall FX chain too", nil)
+	includeFX := newCheck("Recall FX chain too", nil)
 	includeFX.SetChecked(true)
 	help := widget.NewLabel("Recall is live and undoable. FX recall replaces the chain and clears its step locks. Notes, instrument locks and mixer settings stay.")
 	help.Wrapping = fyne.TextWrapWord

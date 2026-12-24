@@ -189,7 +189,7 @@ var helpSections = []helpSection{
 			{"Esc", "Close a side panel or card, then leave lock mode"},
 		}},
 		{title: "If a key does nothing", rows: []helpRow{
-			{"Click an empty spot", "A menu, slider or text box you clicked keeps the keyboard. Clicking where there is nothing gives it back."},
+			{"In a text box", "What you type goes into the box. Press Enter, or click an empty spot, to get the shortcuts back."},
 		}},
 	}},
 }

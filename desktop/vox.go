@@ -61,7 +61,7 @@ const (
 func (u *UI) voxRow() fyne.CanvasObject {
 	v := &u.vox
 	v.button = widget.NewButton("Auto", u.toggleAutoVocals)
-	level := widget.NewSelect(groove.VoxLevelNames, nil)
+	level := newSelect(groove.VoxLevelNames, nil)
 	level.PlaceHolder = groove.VoxLevelNames[voxMedium]
 	level.SetSelectedIndex(v.level)
 	level.OnChanged = func(string) {
@@ -501,7 +501,7 @@ func (u *UI) fillVoxFolders(d *drawer, pools []voxPool, err error) {
 		if name == voxLoose {
 			name = "In no folder"
 		}
-		check := widget.NewCheck(name, nil)
+		check := newCheck(name, nil)
 		check.SetChecked(!slices.Contains(v.off, p.name))
 		check.OnChanged = func(on bool) {
 			v.off = slices.DeleteFunc(slices.Clone(v.off), func(s string) bool { return s == p.name })

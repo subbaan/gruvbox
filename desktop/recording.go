@@ -59,11 +59,11 @@ func (u *UI) recordSample(trackID string) {
 		}
 		return values
 	}
-	source := widget.NewSelect(labels(), nil)
+	source := newSelect(labels(), nil)
 	source.SetSelectedIndex(0)
-	channels := widget.NewSelect([]string{"Stereo", "Mono"}, nil)
+	channels := newSelect([]string{"Stereo", "Mono"}, nil)
 	channels.SetSelectedIndex(0)
-	limit := widget.NewSelect([]string{"5", "15", "30", "60", "90"}, nil)
+	limit := newSelect([]string{"5", "15", "30", "60", "90"}, nil)
 	limit.SetSelected("30")
 	name := widget.NewEntry()
 	name.SetText("Recording " + time.Now().Format("2006-01-02 15-04-05"))

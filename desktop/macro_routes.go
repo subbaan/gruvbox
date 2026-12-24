@@ -36,8 +36,8 @@ func (u *UI) mapMacro(slot int) {
 			}
 		}
 	}
-	track := widget.NewSelect(names, nil)
-	target := widget.NewSelect(nil, nil)
+	track := newSelect(names, nil)
+	target := newSelect(nil, nil)
 	track.OnChanged = func(string) {
 		t := p.Tracks[track.SelectedIndex()]
 		options := []string{"level", "pan", "space"}
@@ -51,7 +51,7 @@ func (u *UI) mapMacro(slot int) {
 		target.SetSelectedIndex(0)
 	}
 	track.SetSelectedIndex(selected)
-	depth := widget.NewSlider(-100, 100)
+	depth := newSlider(-100, 100)
 	depth.Step = 1
 	amount := widget.NewLabel("")
 	depth.OnChanged = func(v float64) { amount.SetText(fmt.Sprintf("%+.0f%%", v)) }
@@ -88,7 +88,7 @@ func (u *UI) mapMacro(slot int) {
 	help.Wrapping = fyne.TextWrapWord
 	list := container.NewVScroll(rows)
 	list.SetMinSize(fyne.NewSize(0, 128))
-	auto := widget.NewCheck("Moves with Auto", nil)
+	auto := newCheck("Moves with Auto", nil)
 	auto.SetChecked(!u.auto.still[slot])
 	content := container.NewVBox(help, container.NewGridWithColumns(2, track, target), container.NewBorder(nil, nil, widget.NewLabel("Depth"), amount, depth), container.NewHBox(add, reset, auto), list)
 	u.confirm("Map "+groove.MacroNames[slot], "Apply", "Cancel", content, func(ok bool) {

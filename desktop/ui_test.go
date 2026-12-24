@@ -195,10 +195,10 @@ func TestSamplerWaveformTrimAndUndo(t *testing.T) {
 
 	// Sample processing uses the same live gesture and undo boundary as synths.
 	panel := u.samplePanel(u.selectedTrack()).(*fyne.Container)
-	var fade *widget.Slider
-	var normalize *widget.Check
+	var fade *keySlider
+	var normalize *keyCheck
 	for _, obj := range panel.Objects {
-		if check, ok := obj.(*widget.Check); ok && check.Text == "Normalize (95% peak)" {
+		if check, ok := obj.(*keyCheck); ok && check.Text == "Normalize (95% peak)" {
 			normalize = check
 		}
 	}
@@ -384,11 +384,11 @@ func TestEffectsDiscoveryHistoryAndControls(t *testing.T) {
 	if !reflect.DeepEqual(before.Tracks[0].Patterns, u.selectedTrack().Patterns) {
 		t.Fatal("FX discovery changed notes")
 	}
-	var bypass *widget.Check
+	var bypass *keyCheck
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
-		case *widget.Check:
+		case *keyCheck:
 			if o.Text == "Bypass entire chain" {
 				bypass = o
 			}
@@ -427,11 +427,11 @@ func TestLiveResonanceSliderPublishesBeforeReleaseAndGroupsUndo(t *testing.T) {
 	u := newUI(a, w, theme.Library{Dir: t.TempDir()})
 	w.SetContent(u.content())
 	w.Resize(fyne.NewSize(1320, 780))
-	var sliders []*widget.Slider
+	var sliders []*keySlider
 	var walk func(fyne.CanvasObject)
 	walk = func(obj fyne.CanvasObject) {
 		switch o := obj.(type) {
-		case *widget.Slider:
+		case *keySlider:
 			sliders = append(sliders, o)
 		case *fyne.Container:
 			for _, child := range o.Objects {

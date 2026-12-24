@@ -63,8 +63,8 @@ type fileDialog struct {
 	previewTitle                      *widget.Label
 	previewBody                       *widget.Label
 	swatches                          *fyne.Container
-	hidden, showPreview               *widget.Check
-	kind                              *widget.Select
+	hidden, showPreview               *keyCheck
+	kind                              *keySelect
 	message                           *widget.Label
 	acceptButton                      *widget.Button
 	syncing                           bool
@@ -254,21 +254,21 @@ func (d *fileDialog) build() {
 	d.previewBody.Wrapping = fyne.TextWrapWord
 	d.swatches = container.NewGridWithColumns(8)
 	d.previewBox = container.NewVBox(d.previewTitle, d.previewBody, d.swatches)
-	d.hidden = widget.NewCheck("Hidden", func(on bool) {
+	d.hidden = newCheck("Hidden", func(on bool) {
 		if d.syncing {
 			return
 		}
 		d.b.toggleHidden()
 		d.after()
 	})
-	d.showPreview = widget.NewCheck("Preview", func(on bool) {
+	d.showPreview = newCheck("Preview", func(on bool) {
 		if d.syncing {
 			return
 		}
 		d.b.prefs.preview = on
 		d.after()
 	})
-	d.kind = widget.NewSelect(nil, nil)
+	d.kind = newSelect(nil, nil)
 	d.message = widget.NewLabel("")
 	d.message.Truncation = fyne.TextTruncateEllipsis
 	d.acceptButton = widget.NewButton(d.spec.accept, func() { d.handle(d.b.accept()) })

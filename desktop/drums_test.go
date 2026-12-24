@@ -49,10 +49,10 @@ func TestAddedDrumsAvailableFromDropdownWithLiveControls(t *testing.T) {
 			if u.selectedTrack().Kind != kind || len(u.panels) != 0 {
 				t.Fatal("direct drum creation failed")
 			}
-			var sliders []*widget.Slider
+			var sliders []*keySlider
 			var find func(fyne.CanvasObject)
 			find = func(obj fyne.CanvasObject) {
-				if slider, ok := obj.(*widget.Slider); ok {
+				if slider, ok := obj.(*keySlider); ok {
 					sliders = append(sliders, slider)
 				}
 				if c, ok := obj.(*fyne.Container); ok {
