@@ -66,13 +66,21 @@ func inBars(from, to float64) string {
 	return fmt.Sprintf("in %d bars", int(math.Ceil(to-from-jamLead)))
 }
 
-var touchWords = map[groove.TouchKind][2]string{ // coming up, and playing
-	groove.BassDip:    {"is about to thin out the bass", "is thinning out the bass"},
-	groove.BassKill:   {"is about to take the bass out", "has taken the bass out"},
-	groove.FilterRide: {"is about to filter out the lows", "is filtering out the lows, bit by bit"},
-	groove.EchoOut:    {"is about to let the last beat echo away", "lets the last beat echo away"},
-	groove.RollUp:     {"is about to repeat the last bar", "repeats the last bar, faster and faster"},
-	groove.Gap:        {"is about to leave a beat of silence", "leaves a beat of silence"},
+var touchWords = map[groove.TouchKind]string{
+	groove.BassDip:    "is thinning out the bass",
+	groove.BassKill:   "has taken the bass out",
+	groove.FilterRide: "is filtering out the lows, bit by bit",
+	groove.EchoOut:    "lets the last beat echo away",
+	groove.RollUp:     "repeats the last bar, faster and faster",
+	groove.Gap:        "leaves a beat of silence",
+}
+
+// touchComing announces the short ones, or nobody could read about them in
+// time. The others may yet make way for the Conductor.
+var touchComing = map[groove.TouchKind]string{
+	groove.EchoOut: "is about to let the last beat echo away",
+	groove.RollUp:  "is about to repeat the last bar",
+	groove.Gap:     "is about to leave a beat of silence",
 }
 
 func (u *UI) touchNews(clock float64) string {
@@ -80,15 +88,17 @@ func (u *UI) touchNews(clock float64) string {
 	if t == nil || clock < t.Start()-lampAhead || clock >= t.End {
 		return ""
 	}
-	words := touchWords[t.Kind]
 	if clock < t.Start() || !sent {
-		return "Hold FX " + words[0]
+		if words := touchComing[t.Kind]; words != "" {
+			return "Hold FX " + words
+		}
+		return ""
 	}
 	back := "It all comes back "
 	if u.mix.touch != nil {
 		back = "The new groove lands "
 	}
-	return "Hold FX " + words[1] + ". " + back + inBars(clock, t.End)
+	return "Hold FX " + touchWords[t.Kind] + ". " + back + inBars(clock, t.End)
 }
 
 func (u *UI) mixNews(clock float64) string {
@@ -131,7 +141,7 @@ func (u *UI) conductorNews(clock float64) string {
 	active, queued := u.player.Conductor()
 	words := conductorWords[active.Cue]
 	if queued.Cue == groove.Drop && words != "" {
-		return "Conductor: the groove drops back in " + inBeats(clock, math.Floor(clock)+1)
+		return "Conductor: the groove drops back " + inBeats(clock, math.Floor(clock)+1)
 	}
 	if words == "" {
 		return ""

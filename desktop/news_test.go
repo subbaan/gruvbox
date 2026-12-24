@@ -31,7 +31,8 @@ func TestNewsOfALiveMix(t *testing.T) {
 				t.Fatalf("says %q", text)
 			}
 			if text != last {
-				if changes++; now-since < .8 {
+				brief := strings.HasPrefix(last, "Hold FX lets") || strings.HasPrefix(last, "Hold FX leaves") // a beat, announced a bar ahead
+				if changes++; last != "" && !brief && now-since < .8 {
 					short++
 				}
 				last, since = text, now
@@ -78,7 +79,7 @@ func TestNewsOfYourOwnMoves(t *testing.T) {
 	playBars(u, 2, nil)
 	says("a Rise", "Conductor is raising the tension with a drum roll. Press Drop")
 	u.cueConductor(groove.Drop)
-	says("a Drop is cued", "Conductor: the groove drops back in")
+	says("a Drop is cued", "Conductor: the groove drops back in 1 beat")
 	playBars(u, 1.5, u.syncConductor) // as the real app does
 	says("after it", "The groove is back in full")
 	if err := u.session.Do("song", func(p *groove.Project) error {
@@ -93,7 +94,7 @@ func TestNewsOfYourOwnMoves(t *testing.T) {
 
 func TestEveryMoveHasWords(t *testing.T) {
 	for kind := range groove.TouchNames {
-		if w := touchWords[groove.TouchKind(kind)]; w[0] == "" || w[1] == "" {
+		if touchWords[groove.TouchKind(kind)] == "" {
 			t.Errorf("no words for %s", groove.TouchNames[kind])
 		}
 	}

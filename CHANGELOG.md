@@ -3,6 +3,11 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.102
+
+- The line at the top of Perform no longer says "in in" before a Drop, and no longer
+  announces a bass dip, bass kill or filter ride that then makes way for the Conductor.
+
 ## 3.0.0-alpha.101
 
 - **Perform says what is happening, in plain words.** The line beside Pace follows the
