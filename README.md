@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.98
+Version: 3.0.0-alpha.99
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -345,8 +345,9 @@ in Perform.
 ### Live mix
 
 Press **Live mix**, the green button beside Play, or **Ctrl+J**, and Gruvbox plays by itself for
-as long as you like. The groove keeps changing, builds and drops, and every two
-minutes or so it mixes into another one, as a DJ would.
+as long as you like. The groove keeps changing, builds and drops, and every few
+minutes it mixes into another one, as a DJ would. The note on the **Perform** tab is
+green meanwhile: open it to see what is going on, and to join in.
 
 - **☆ Keep** adds the groove you hear to your favourites. It is green while a new
   groove plays that is saved nowhere: keep it if you like it. Kept grooves can
@@ -360,7 +361,9 @@ Conductor, Hold FX and Live macros. Those go back when it ends and are not
 remembered, unless you change one meanwhile. If you have already
 [set up Mix](#mix-into-other-grooves) yourself, Live mix leaves everything as you
 have it and only starts it. How often and how much the groove changes are always
-your own Jam settings.
+your own Jam settings. To begin with, Jam changes something every 64 bars and a
+new groove comes every 128, which is about four minutes. For more happening, choose
+fewer bars beside **Jam** and **Mix** in Perform.
 
 ### Play a live arrangement
 
@@ -441,7 +444,7 @@ if you want those changes in your stems.
 
 A long Jam can end up far from the tune you liked. **Theme**, in the Jam panel,
 brings it back every 6, 12 or 24 changes, then varies it again. It starts at
-**never returns**.
+**every 24 changes**.
 
 The theme is the groove as it was when you switched Jam on. When a return is
 due, the synth lines come back first and the drum patterns at the change
@@ -500,7 +503,7 @@ picks one of four ways each time, never the same one twice running:
 
 A cut is at most one mix in four, and more likely when the two keys do not go
 together. The status line says which one is under way. Mix style starts at
-**blends only**, and your choice is remembered.
+**varied**, and your choice is remembered.
 
 **The tempo stays put during a mix.** A DJ matches the next record's speed to
 the one playing, and so does Gruvbox. Afterwards the tempo creeps to the new
@@ -538,7 +541,7 @@ or a card is open.
 ### Let the faders move
 
 For music that keeps changing while you do something else, switch Jam on
-(**J**) and press one or both **Auto** buttons in Perform.
+(**J**) with one or both **Auto** buttons in Perform lit, as they are to begin with.
 
 - **Live macros · Auto** glides two or three faders at a time, each over 8 to
   16 bars, then leaves them there or brings them back. While Jam builds they
@@ -625,8 +628,8 @@ Perform counts down to the moment everything comes back.
 ### Drop in vocals
 
 Gruvbox can speak a line over the music now and then. Put WAVs, up to 30 seconds
-each, in `~/Music/gruvbox/samples/vox`, then turn on **Auto** beside **Vocals**
-in Perform. It works while Jam is on.
+each, in `~/Music/gruvbox/samples/vox`, and check that **Auto** beside **Vocals** in
+Perform is lit, as it is to begin with. It works while Jam is on.
 
 Each line gets a different treatment from the one before: nearly dry, a dub
 echo in time, a thin radio voice, slower and deeper, far away in a big room, its
@@ -805,6 +808,9 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.99** starts new users with settings that suit a Live mix, and the
+**Perform** tab shows green while one plays.
 
 **3.0.0-alpha.98** has [Live mix](#live-mix) in green beside Play, and Keep lights
 up when a new groove is worth a listen.

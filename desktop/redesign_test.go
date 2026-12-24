@@ -291,6 +291,7 @@ func TestScreenshots(t *testing.T) {
 	}
 	u.layoutPerformance()
 	shot("mix")
+	u.closeSet()
 	for u.mix.run != nil {
 		playBars(u, 1, u.setTick)
 	}

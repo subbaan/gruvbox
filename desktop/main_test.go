@@ -33,9 +33,14 @@ func TestMain(m *testing.M) {
 	// The test driver runs fyne.Do on the calling goroutine, so background
 	// folder reads would race the test; read in place instead.
 	fileReadAsync = false
+	// Most tests were written against these settings. TestFirstRun has the
+	// ones a new user gets.
+	newUserJam, firstJam = firstJam, jamSettings{}
 	code := m.Run()
 	os.RemoveAll(base) // only the folder made above
 	os.Exit(code)
 }
+
+var newUserJam jamSettings
 
 var randomStartup func() (groove.Project, string)

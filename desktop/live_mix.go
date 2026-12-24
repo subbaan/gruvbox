@@ -20,7 +20,10 @@ type liveMix struct {
 	lent    mixSetup // what Live mix chose
 	own     mixSetup // what was there before
 	button  *widget.Button
-	outline *canvas.Rectangle // over the button, while it is off
+	outline *canvas.Rectangle  // over the button, while it is off
+	tab     *container.TabItem // Perform, where everything it does can be seen
+	green   bool               // the icon on that tab
+	seen    bool               // the user has been there
 }
 
 // mixSetup is what Live mix may lend.
@@ -121,7 +124,49 @@ func (u *UI) liveMixButton() fyne.CanvasObject {
 	return container.NewStack(u.dj.button, u.dj.outline)
 }
 
+var tabIcon, tabIconGreen = fynetheme.NewThemedResource(fynetheme.MediaMusicIcon()), fynetheme.NewSuccessThemedResource(fynetheme.MediaMusicIcon())
+
+// performTab has the icon of the Live mix button.
+func (u *UI) performTab(content fyne.CanvasObject) *container.TabItem {
+	u.dj.tab = container.NewTabItemWithIcon("Perform", tabIcon, content)
+	return u.dj.tab
+}
+
+// drawPerformTab leads from Live mix to Perform: the icon on the tab is green
+// while it is on. Until the user has been there it is green every other beat.
+// That is not smooth like a lamp because Fyne redraws every tab for it (7 ms).
+func (u *UI) drawPerformTab() {
+	if u.dj.tab == nil || u.editorTabs == nil {
+		return
+	}
+	green := u.dj.on
+	if green && !u.dj.seen && u.player.Playing() {
+		green = math.Mod(math.Floor(u.player.AudibleBarClock(u.tempo())*4), 2) == 0
+	}
+	if green == u.dj.green {
+		return
+	}
+	u.dj.green, u.dj.tab.Icon = green, tabIcon
+	if green {
+		u.dj.tab.Icon = tabIconGreen
+	}
+	u.editorTabs.Refresh()
+}
+
+// seePerform ends the pulse for good once Perform has been opened.
+func (u *UI) seePerform() {
+	if u.dj.seen || !u.performing() {
+		return
+	}
+	u.dj.seen = true
+	if !u.auto.readOnly {
+		u.saveJamSettings()
+	}
+	u.drawPerformTab()
+}
+
 func (u *UI) drawLiveMix() {
+	u.drawPerformTab()
 	b, outline := u.dj.button, u.dj.outline
 	if b == nil {
 		return

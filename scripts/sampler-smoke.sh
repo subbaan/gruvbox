@@ -48,7 +48,7 @@ xdotool key space
 sleep 5
 xdotool key ctrl+shift+g
 sleep 1
-click 354 125
+click 385 120
 shot grabbed
 # A held key keeps its pad lit through keyboard repeat; letting go releases it.
 xdotool keydown q

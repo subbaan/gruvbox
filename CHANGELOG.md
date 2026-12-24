@@ -3,6 +3,19 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.99
+
+- **Live mix leads you to Perform.** The Perform tab has the same note icon as the
+  Live mix button, and it is green while a Live mix plays. Until you have opened
+  Perform once, it pulses gently.
+- **New users start with settings that suit a Live mix**: Jam every 64 bars, a varied
+  mix every 128, the theme back every 24 changes, and Auto on for the Conductor (×4),
+  Hold FX (×4), Live macros (×3) and vocals (×4, loud). Mix itself still starts at off,
+  so Jam alone does not replace a groove you are working on; Live mix switches it on.
+  **If you have run Jam before, your own settings stay.**
+- Auto beside Vocals no longer puts a message in the status line when there are no
+  vocal files. The Vocals row says so instead.
+
 ## 3.0.0-alpha.98
 
 - **Live mix sits beside Play, in green**: outlined while it is off and filled while

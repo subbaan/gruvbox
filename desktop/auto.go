@@ -311,6 +311,17 @@ type jamSettings struct {
 	MixEvery      int      `json:"mix_every_bars,omitempty"`
 	MixAnyStyle   bool     `json:"mix_any_style,omitempty"`
 	MixVaried     bool     `json:"mix_varied,omitempty"`
+	PerformSeen   bool     `json:"perform_seen,omitempty"`
+}
+
+// firstJam is for someone with no jam.json yet: the setup the user of alpha.98
+// had arrived at for Live mix. Mix itself stays off, or Jam would replace a
+// groove that someone is working on. A setting that is missing from an existing
+// file still means what it meant when the file was written.
+var firstJam = jamSettings{
+	Every: 64, Amount: groove.JamAmounts[groove.JamEvolving], ThemeEvery: 24, MixEvery: 128, MixVaried: true,
+	AutoMacros: true, MacroPace: 3, AutoConductor: true, ConductorPace: 4, AutoTouches: true, TouchPace: 4,
+	AutoVocals: true, VocalPace: 4, VocalLevel: "loud",
 }
 
 func (u *UI) jamSettingsFile() string { return filepath.Join(u.dataRoot(), "jam.json") }
@@ -321,12 +332,11 @@ func (u *UI) loadJamSettings() {
 	u.vox.pace, u.vox.level = 1, voxMedium
 	u.jam.every, u.jam.state.Amount = 8, groove.JamEvolving
 	u.mix.every, u.mix.fresh = mixChoices[0], true
+	var s jamSettings
 	data, err := os.ReadFile(u.jamSettingsFile())
 	if os.IsNotExist(err) {
-		return
-	}
-	var s jamSettings
-	if err == nil {
+		s, err = firstJam, nil
+	} else if err == nil {
 		err = json.Unmarshal(data, &s)
 	}
 	if err != nil {
@@ -352,6 +362,7 @@ func (u *UI) loadJamSettings() {
 	u.touch.on, u.touch.pace = s.AutoTouches, max(1, min(groove.AutoPaces, s.TouchPace))
 	u.vox.on, u.vox.pace = s.AutoVocals, max(1, min(groove.AutoPaces, s.VocalPace))
 	u.vox.off, u.vox.plain = s.VocalsOff, s.VocalsPlain
+	u.dj.seen = s.PerformSeen
 	if i := slices.Index(groove.VoxLevelNames, s.VocalLevel); i >= 0 {
 		u.vox.level = i
 	}
@@ -368,7 +379,7 @@ func (u *UI) saveJamSettings() {
 		return
 	}
 	own := u.ownMixSetup() // not what Live mix has lent
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: own.faders, AutoConductor: own.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: own.touches, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, VocalsPlain: u.vox.plain, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: own.varied}
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: own.faders, AutoConductor: own.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: own.touches, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, VocalsPlain: u.vox.plain, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: own.varied, PerformSeen: u.dj.seen}
 	if u.vox.level != voxMedium {
 		s.VocalLevel = groove.VoxLevelNames[u.vox.level]
 	}

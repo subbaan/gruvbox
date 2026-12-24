@@ -200,6 +200,10 @@ operations belong in either render loop. Test alignment with
 is off it lends a setup, held in `u.dj`. `saveJamSettings` writes
 `ownMixSetup()`, so what is lent never reaches `jam.json`; a setting the user
 changes meanwhile counts as theirs. `setJam(false)` and `replaceProject` end it.
+`firstJam` in `desktop/auto.go` is what someone without a `jam.json` starts with. A
+key that is missing from an existing file means what it meant when that file was
+written, so change `firstJam` and not the fallbacks in `loadJamSettings`. `TestMain`
+empties `firstJam`; use `newUserUI` to test what a new user gets.
 
 ## Sampler
 

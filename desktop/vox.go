@@ -42,6 +42,7 @@ type voxMode struct {
 	tried  *groove.Gesture // nothing fits before its Drop
 	hook   *voxHook        // a line that is being used three times, or nil
 	plain  bool            // no hooks
+	none   bool            // there are no files
 	since  int             // other lines since the last hook
 	asked  float64         // the mix, return or line that a hook was last considered for
 	button *widget.Button
@@ -101,6 +102,8 @@ func (u *UI) drawVox() {
 			text += " in the mix"
 		}
 	case !v.on || v.next == 0:
+	case v.none:
+		text = "No lines yet: ? says where they go"
 	case bars > 0:
 		text = fmt.Sprintf("In %d bar%s or more", bars, plural(bars))
 	default:
@@ -312,9 +315,10 @@ func (u *UI) makeVox() {
 			if !asked && (hook != v.hook || hook != nil && hook.stage != piece.stage) { // things have moved on
 				return
 			}
+			v.none = errors.Is(err, errNoLines)
 			if err != nil {
 				v.hook = nil
-				if v.want || v.on {
+				if v.want || v.on && !v.none { // Auto starts on, files or not
 					u.status.SetText("Vocals: " + err.Error())
 				}
 				v.want = false
@@ -337,6 +341,8 @@ func (u *UI) makeVox() {
 		})
 	})
 }
+
+var errNoLines = errors.New("put some spoken WAVs")
 
 // loadVox makes one of the lines in a folder ready. It passes over a few files
 // that cannot be used. If there is a Drop to come, room is the bars until then.
@@ -380,7 +386,7 @@ func voxChoices(dir string, off []string) (pools [][]string, err error) {
 	}
 	if len(folders) == 0 {
 		_ = os.MkdirAll(dir, 0o755) // so that it can be found
-		return nil, fmt.Errorf("put some spoken WAVs in %s", tidyHome(dir))
+		return nil, fmt.Errorf("%w in %s", errNoLines, tidyHome(dir))
 	}
 	for _, f := range folders {
 		if !slices.Contains(off, f.name) {

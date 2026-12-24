@@ -251,3 +251,6 @@ possible follow-ups. Other ideas:
   - `keepWanted` lights Keep only for a groove a mix made and that is saved nowhere, the user's choice: lit for every unsaved groove, it would be lit most of the time. Once a version has been kept it stays plain.
   - Play and the swing reading have set widths, so nothing after them moves (`TestTopRowHoldsStill`). The window's minimum, 1292, is set by the workspace, not the top row (1290).
   - Everything below the top row moved up by 6, as the logo is smaller.
+- **2026-12-24 (alpha.99):** The user suggested a pulse on Perform while Live mix is on, as a subtle guide. Agreed: the icon of the Live mix button on the tab, always there so that no tab moves, green while it is on, and pulsing only until Perform has been opened once (`perform_seen` in `jam.json`), because everywhere else a pulse means "about to happen". Refreshing `AppTabs` redraws every tab (7 ms), so it changes once a beat.
+  - New users start with the user's own Jam settings, from a screenshot of their Perform tab (`firstJam`). Mix stays off for plain Jam. Tests and most smoke scripts start from the old ones.
+  - Next, not to be built yet: the 20 long vocal lines inside the program (14.5 MB as WAV). They were made with the user's voxsamgen (MIT) and VoxCPM2 (Apache-2.0); no real voice was recorded or copied. Compress them, and credit them in a manifest.

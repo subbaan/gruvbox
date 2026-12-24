@@ -3,8 +3,10 @@ package desktop
 import (
 	"encoding/json"
 	"image/png"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -290,6 +292,109 @@ func TestKeepIsPlainForASavedGroove(t *testing.T) {
 	}
 }
 
+// newUserUI is what someone who has never run Gruvbox gets.
+func newUserUI(t *testing.T) *UI {
+	t.Helper()
+	was := firstJam
+	firstJam = newUserJam
+	t.Cleanup(func() { firstJam = was })
+	u, _ := redesignUI(t)
+	return u
+}
+
+func TestFirstRun(t *testing.T) {
+	u := newUserUI(t)
+	if u.jam.on || u.mix.from != mixOff {
+		t.Fatal("a new user's groove would be replaced")
+	}
+	check := func(when string) {
+		t.Helper()
+		if u.jam.every != 64 || u.jam.state.Amount != groove.JamEvolving || u.jam.state.Return != 24 || u.mix.every != 128 || !u.mix.vary || u.mix.any ||
+			!u.auto.faders || u.auto.pace != 3 || !u.auto.conduct || u.auto.cues != 4 || !u.touch.on || u.touch.pace != 4 ||
+			!u.vox.on || u.vox.pace != 4 || groove.VoxLevelNames[u.vox.level] != "loud" || u.vox.plain {
+			t.Fatalf("%s: jam %+v, auto %+v, touch %+v, mix every %d, varied %v, vocals %+v", when, u.jam.state, u.auto, u.touch, u.mix.every, u.mix.vary, u.vox)
+		}
+	}
+	check("at first")
+	if u.mix.ways.Selected != "varied" || u.auto.macros.Importance != widget.HighImportance || u.vox.button.Importance != widget.HighImportance {
+		t.Fatal("Perform does not show it")
+	}
+	u.saveJamSettings()
+	u.loadJamSettings()
+	check("saved and loaded")
+	// Someone who has a file keeps what it says, and what it leaves out.
+	if err := os.WriteFile(u.jamSettingsFile(), []byte(`{"every_bars":16,"amount":"Wild"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	u.loadJamSettings()
+	if u.jam.every != 16 || u.jam.state.Amount != groove.JamWild || u.mix.vary || u.mix.every != 64 || u.auto.faders || u.auto.conduct || u.touch.on || u.vox.on || u.vox.level != voxMedium {
+		t.Fatal("an existing file was changed")
+	}
+}
+
+// Auto Vocals starts on, before there are any files, and must not nag.
+func TestVocalsWithoutFilesAreQuiet(t *testing.T) {
+	u := voxUI(t, 8)
+	u.vox.on, u.vox.pace = true, 4
+	u.setJam(true)
+	u.togglePlay()
+	playBars(u, 80, func() {
+		if strings.Contains(u.status.Text, "Vocals") {
+			t.Fatalf("status %q", u.status.Text)
+		}
+	})
+	if !strings.HasPrefix(u.vox.label.Text, "No lines yet") {
+		t.Fatalf("the row says %q", u.vox.label.Text)
+	}
+	saveLine(t, filepath.Join(config.VocalsDir, "hello.wav"), .3)
+	heard := false
+	playBars(u, 100, func() { heard = heard || u.vox.sent != nil })
+	if !heard {
+		t.Fatal("a file that was added later is not used")
+	}
+}
+
+func TestLiveMixLeadsToPerform(t *testing.T) {
+	u, _ := redesignUI(t)
+	icons := func(bars float64) (green, plain int) {
+		playBars(u, bars, func() {
+			u.drawPerformTab()
+			if u.dj.tab.Icon == tabIconGreen {
+				green++
+			} else {
+				plain++
+			}
+		})
+		return green, plain
+	}
+	u.togglePlay()
+	if green, _ := icons(2); green > 0 {
+		t.Fatal("green without Live mix")
+	}
+	u.togglePlay()
+	u.toggleLiveMix()
+	if green, plain := icons(2); green == 0 || plain == 0 {
+		t.Fatalf("does not pulse: %d green, %d plain", green, plain)
+	}
+	u.editorTabs.SelectIndex(4)
+	if !u.performing() || !savedJam(t, u).PerformSeen {
+		t.Fatal("it is not remembered that Perform was opened")
+	}
+	u.editorTabs.SelectIndex(0)
+	if _, plain := icons(2); plain > 0 {
+		t.Fatal("still pulses")
+	}
+	u.toggleLiveMix()
+	if u.dj.tab.Icon != tabIcon {
+		t.Fatal("still green")
+	}
+	u.dj.seen = false
+	u.loadJamSettings()
+	if !u.dj.seen {
+		t.Fatal("pulses again next time")
+	}
+}
+
 // TestLiveMixScreenshots writes the top rows to GRUVBOX_SHOTS, like
 // TestScreenshots.
 func TestLiveMixScreenshots(t *testing.T) {
@@ -323,4 +428,22 @@ func TestLiveMixScreenshots(t *testing.T) {
 		playBars(u, 1, nil)
 	}
 	shot("new")
+
+	// Perform in a Live mix, as a new user would see it.
+	u = newUserUI(t)
+	p, _ := groove.RandomGroove(rand.New(rand.NewPCG(7, 5)))
+	u.replaceProject(p, "")
+	u.window.Resize(fyne.NewSize(1320, 960))
+	u.toggleLiveMix()
+	u.mix.from = mixNew
+	u.editorTabs.SelectIndex(4)
+	mixInto(u)
+	for u.mix.run != nil {
+		playBars(u, 1, nil)
+	}
+	playBars(u, 20, nil)
+	schemes = schemes[1:]
+	u.drawLiveClock()
+	u.layoutPerformance()
+	shot("perform")
 }

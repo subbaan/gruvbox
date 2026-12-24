@@ -9,6 +9,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 out="$project_root/artifacts"
 data="$(mktemp -d /tmp/gruvbox-jam-smoke.XXXXXX)"
 mkdir -p "$out" "$data/home" "$data/run"
+echo '{}' > "$data/jam.json" # not the settings of a new user, which have every Auto on
 chmod 700 "$data/run"
 export HOME="$data/home" XDG_RUNTIME_DIR="$data/run" XDG_CONFIG_HOME="$data/config" XDG_CACHE_HOME="$data/cache"
 export PULSE_SERVER="unix:$data/run/pulse.sock"

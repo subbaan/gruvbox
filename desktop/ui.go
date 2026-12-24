@@ -163,6 +163,7 @@ func Run(themeDir string, noAudio bool) error {
 					u.muteTick()
 					u.drawLiveClock()
 					u.drawLamps()
+					u.drawPerformTab()
 					u.samplerTick()
 					u.vocalTick()
 					if u.recordingRefresh != nil {
@@ -310,10 +311,11 @@ func (u *UI) content() fyne.CanvasObject {
 	editorTabs.Append(container.NewTabItem("Song", container.NewBorder(container.NewVBox(container.NewHScroll(u.songTimeline), widget.NewSeparator()), nil, nil, nil, u.songScroll)))
 	editorTabs.Append(container.NewTabItem("Mixer", container.NewScroll(u.mixer)))
 	u.loadJamSettings()
-	editorTabs.Append(container.NewTabItem("Perform", container.NewVScroll(u.performancePanel())))
+	editorTabs.Append(u.performTab(container.NewVScroll(u.performancePanel())))
 	editorTabs.Append(container.NewTabItem(samplerTab, u.samplerPanel()))
 	u.editorTabs = editorTabs
 	editorTabs.OnSelected = func(*container.TabItem) {
+		u.seePerform()
 		u.releaseSampler()
 		u.followRoll()
 		u.layoutPerformance()
