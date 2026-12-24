@@ -1,6 +1,7 @@
 # Built binary (go build -o gruvbox)
 /gruvbox
 /gruvbox-linux-*
+/dist/
 *.test
 *.prof
 

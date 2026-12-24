@@ -3,6 +3,14 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.94
+
+- **The ready-made Linux program runs on older distributions**, with glibc 2.28 or
+  newer. Before, it only started on systems about as new as the one it was built
+  on. It has been tested on Debian 10, Ubuntu 22.04 and AlmaLinux 9.
+- Releases come with the licences of the libraries, fonts and themes inside the
+  program (`THIRD_PARTY_LICENSES.txt`).
+
 ## 3.0.0-alpha.93
 
 - **A new theme selector.** Appearance is now a gallery of cards, each drawn in

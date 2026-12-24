@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.93
+Version: 3.0.0-alpha.94
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -43,6 +43,10 @@ These loops come straight out of Gruvbox: random grooves exported with
 Pre-built Linux x86-64 binaries are attached to the
 [releases](https://github.com/subbaan/gruvbox/releases). Download
 `gruvbox-linux-x86_64`, make it executable (`chmod +x`) and run it.
+
+Releases from 3.0.0-alpha.94 on run on most desktop Linux distributions since
+2018 (glibc 2.28 or newer), such as Debian 10, Ubuntu 18.10, Fedora 29 and
+RHEL 8. They use the OpenGL, X11 and ALSA libraries that a desktop already has.
 
 To build it yourself you need Go 1.24 or newer, a C compiler, and the
 OpenGL, X11 and ALSA development files:
@@ -775,6 +779,9 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.94** makes the ready-made program run on older distributions
+(see [Getting it](#getting-it)).
 
 **3.0.0-alpha.93** has 376 colour themes built in, in a
 [gallery](#files-and-themes) that keeps dark and light ones apart.

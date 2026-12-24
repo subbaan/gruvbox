@@ -419,7 +419,24 @@ app.
 
 Every change bumps the patch version in `VERSION`, `config/config.go`,
 `README.md` and `CLAUDE.md`, with an entry in `CHANGELOG.md`. Releases are
-tagged `v<VERSION>`, marked as pre-releases, with the binary attached as
-`gruvbox-linux-x86_64` together with `LICENSE`. Before releasing, check that
-the binary holds no home paths (`strings -a gruvbox | grep -E '/home/'`
-should print nothing).
+tagged `v<VERSION>` and marked as pre-releases.
+
+Never attach the binary from a plain `go build`: it needs a glibc as new as that
+of the machine it was built on. Make the release with podman instead:
+
+```bash
+scripts/release.sh         # builds dist/ in an AlmaLinux 8 container (glibc 2.28)
+scripts/release-test.sh    # starts it in clean Debian 10, Ubuntu 22.04 and AlmaLinux 9
+```
+
+`release.sh` stops if the binary needs a newer glibc than 2.28 or holds home paths
+or your user name. Attach everything in `dist/`: the binary, its checksum,
+`LICENSE` and `THIRD_PARTY_LICENSES.txt`. The Go version is pinned, with its
+checksum, in `scripts/release.Containerfile`. The first run takes some minutes;
+after that the image and the Go cache (podman volume `gruvbox-build-cache`) are
+reused.
+
+`release-test.sh` installs only GTK 3, Mesa and ALSA, as any desktop has, opens the
+window under Xvfb and leaves screenshots in `artifacts/release/`. It plays to
+ALSA's null device, so it does not test sound, and it draws with Mesa's software
+renderer.
