@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,8 +23,8 @@ const historyTitle = "Groove history"
 // favourites file, read the first time it is needed and written only when a
 // favourite is added or removed.
 type grooveHistory struct {
-	recent     []groove.GrooveSnapshot // oldest first
-	favourites []groove.GrooveSnapshot
+	recent     []groove.GrooveSnapshot // oldest first, Saved being when it was heard
+	favourites []groove.GrooveSnapshot // in the order they were added
 	loaded     bool
 }
 
@@ -39,7 +40,10 @@ func (u *UI) recordGroove(label string) {
 	u.addRecent(groove.CaptureGroove(u.session.Project, label))
 }
 
+// addRecent adds a groove as heard now. One that a mix brings in may have been
+// made long before, and its own date would be out of order here.
 func (u *UI) addRecent(s groove.GrooveSnapshot) {
+	s.Saved = time.Now()
 	u.history.recent = append(u.history.recent, s)
 	if len(u.history.recent) > historySize {
 		u.history.recent = u.history.recent[len(u.history.recent)-historySize:]
@@ -182,28 +186,44 @@ func (u *UI) showHistory() {
 	}
 }
 
+// newestFirst is a copy of a list in date order, the latest at the top.
+func newestFirst(list []groove.GrooveSnapshot) []groove.GrooveSnapshot {
+	list = slices.Clone(list)
+	slices.Reverse(list) // of two with the same time, the one added last
+	slices.SortStableFunc(list, func(a, b groove.GrooveSnapshot) int { return b.Saved.Compare(a.Saved) })
+	return list
+}
+
+// grooveTime is a time today, and otherwise has the date with it.
+func grooveTime(t, now time.Time) string {
+	t, now = t.Local(), now.Local()
+	switch {
+	case t.Year() != now.Year():
+		return t.Format("2 Jan 2006")
+	case t.YearDay() != now.YearDay():
+		return t.Format("2 Jan 15:04")
+	}
+	return t.Format("15:04")
+}
+
 func (u *UI) fillHistory(d *drawer) {
 	row := func(s groove.GrooveSnapshot, action fyne.CanvasObject) fyne.CanvasObject {
 		label := widget.NewLabel(shortGrooveLabel(s.Label))
 		label.Truncation = fyne.TextTruncateEllipsis
-		when := widget.NewLabel(s.Saved.Format("15:04"))
-		if time.Since(s.Saved) > 20*time.Hour {
-			when.SetText(s.Saved.Format("2 Jan"))
-		}
+		when := widget.NewLabel(grooveTime(s.Saved, time.Now()))
 		when.Importance = widget.LowImportance
 		restore := widget.NewButton("Restore", func() { u.restoreGroove(s) })
 		return container.NewBorder(nil, nil, when, container.NewHBox(restore, widget.NewButton("Open new", func() { u.openGroove(s) }), action), label)
 	}
 	list := container.NewVBox()
 	keep := widget.NewButtonWithIcon("Keep this pattern's groove", fynetheme.ContentAddIcon(), func() { u.keepCurrentGroove(); u.fillHistory(d) })
-	help := u.helpButton("Recent lists the last 20 grooves. Restore copies matching parts into the selected pattern, keeping held tracks. Open new recreates the entire lineup in a fresh project. Reload sampler WAVs separately.\n\nStar a groove (☆) to keep it in Favourites, which are saved and available in any project: parts go to tracks of the same kind, in order.")
+	help := u.helpButton("Recent lists the last 20 grooves, the latest you heard at the top. Restore copies matching parts into the selected pattern, keeping held tracks. Open new recreates the entire lineup in a fresh project. Reload sampler WAVs separately.\n\nStar a groove (☆) to keep it in Favourites, which are saved, newest first, and available in any project: parts go to tracks of the same kind, in order.")
 	list.Add(container.NewBorder(nil, nil, nil, help, container.NewHBox(keep)))
 	list.Add(widget.NewLabelWithStyle("Recent", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
 	if len(u.history.recent) == 0 {
 		list.Add(widget.NewLabel("Nothing yet: Randomise all (Ctrl+R) adds each groove here."))
 	}
-	for i := len(u.history.recent) - 1; i >= 0; i-- {
-		s := u.history.recent[i]
+	for _, s := range newestFirst(u.history.recent) {
 		star := widget.NewButton("☆", nil)
 		if u.isFavourite(s.ID) {
 			star.SetText("★")
@@ -217,8 +237,7 @@ func (u *UI) fillHistory(d *drawer) {
 	if len(u.history.favourites) == 0 {
 		list.Add(widget.NewLabel("Star a recent groove, or keep this pattern's, to save it here."))
 	}
-	for i := len(u.history.favourites) - 1; i >= 0; i-- {
-		s := u.history.favourites[i]
+	for _, s := range newestFirst(u.history.favourites) {
 		remove := widget.NewButtonWithIcon("", fynetheme.DeleteIcon(), func() { u.toggleFavourite(s); u.fillHistory(d) })
 		remove.Importance = widget.LowImportance
 		list.Add(row(s, remove))

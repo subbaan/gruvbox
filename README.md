@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.91
+Version: 3.0.0-alpha.92
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -196,7 +196,8 @@ the part each plays.
   broken, half-time and shuffled hats; Mutate and Variation. Under **⋯** are
   a phrase composer, Euclidean rhythms and a parameter-lock generator
   (sweeps, ladders, build-ups, humanise).
-- **Groove history** (**Ctrl+H**) keeps the last 20 grooves you randomised.
+- **Groove history** (**Ctrl+H**) keeps the last 20 grooves you
+  randomised or mixed, the latest you heard at the top.
   Star favourites to keep them between runs. **Restore** puts matching parts
   into the selected pattern and respects Hold. **Open new** starts a fresh
   project with the original instruments and mix, even after a lineup change.
@@ -765,6 +766,8 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.92** puts groove history in date order, newest first.
 
 **3.0.0-alpha.91** uses a vocal line as a [hook](#drop-in-vocals) now and then:
 teased before a mix, said across it and called back after it.

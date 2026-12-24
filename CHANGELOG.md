@@ -3,6 +3,15 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.92
+
+- **Groove history is in date order**, newest first. A groove that a mix brought
+  in was listed under Recent with the date it was made; it now has the time you
+  heard it. Favourites were in the order you starred them and are now sorted by
+  the date shown.
+- Entries from before today show the time as well as the date, and those from
+  another year show the year.
+
 ## 3.0.0-alpha.91
 
 - **Vocal hooks.** Now and then, Auto vocals use one line three times to tie the
