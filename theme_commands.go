@@ -26,8 +26,8 @@ func registerThemeFlags() themeFlags {
 		dir:        flag.String("theme-dir", filepath.Join(config.BaseDir, "themes"), "Theme library and appearance settings directory"),
 		selectID:   flag.String("theme", "", "Save a theme selection by ID and exit"),
 		importPath: flag.String("theme-import", "", "Import a Base16 YAML file and exit"),
-		download:   flag.String("theme-download", "", "Download a named Tinted Theming Base16 scheme from GitHub and exit"),
-		list:       flag.Bool("theme-list", false, "List bundled and installed themes and exit"),
+		download:   flag.String("theme-download", "", "Download the latest version of a named Tinted Theming Base16 scheme from GitHub and exit"),
+		list:       flag.Bool("theme-list", false, "List all themes and exit"),
 	}
 }
 
@@ -45,13 +45,10 @@ func configureThemes(opts themeFlags) (bool, error) {
 	switch {
 	case *opts.list:
 		entries, err := library.List()
-		if err != nil {
-			return true, err
-		}
 		for _, entry := range entries {
 			fmt.Printf("%-32s %-6s %s\n", entry.ID, entry.Scheme.Variant, entry.Scheme.Name)
 		}
-		return true, nil
+		return true, err
 	case *opts.selectID != "":
 		if err := library.Select(*opts.selectID); err != nil {
 			return true, err

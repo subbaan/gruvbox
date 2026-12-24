@@ -236,3 +236,8 @@ possible follow-ups. Other ideas:
   - Jam makes a move an eighth of a bar early, so `jamLamp` keeps pulsing until the downbeat.
   - Text, size and place never change (`TestLampsKeepStill`).
 - **2026-12-23 (alpha.89):** **Mix style** is a row of its own under Mix. In the Mix row it would have made the window over 100 wider (each half of Perform counts twice). The Perform tab is one row taller; only Keep last moved down, and no smoke script clicks there. The line above the tabs now names the old groove from the first bar of any mix, also when nothing new plays yet.
+- **2026-12-24 (alpha.93):** The user wanted a prettier theme selector with every theme available offline, and dark and light apart, because light previews came up at random among the dark ones. `desktop/appearance.go` replaces `settings.go` and the Download themes window.
+  - Never preview a light theme unless the user is in the light half: arrow keys stop at the end of a half, and search only shows the other half's count.
+  - The chosen card is found by theme ID, not by `GridWrap`'s selection, which goes by position and would point at another theme after a search.
+  - A few themes in the collection have dim text of their own. `contrast_test.go` runs over all of them and only asks there that highlights take away no more than a third.
+  - Screenshots: `GRUVBOX_SHOTS=<dir> go test ./desktop -run TestAppearanceScreenshots`.

@@ -31,7 +31,7 @@ The desktop app:
 | `effects/` | Effect DSP: drives, filters, modulation pedals, delay, tape echo, reverb, compressor |
 | `dsp/`, `util/` | LFOs, filters, fast math |
 | `capture/` | Recording from an input or the system output (`parec`) |
-| `theme/` | Base16 themes: bundled, imported, downloaded |
+| `theme/` | Base16 themes: Gruvbox's own two, the built-in collection, imported and downloaded files |
 | `config/` | The version string and the data folders: `BaseDir` for projects and settings, `AudioDir` in the music folder for audio. `chooseFile` makes a missing audio folder when saving |
 
 Only the legacy TUI uses `ui/`, `audio/` (its engine and 8-channel mixer),
@@ -396,7 +396,16 @@ app.
   `answers` whether it should play in the bass's gaps.
 - **An effect:** see the Phase B notes in `SOUND_VARIETY_PLAN.md`.
 
+- **Newer colour themes:** `theme/collection/schemes.txt` is made from an archive
+  of the Tinted Theming repository, with its licence at the top. The commands to
+  rebuild it are in `theme/collection/update.go`. `Scheme.Light` sorts a theme into
+  the dark or light half by its colours, not by its label.
+
 ## Pitfalls
+
+- In desktop tests, `test.LaidOutObjects` makes new renderers. A list or grid
+  (`widget.GridWrap`) then scrolls one that is not on show, so find widgets with
+  `walkObjects`.
 
 - Generation should stay seedable: take a `*rand.Rand` and iterate maps in
   sorted order. Adding a random draw shifts seeded tests that depend on later

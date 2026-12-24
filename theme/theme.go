@@ -70,12 +70,16 @@ func Parse(data []byte) (Scheme, error) {
 	}
 	if result.Variant == "" {
 		result.Variant = "dark"
-		if luminance(result.Palette[0]) > luminance(result.Palette[5]) {
+		if result.Light() {
 			result.Variant = "light"
 		}
 	}
 	return result, result.Validate()
 }
+
+// Light reports whether the background is brighter than the text. It goes by
+// the colours, since a theme file can be labelled wrongly.
+func (s Scheme) Light() bool { return luminance(s.Palette[0]) > luminance(s.Palette[5]) }
 
 func (s Scheme) Validate() error {
 	if s.Name == "" {

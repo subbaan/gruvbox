@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.92
+Version: 3.0.0-alpha.93
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -727,11 +727,20 @@ after its style, key and tempo. All file choices use one dialog with places,
 bookmarks, recent files, previews and keyboard navigation (Tab, Alt+↑,
 Ctrl+D to bookmark).
 
-**≡ → Appearance…** switches between Base16 colour themes with a live preview,
-imports YAML themes and downloads them from the
-[Tinted Theming](https://github.com/tinted-theming/schemes) collection. The
-same is available on the command line: `--theme-list`, `--theme <id>`,
-`--theme-import <file>`, `--theme-download <name>`.
+**≡ → Appearance…** is a gallery of 376 Base16 colour themes, all built in. Each
+card is drawn in the theme's own colours. **Dark** and **Light** themes are kept
+apart, and the window opens on the kind you use, so you never come across a
+light theme unless you go to the light ones.
+
+- Click a card, or move with the arrow keys, to preview it on the whole
+  application. **Apply** or Enter keeps it; **Cancel** or Esc goes back.
+- Type to search by name or author. The numbers on Dark and Light show how many
+  match on each side.
+- **Import theme…** adds a Base16 YAML file of your own.
+
+On the command line: `--theme-list`, `--theme <id>`, `--theme-import <file>`,
+and `--theme-download <name>` for a newer version of a theme from the
+[Tinted Theming](https://github.com/tinted-theming/schemes) collection.
 
 ## Keyboard shortcuts
 
@@ -766,6 +775,9 @@ same is available on the command line: `--theme-list`, `--theme <id>`,
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.93** has 376 colour themes built in, in a
+[gallery](#files-and-themes) that keeps dark and light ones apart.
 
 **3.0.0-alpha.92** puts groove history in date order, newest first.
 
@@ -853,3 +865,8 @@ are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The colour themes come from
+[Tinted Theming](https://github.com/tinted-theming/schemes) (MIT). Their licence
+and authors are listed in
+[theme/collection/schemes.txt](theme/collection/schemes.txt).

@@ -63,39 +63,15 @@ func TestThemePreviewCancelAndLightTheme(t *testing.T) {
 	w.Resize(fyne.NewSize(1320, 780))
 	project := u.session.Project.Clone()
 	original := u.scheme
-	u.settings()
-	var selector *widget.Select
-	var cancel *widget.Button
-	var walk func(fyne.CanvasObject)
-	walk = func(obj fyne.CanvasObject) {
-		switch item := obj.(type) {
-		case *widget.PopUp:
-			walk(item.Content)
-		case *fyne.Container:
-			for _, child := range item.Objects {
-				walk(child)
-			}
-		case *widget.Select:
-			selector = item
-		case *widget.Button:
-			if item.Text == "Cancel" {
-				cancel = item
-			}
-		}
-	}
-	conf := u.panels["Conf / Appearance"]
-	if conf == nil || conf == w {
+	conf := openAppearance(t, u)
+	if conf.window == w {
 		t.Fatal("Conf did not create a separate desktop window")
 	}
-	walk(conf.Content())
-	if selector == nil || cancel == nil {
-		t.Fatal("appearance dialog controls missing")
-	}
-	selector.SetSelected("gruvbox-dark")
+	conf.reveal("gruvbox-dark")
 	if u.scheme.Name != "Gruvbox Dark" {
 		t.Fatal("preview did not change appearance")
 	}
-	test.Tap(cancel)
+	test.Tap(button(t, conf.window.Content(), "Cancel"))
 	if u.scheme != original || !reflect.DeepEqual(project, u.session.Project) {
 		t.Fatal("cancel did not restore theme or changed musical state")
 	}

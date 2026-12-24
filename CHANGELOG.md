@@ -3,6 +3,17 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.93
+
+- **A new theme selector.** Appearance is now a gallery of cards, each drawn in
+  its own colours, with a search field. Dark and light themes are kept apart, and
+  the window opens on the kind in use. The arrow keys preview, Enter applies and
+  Esc cancels.
+- **All 374 Tinted Theming Base16 themes are built in**, beside Gruvbox's own two.
+  The Download themes window is gone. A theme you downloaded or imported before is
+  still there, and is used instead of the built-in one of the same name.
+- One broken theme file no longer hides all the other themes.
+
 ## 3.0.0-alpha.92
 
 - **Groove history is in date order**, newest first. A groove that a mix brought
