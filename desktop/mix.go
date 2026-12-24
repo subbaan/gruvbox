@@ -109,10 +109,11 @@ func (u *UI) mixRow() fyne.CanvasObject {
 			u.dropMix()
 		}
 		u.saveJamSettings()
+		u.drawPace()
 		u.updateJam()
 	}
 	from.OnChanged, every.OnChanged, style.OnChanged, ways.OnChanged = changed, changed, changed, changed
-	m.source, m.ways = from, ways
+	m.source, m.ways, u.pace.mix = from, ways, every
 	m.nowButton = widget.NewButton("Mix now", u.mixNow)
 	help := u.helpButton("While Jam is on, moves on to another groove every so many bars, as a DJ would. A blend takes 16 bars: the new hats come first, then the snare or clap, then the kick, bass and key together after a drum fill, and the other synths last. Each part fades in or out, and if the keys go together a new melody comes in under the old one. Then Jam carries on from the new groove.\n\nMix style, varied: picks one of four ways each time, never the same twice running. Besides the blend, there is one with the bass out for the two bars before the change, a cut (the old groove plays four more bars, its last beat echoes away and the new one lands whole) and a breakdown (the drums fall away, the new melody comes in alone, then its kick and bass land). A cut is at most one mix in four, and more likely if the keys do not go together.\n\nThe tempo does not change during a mix. Afterwards it creeps to the new groove's own, by half a BPM every 8 bars. Type a tempo to set it at once.\n\nSaved: your projects (those in the projects folder and those you used lately, with the pattern that was selected when you saved them) and your ★ favourite grooves. New: grooves made on the spot. Both takes turns, and makes a new one when nothing saved fits.\n\nSimilar: only grooves in the same style. Any style: whatever the style. Either way the tempo is within 10%, and related keys are preferred.\n\nThe line above the tabs marks a new groove NEW, and Keep is green until you keep or save it. ☆ Keep adds the groove to your favourites as you hear it at that moment, with what Jam has done to it, and Save as saves the project as it is now. During a mix, Keep is for the old groove until that stops and for the new one after that.\n\nHeld tracks (H) play on: a held synth keeps the key, and any held track keeps the tempo and swing. Samplers are muted when the old groove stops, and samples in saved projects are not brought in. Other pattern pads stay as they are.\n\nMix now starts at the next group of 4 bars, with Jam off too. Press it again to cancel. One undo takes back a whole mix.")
 	// Two rows, or the window could not be made as narrow as before.
@@ -253,7 +254,7 @@ func (u *UI) mixTick() {
 	}
 	clock := u.player.BarClock()
 	if m.next == 0 {
-		m.next = nextGroup(clock, 8) - 8 + float64(m.every)
+		m.next = nextGroup(clock, 8) - 8 + u.mixWait()
 	}
 	p := u.session.Project
 	p.BPM = u.tempo()
@@ -281,7 +282,7 @@ func (u *UI) mixTick() {
 // skipMix gives this one up and waits for the next.
 func (u *UI) skipMix() {
 	m := &u.mix
-	m.next = nextGroup(u.player.BarClock(), 8) - 8 + float64(m.every)
+	m.next = nextGroup(u.player.BarClock(), 8) - 8 + u.mixWait()
 	m.now = false
 }
 
@@ -358,7 +359,7 @@ func (u *UI) beginMix(bar float64) {
 	if m.leaving, m.leavingName = u.toKeep(), u.grooveName(); m.leaving == nil {
 		m.leaving = &old
 	}
-	m.leavingNew = u.keepWanted()
+	m.leavingNew, u.dj.early = u.keepWanted(), false
 	m.run, m.plan, m.now = m.plan, nil, false
 	m.start, m.next, m.filled = bar, 0, 0
 	m.touch, m.sent = m.run.Touch(bar), false

@@ -315,11 +315,11 @@ type jamSettings struct {
 }
 
 // firstJam is for someone with no jam.json yet: the setup the user of alpha.98
-// had arrived at for Live mix. Mix itself stays off, or Jam would replace a
+// had arrived at for Live mix, but at the Lively pace. Mix itself stays off, or Jam would replace a
 // groove that someone is working on. A setting that is missing from an existing
 // file still means what it meant when the file was written.
 var firstJam = jamSettings{
-	Every: 64, Amount: groove.JamAmounts[groove.JamEvolving], ThemeEvery: 24, MixEvery: 128, MixVaried: true,
+	Every: paces[0].jam, Amount: groove.JamAmounts[groove.JamEvolving], ThemeEvery: 24, MixEvery: paces[0].mix, MixVaried: true,
 	AutoMacros: true, MacroPace: 3, AutoConductor: true, ConductorPace: 4, AutoTouches: true, TouchPace: 4,
 	AutoVocals: true, VocalPace: 4, VocalLevel: "loud",
 }

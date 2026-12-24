@@ -63,7 +63,7 @@ pad() {
     return 0
 }
 xdotool windowfocus "$window"
-xdotool windowsize "$window" 1320 960
+xdotool windowsize "$window" 1320 1000
 sleep .5
 click 282 125 # Perform
 xdotool key space
@@ -71,7 +71,7 @@ sleep .5
 # The pads sit one row lower for every six tracks; find the first one's row.
 import -window "$window" "$out/holdfx-start.png"
 y=""
-for try in 370 408 446; do
+for try in 408 446 484; do
     xdotool mousemove --window "$window" 150 "$try" mousedown 1; sleep .3
     name="find"; lit 150 "$try" && y="$try"
     xdotool mouseup 1; sleep .2
@@ -79,12 +79,12 @@ for try in 370 408 446; do
 done
 [[ -n "$y" ]] || { echo "no pad answers the mouse"; exit 1; }
 pad plain 150 "$y"
-click 190 216 # the Conductor's pace menu
+click 190 254 # the Conductor's pace menu
 xdotool key Down Return; sleep .3
 pad after-a-menu 150 "$y"
 click 230 "$((y + 171))" # a macro fader
 pad after-a-macro 150 "$y"
-click 240 254 # a Conductor fader
+click 240 292 # a Conductor fader
 pad after-a-conductor-fader 150 "$y"
 xdotool key ctrl+h; sleep .8
 pad history-open 150 "$y"

@@ -51,7 +51,7 @@ done
 sleep 1.5
 click() { xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .4; }
 xdotool windowfocus "$window"
-xdotool windowsize "$window" 1320 960
+xdotool windowsize "$window" 1320 1000
 sleep .5
 click 1254 35  # the menu
 click 1163 330 # Record set…
@@ -66,7 +66,7 @@ list="$HOME/Music/gruvbox/sets/vocals - track list.txt"
 said() { grep -c 'Vocal · ' "$list" 2>/dev/null || true; }
 # The row is 38 lower when there are two rows of mute pads. What is there
 # otherwise does nothing.
-row() { click "$1" 776; click "$1" 814; }
+row() { click "$1" 814; click "$1" 852; }
 # Drop one waits for the next bar, and on a busy machine for the line to be made.
 drop() {
     local before since=$SECONDS
@@ -85,8 +85,8 @@ xdotool key j
 sleep 1
 import -window "$window" "$out/vocals-auto.png"
 drop "the second"
-click 700 814 # Folders…, a row further down
-click 700 852
+click 700 852 # Folders…, a row further down
+click 700 890
 sleep 1
 import -window "$window" "$out/vocals-folders.png"
 click 941 184 # deadpan, the first of the two

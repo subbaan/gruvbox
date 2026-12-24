@@ -309,7 +309,7 @@ func TestFirstRun(t *testing.T) {
 	}
 	check := func(when string) {
 		t.Helper()
-		if u.jam.every != 64 || u.jam.state.Amount != groove.JamEvolving || u.jam.state.Return != 24 || u.mix.every != 128 || !u.mix.vary || u.mix.any ||
+		if u.jam.every != 16 || u.jam.state.Amount != groove.JamEvolving || u.jam.state.Return != 24 || u.mix.every != 64 || u.pace.pace.Selected != "Lively" || !u.mix.vary || u.mix.any ||
 			!u.auto.faders || u.auto.pace != 3 || !u.auto.conduct || u.auto.cues != 4 || !u.touch.on || u.touch.pace != 4 ||
 			!u.vox.on || u.vox.pace != 4 || groove.VoxLevelNames[u.vox.level] != "loud" || u.vox.plain {
 			t.Fatalf("%s: jam %+v, auto %+v, touch %+v, mix every %d, varied %v, vocals %+v", when, u.jam.state, u.auto, u.touch, u.mix.every, u.mix.vary, u.vox)
@@ -329,6 +329,78 @@ func TestFirstRun(t *testing.T) {
 	u.loadJamSettings()
 	if u.jam.every != 16 || u.jam.state.Amount != groove.JamWild || u.mix.vary || u.mix.every != 64 || u.auto.faders || u.auto.conduct || u.touch.on || u.vox.on || u.vox.level != voxMedium {
 		t.Fatal("an existing file was changed")
+	}
+}
+
+func TestPace(t *testing.T) {
+	u := newUserUI(t)
+	r := &u.pace
+	r.pace.SetSelected("Background")
+	if u.jam.every != 64 || u.mix.every != 128 || r.jam.Selected != "every 64 bars" || r.mix.Selected != "128 bars" {
+		t.Fatalf("Jam every %d (%s), mix every %d (%s)", u.jam.every, r.jam.Selected, u.mix.every, r.mix.Selected)
+	}
+	if s := savedJam(t, u); s.Every != 64 || s.MixEvery != 128 || s.MixFrom != "" {
+		t.Fatalf("saved %+v", s)
+	}
+	if strings.Contains(r.label.Text, "new groove") {
+		t.Fatalf("promises grooves with Mix off: %q", r.label.Text)
+	}
+	r.jam.SetSelected("every 8 bars")
+	if r.pace.Selected != "" || u.jam.every != 8 || u.mix.every != 128 {
+		t.Fatalf("not custom: %q, %d, %d", r.pace.Selected, u.jam.every, u.mix.every)
+	}
+	r.jam.SetSelected("every 32 bars")
+	if r.pace.Selected != "Relaxed" {
+		t.Fatalf("says %q", r.pace.Selected)
+	}
+	r.mix.SetSelected("64 bars")
+	if r.pace.Selected != "" {
+		t.Fatalf("says %q", r.pace.Selected)
+	}
+	u.toggleLiveMix()
+	if !strings.Contains(r.label.Text, "new groove") {
+		t.Fatalf("does not mention mixes: %q", r.label.Text)
+	}
+}
+
+// firstMixes plays a Live mix up to its first two mixes and returns their bars.
+func firstMixes(t *testing.T, u *UI) (at [2]float64) {
+	t.Helper()
+	u.toggleLiveMix()
+	u.mix.from = mixNew
+	for i := range at {
+		for u.mix.run == nil {
+			if u.player.BarClock() > 300 {
+				t.Fatal("no mix")
+			}
+			playBars(u, .5, nil)
+		}
+		at[i] = u.mix.start
+		for u.mix.run != nil {
+			playBars(u, 1, nil)
+		}
+	}
+	return at
+}
+
+// Someone new hears the first mix after about a minute. A Conductor move can
+// hold it up a little.
+func TestFirstMixComesEarly(t *testing.T) {
+	u := mixUI(t, 3)
+	u.jam.every, u.mix.every, u.mix.from = 16, 64, mixOff
+	if at := firstMixes(t, u); at[0] < 30 || at[0] > 34 || at[1]-at[0] < 62 || at[1]-at[0] > 66 {
+		t.Fatalf("mixes at %v", at)
+	}
+	if u.dj.early {
+		t.Fatal("still waits for the first")
+	}
+}
+
+func TestYourOwnMixIsNotEarly(t *testing.T) {
+	u := mixUI(t, 3)
+	u.jam.every, u.mix.every, u.mix.from = 16, 64, mixNew
+	if at := firstMixes(t, u); at[0] < 62 {
+		t.Fatalf("mixes at %v", at)
 	}
 }
 

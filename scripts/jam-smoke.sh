@@ -44,22 +44,22 @@ click() { xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .25; }
 region() { magick "$out/jam-$1.png" -crop "$4x$5+$2+$3" +repage rgba:- | cksum; }
 fail() { echo "jam smoke: $1" >&2; exit 1; }
 xdotool windowfocus "$window"
-xdotool windowsize "$window" 1320 960 # room for the whole Perform tab
+xdotool windowsize "$window" 1320 1000 # room for the whole Perform tab
 sleep .5
 xdotool key space
 click 282 125
 shot start
 # A groove with more than six tracks has a second row of mute pads, which
 # moves the faders down: their Auto button is where one of these clicks lands.
-click 125 216
+click 125 254
 row=0
 for offset in 0 38 76; do
-    click 135 $((465 + offset))
+    click 135 $((503 + offset))
     if grep -q '"auto_macros": true' "$data/jam.json"; then row=$offset; break; fi
 done
 grep -q '"auto_macros": true' "$data/jam.json" || fail "the Auto button did not switch on"
-top=$((528 + row)) bottom=$((604 + row)) handle=$((541 + row))
-click 39 $((418 + row)) # Auto under Hold FX
+top=$((566 + row)) bottom=$((642 + row)) handle=$((579 + row))
+click 39 $((456 + row)) # Auto under Hold FX
 grep -q '"auto_touches": true' "$data/jam.json" || fail "the DJ touches did not switch on"
 xdotool key j
 sleep 1
@@ -89,13 +89,13 @@ done
 xdotool key d
 sleep 3
 shot dropped
-click 290 $((738 + row))
+click 290 $((776 + row))
 shot returning
 sleep 3
-click 290 $((738 + row))
+click 290 $((776 + row))
 sleep 3
 shot returned
-click 135 $((738 + row))
+click 135 $((776 + row))
 shot choices
 xdotool key Down Down Return
 sleep .5
@@ -110,12 +110,12 @@ click 324 81
 # Mix from both sources (the last of four), then mix now. It starts within
 # four bars and takes sixteen, so after 25 seconds the bass has changed and
 # Keep is for the new groove.
-click 95 $((776 + row))
+click 95 $((814 + row))
 xdotool key Down Down Down Down Return
 sleep .5
 shot mix-chosen
 grep -q '"mix_from": "both"' "$data/jam.json" || fail "the mix setting was not saved"
-click 383 $((776 + row))
+click 383 $((814 + row))
 sleep 25
 shot mixing
 before="$(kept)"

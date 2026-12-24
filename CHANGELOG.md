@@ -3,6 +3,16 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.100
+
+- **Pace**, at the top of Perform, sets how much happens in one choice: **Lively** (a
+  change every 16 bars and a new groove every 64), **Relaxed** (32 and 128) or
+  **Background** (64 and 128). The menus beside Jam and Mix still set them one by one,
+  and then Pace says custom.
+- **The first new groove of a Live mix comes after 32 bars**, about a minute, for
+  anyone who has left Mix at off. If you have set up Mix, it keeps your timing.
+- New users start at Lively. Settings you already have stay.
+
 ## 3.0.0-alpha.99
 
 - **Live mix leads you to Perform.** The Perform tab has the same note icon as the

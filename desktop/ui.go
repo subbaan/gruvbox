@@ -107,6 +107,7 @@ type UI struct {
 	patternEmpty                       [groove.PatternCount]bool
 	pageFilled                         [4]bool
 	pageCount, playheadPage            int
+	pace                               paceRow
 	brand, versionText                 *canvas.Text
 	swingLabel                         *widget.Label
 	patternMode, songMode, menuButton  *widget.Button
@@ -234,7 +235,7 @@ func (u *UI) content() fyne.CanvasObject {
 	brand.TextSize = 18
 	brand.TextStyle = fyne.TextStyle{Bold: true, Monospace: true}
 	u.brand = brand
-	version := canvas.NewText("v"+config.Version, colour(u.scheme.Roles().Secondary))
+	version := canvas.NewText(config.Version, colour(u.scheme.Roles().Secondary))
 	version.TextSize = 11
 	version.TextStyle = fyne.TextStyle{Monospace: true}
 	u.versionText = version

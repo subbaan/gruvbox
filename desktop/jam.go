@@ -66,8 +66,10 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 		u.jam.every = jamChoices[every.SelectedIndex()]
 		u.jam.next, u.jam.owed = 0, 0
 		u.saveJamSettings()
+		u.drawPace()
 		u.updateJam()
 	}
+	u.pace.jam = every
 	amount := newSelect(groove.JamAmounts, nil)
 	amount.SetSelectedIndex(int(u.jam.state.Amount))
 	amount.OnChanged = func(string) {

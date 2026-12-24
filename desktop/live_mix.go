@@ -24,6 +24,7 @@ type liveMix struct {
 	tab     *container.TabItem // Perform, where everything it does can be seen
 	green   bool               // the icon on that tab
 	seen    bool               // the user has been there
+	early   bool               // the first mix, which comes sooner, is still to come
 }
 
 // mixSetup is what Live mix may lend.
@@ -66,6 +67,7 @@ func (u *UI) useMixSetup(s mixSetup) {
 	}
 	u.drawAuto()
 	u.syncConductor()
+	u.drawPace()
 }
 
 func (u *UI) toggleLiveMix() {
@@ -86,7 +88,7 @@ func (u *UI) toggleLiveMix() {
 	if u.mix.from == mixOff {
 		u.dj.lent = mixSetup{mixBoth, true, true, true, true}
 	}
-	u.dj.on = true
+	u.dj.on, u.dj.early = true, u.dj.own.from == mixOff
 	u.useMixSetup(u.dj.lent)
 	if u.player.SongMode() {
 		u.setSongMode(false)
@@ -97,8 +99,11 @@ func (u *UI) toggleLiveMix() {
 	if !u.player.Playing() {
 		u.togglePlay()
 	}
-	minutes := max(1, int(math.Round(float64(u.mix.every)*4/u.tempo())))
-	u.status.SetText(fmt.Sprintf("Live mix on: the groove keeps changing, with a new one about every %d minute%s. Space pauses, J holds on to this groove", minutes, plural(minutes)))
+	next := "a new one about every " + u.minutes(u.mix.every)
+	if u.dj.early {
+		next = "a new one in about a minute, then every " + u.minutes(u.mix.every)
+	}
+	u.status.SetText(fmt.Sprintf("Live mix on: the groove keeps changing, with %s. Space pauses, J holds on to this groove", next))
 	u.drawLiveMix()
 }
 
@@ -109,7 +114,7 @@ func (u *UI) endLiveMix() {
 		return
 	}
 	own := u.ownMixSetup()
-	u.dj.on = false
+	u.dj.on, u.dj.early = false, false
 	u.useMixSetup(own)
 	u.drawLiveMix()
 }

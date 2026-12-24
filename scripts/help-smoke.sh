@@ -77,7 +77,7 @@ space() {
 space "nothing"
 click 528 28; space "a slider"
 click 1177 87; space "a tick box" # Lock step
-click 282 125; click 190 216; xdotool key Down Return; sleep .4 # a menu in Perform
+click 282 125; click 190 254; xdotool key Down Return; sleep .4 # a menu in Perform
 space "a menu in Perform"
 click 35 125
 click 368 28; xdotool key ctrl+a; xdotool type 131; xdotool key Return; sleep .3

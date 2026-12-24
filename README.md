@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.99
+Version: 3.0.0-alpha.100
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -361,9 +361,19 @@ Conductor, Hold FX and Live macros. Those go back when it ends and are not
 remembered, unless you change one meanwhile. If you have already
 [set up Mix](#mix-into-other-grooves) yourself, Live mix leaves everything as you
 have it and only starts it. How often and how much the groove changes are always
-your own Jam settings. To begin with, Jam changes something every 64 bars and a
-new groove comes every 128, which is about four minutes. For more happening, choose
-fewer bars beside **Jam** and **Mix** in Perform.
+your own Jam settings.
+
+**Pace**, at the top of the Perform tab, says how much happens:
+
+| Pace | Jam changes something | A new groove comes |
+|---|---|---|
+| **Lively** (to begin with) | every 16 bars | every 64 bars, about 2 minutes |
+| **Relaxed** | every 32 bars | every 128 bars, about 4 minutes |
+| **Background** | every 64 bars | every 128 bars, about 4 minutes |
+
+If you have not set up Mix, the first new groove comes sooner, after about a minute.
+The menus beside **Jam** and **Mix** further down set the bars one by one. Pace then
+says *custom*.
 
 ### Play a live arrangement
 
@@ -808,6 +818,9 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.100** has a [Pace](#live-mix) menu at the top of Perform: Lively, Relaxed
+or Background.
 
 **3.0.0-alpha.99** starts new users with settings that suit a Live mix, and the
 **Perform** tab shows green while one plays.

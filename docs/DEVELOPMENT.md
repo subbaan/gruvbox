@@ -204,6 +204,9 @@ changes meanwhile counts as theirs. `setJam(false)` and `replaceProject` end it.
 key that is missing from an existing file means what it meant when that file was
 written, so change `firstJam` and not the fallbacks in `loadJamSettings`. `TestMain`
 empties `firstJam`; use `newUserUI` to test what a new user gets.
+`desktop/pace.go` has the Pace menu, which only sets `jam.every` and `mix.every`;
+nothing else is stored. `drawPace` keeps the three menus in step, so call it after
+changing either. `mixWait` makes the first mix early while `u.dj.early` is set.
 
 ## Sampler
 
