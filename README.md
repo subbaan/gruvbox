@@ -1,6 +1,6 @@
 # Gruvbox
 
-Version: 3.0.0-alpha.96
+Version: 3.0.0-alpha.97
 
 **A groovebox that starts with a good groove, and keeps it moving.**
 
@@ -95,7 +95,8 @@ These are where the dialogs start. You can save anywhere you like.
    inspector hold more generators.
 4. **+ Track** adds an instrument, set up the way the groove's style would
    use it. Press **G** to give it a part.
-5. **Ctrl+G** grows the pattern into a whole song, and **J** starts Jam.
+5. **Live mix**, above the tabs, plays an [endless mix](#live-mix) by itself.
+   **Ctrl+G** grows the pattern into a whole song, and **J** starts Jam.
 6. **Ctrl+H** opens groove history if you want an earlier groove back.
 7. **≡ → Export WAV** writes the pattern or the song. **Ctrl+S** saves.
 
@@ -340,6 +341,25 @@ in Perform.
   [Mix](#mix-into-other-grooves) moves on to another groove, like a DJ.
 - **Perform** tab: queue a drum fill (**F**) or a variation for the next bar;
   keep the last take in an empty pattern.
+
+### Live mix
+
+Press **Live mix**, above the tabs, or **Ctrl+J**, and Gruvbox plays by itself for
+as long as you like. The groove keeps changing, builds and drops, and every two
+minutes or so it mixes into another one, as a DJ would.
+
+- **☆ Keep** adds the groove you hear to your favourites. Kept grooves can come
+  back in a later mix.
+- **Space** pauses. **J** ends the mix and leaves the groove playing, for you to
+  work on. Pressing **Live mix** again ends it and stops the music.
+- To keep the whole thing, [record the set](#record-the-set).
+
+It sets **Mix** to **both** and **varied**, and switches on **Auto** for the
+Conductor, Hold FX and Live macros. Those go back when it ends and are not
+remembered, unless you change one meanwhile. If you have already
+[set up Mix](#mix-into-other-grooves) yourself, Live mix leaves everything as you
+have it and only starts it. How often and how much the groove changes are always
+your own Jam settings.
 
 ### Play a live arrangement
 
@@ -762,6 +782,7 @@ and `--theme-download <name>` for a newer version of a theme from the
 | H, M, S | Hold, mute, solo the track |
 | K | Lock mode: controls write step locks |
 | Ctrl+R | Randomise all (Ctrl+Shift+R drums only, Ctrl+Alt+R synths only) |
+| Ctrl+J | Start or end a Live mix |
 | Ctrl+G, J, Ctrl+H | Grow into a track, Jam, groove history |
 | D, B, N | Thin out, build up, make one Jam change |
 | U, I, O, P, X in Perform | Strip, Build, Rise, Break, Drop |
@@ -781,6 +802,8 @@ and `--theme-download <name>` for a newer version of a theme from the
 | Ctrl+N, Ctrl+S, Ctrl+Shift+S | New groove, save, save as |
 
 ## What's new
+
+**3.0.0-alpha.97** has a [Live mix](#live-mix) button: one press for an endless mix.
 
 **3.0.0-alpha.96** keeps Space and the other shortcuts working after you click a
 slider, menu or tick box.

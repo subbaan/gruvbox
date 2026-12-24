@@ -124,7 +124,9 @@ func (u *UI) mixRow() fyne.CanvasObject {
 func (u *UI) keepButtons() fyne.CanvasObject {
 	m := &u.mix
 	m.keep = widget.NewButton("☆ Keep", u.keepPlaying)
-	return container.NewHBox(widget.NewButton("Save as…", u.saveAs), m.keep)
+	u.dj.button = widget.NewButton("Live mix", u.toggleLiveMix)
+	u.drawLiveMix()
+	return container.NewHBox(widget.NewButton("Save as…", u.saveAs), m.keep, u.dj.button)
 }
 
 // keepPlaying adds the groove that is playing to the favourites. It never

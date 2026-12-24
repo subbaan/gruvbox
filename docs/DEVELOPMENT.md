@@ -196,6 +196,11 @@ operations belong in either render loop. Test alignment with
 - When a session edit increases embedded audio, `checkSampleBudget`
   counts base64 bytes and measures the remaining JSON using empty WAVs.
 
+**Live mix** (`desktop/live_mix.go`) starts Jam, mixes and the Autos at once. If Mix
+is off it lends a setup, held in `u.dj`. `saveJamSettings` writes
+`ownMixSetup()`, so what is lent never reaches `jam.json`; a setting the user
+changes meanwhile counts as theirs. `setJam(false)` and `replaceProject` end it.
+
 ## Sampler
 
 `SAMPLER_PLAN.md` has the reasons behind these.
@@ -363,8 +368,9 @@ in its track list. It also unticks a folder and checks that its lines stop.
 after faders, and with Groove history open. Fyne gives the keyboard to whatever
 was clicked, which the test driver does not do, so key problems only show here.
 
-`help-smoke.sh` presses F1 and Space in every place that could swallow them. It runs without
-audio and takes about ten seconds.
+`help-smoke.sh` presses F1 and Space in every place that could swallow them. It
+also starts, pauses and ends a Live mix. It runs without audio and takes about
+fifteen seconds.
 
 When driving the real app by hand, send input only to your own process's
 window (`xdotool search --pid <pid>`) and stop it with `kill <pid>`: other

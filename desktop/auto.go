@@ -367,12 +367,13 @@ func (u *UI) saveJamSettings() {
 		u.status.SetText("Jam settings are not being remembered: jam.json could not be read")
 		return
 	}
-	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: u.auto.faders, AutoConductor: u.auto.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: u.touch.on, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, VocalsPlain: u.vox.plain, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: u.mix.vary}
+	own := u.ownMixSetup() // not what Live mix has lent
+	s := jamSettings{Every: u.jam.every, Amount: groove.JamAmounts[u.jam.state.Amount], AutoMacros: own.faders, AutoConductor: own.conduct, MacroPace: u.auto.pace, ConductorPace: u.auto.cues, AutoTouches: own.touches, TouchPace: u.touch.pace, AutoVocals: u.vox.on, VocalPace: u.vox.pace, VocalsOff: u.vox.off, VocalsPlain: u.vox.plain, ThemeEvery: u.jam.state.Return, MixEvery: u.mix.every, MixAnyStyle: u.mix.any, MixVaried: own.varied}
 	if u.vox.level != voxMedium {
 		s.VocalLevel = groove.VoxLevelNames[u.vox.level]
 	}
-	if u.mix.from != mixOff {
-		s.MixFrom = mixFroms[u.mix.from]
+	if own.from != mixOff {
+		s.MixFrom = mixFroms[own.from]
 	}
 	for slot, still := range u.auto.still {
 		if still {

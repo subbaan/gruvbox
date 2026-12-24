@@ -74,7 +74,7 @@ func TestHelpSearch(t *testing.T) {
 	u.openHelp("Start here")
 	h := u.help
 	h.search.SetText("endless mix")
-	if got := helpTexts(h); !strings.Contains(got, "Scroll down to the Mix row") || strings.Contains(got, "Tape stop") {
+	if got := helpTexts(h); !strings.Contains(got, "Press Live mix or Ctrl+J") || strings.Contains(got, "Tape stop") {
 		t.Fatalf("searching for the endless mix found:\n%s", got)
 	}
 	h.search.SetText("CTRL+G")

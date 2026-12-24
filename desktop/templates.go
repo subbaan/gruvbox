@@ -85,6 +85,7 @@ func (u *UI) replaceProject(p groove.Project, info string) {
 	u.grid.drag, u.roll.drag = nil, nil
 	u.player.ResetJamCapture()
 	u.jam.on, u.jam.next, u.jam.cue = false, 0, ""
+	u.endLiveMix()
 	u.jam.state = groove.JamState{Amount: u.jam.state.Amount, Return: u.jam.state.Return}
 	u.resetAuto()
 	u.dropMix()

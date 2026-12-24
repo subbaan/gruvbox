@@ -68,6 +68,7 @@ type UI struct {
 	performanceActions                 []*widget.Button
 	performanceCancel, performanceKeep *widget.Button
 	jam                                jamMode
+	dj                                 liveMix
 	auto                               autoMode
 	mix                                mixMode
 	set                                setMode
@@ -351,6 +352,7 @@ func (u *UI) content() fyne.CanvasObject {
 		bank := bank
 		u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyName(strconv.Itoa(bank + 1)), Modifier: fyne.KeyModifierAlt}, func(fyne.Shortcut) { u.showBank(bank) })
 	}
+	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyJ, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { u.toggleLiveMix() })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyH, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { u.showHistory() })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl | fyne.KeyModifierAlt}, func(fyne.Shortcut) { u.randomiseParts(groove.SynthParts) })
 	u.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, func(fyne.Shortcut) { u.saveAs() })

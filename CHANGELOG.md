@@ -3,6 +3,16 @@
 Entries start at 3.0.0-alpha.54. Earlier changes are in the git history and
 the session logs in the `*_PLAN.md` files.
 
+## 3.0.0-alpha.97
+
+- **Live mix.** One button above the tabs, on every tab, plays an endless mix: it
+  starts playback and Jam, and mixes into other grooves. **Ctrl+J** does the same.
+  Press it again to stop. Space pauses, and **J** ends the mix but keeps the groove
+  playing.
+- If Mix was off, it uses a setup that suits (both, varied, and Auto for the
+  Conductor, Hold FX and Live macros) and puts yours back afterwards. If you have
+  set up Mix yourself, it uses that.
+
 ## 3.0.0-alpha.96
 
 - **Shortcuts work straight after you use a control.** A slider, menu or tick box

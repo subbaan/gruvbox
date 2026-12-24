@@ -35,7 +35,7 @@ var helpSections = []helpSection{
 			{"Keep it", "☆ Keep adds the groove to your favourites. Ctrl+S saves the whole project."},
 		}},
 		{title: "Things you might not expect", rows: []helpRow{
-			{"An endless mix", "Gruvbox can play by itself for hours: it varies the groove, then mixes into new ones as a DJ would. See Perform for how to set it going."},
+			{"An endless mix", "Press Live mix, above the tabs, and Gruvbox plays by itself for hours: it varies the groove, then mixes into new ones as a DJ would."},
 			{"A whole track", "Ctrl+G grows the loop into a full arrangement, with an intro, a breakdown and two drops."},
 			{"Sample yourself", "Ctrl+Shift+G takes the last bars you heard and puts them on pads, sliced and ready to play."},
 			{"Record a set", "≡ → Record set… writes everything you hear to a WAV, for as long as you like, with a track list beside it."},
@@ -125,12 +125,18 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{title: "Perform", tab: "Perform", topics: []helpTopic{
-		{title: "Set off an endless mix", intro: "Four settings, and it plays by itself until you stop it. All of them are on the Perform tab.", rows: []helpRow{
-			{"1. Jam", "Press J, or click Jam. It changes a little of the groove every few bars."},
-			{"2. Mix", "Scroll down to the Mix row and choose new. It then moves on to a new groove about every two minutes. Choose saved to use your own projects and favourites."},
+		{title: "An endless mix", intro: "Live mix, above the tabs, plays by itself until you stop it.", rows: []helpRow{
+			{"Start it", "Press Live mix or Ctrl+J. The groove changes every few bars, and a new one is mixed in about every two minutes."},
+			{"Keep a groove", "Press ☆ Keep when you like what you hear. Kept grooves can come back in a later mix."},
+			{"Pause", "Space stops and starts it."},
+			{"Stay on this groove", "Press J. The mix ends and the groove plays on, for you to work on."},
+			{"End it", "Press Live mix again."},
+		}},
+		{title: "Your own kind of mix", intro: "Live mix uses these once Mix is set to anything but off. They are on the Perform tab and are remembered.", rows: []helpRow{
+			{"1. Jam", "Choose how often it changes the groove, and how much: Gentle, Evolving or Wild."},
+			{"2. Mix", "Scroll down to the Mix row. Choose new for grooves made on the spot, saved for your own projects and favourites, or both. Then choose how often."},
 			{"3. Mix style", "Choose varied for cuts and breakdowns as well as blends."},
 			{"4. Auto", "Press Auto beside Conductor, Hold FX and Live macros for builds, drops and moving filters."},
-			{"Then", "Press Space. When you hear a groove you like, press ☆ Keep. All of these except Jam are remembered for next time."},
 		}},
 		{title: "Playing it yourself", rows: []helpRow{
 			{"Conductor", "Builds tension, then drops back into the groove."},
@@ -140,6 +146,7 @@ var helpSections = []helpSection{
 			{"Pulsing outline", "The move is waiting for its bar. Solid means it is running."},
 		}},
 		{title: "Jam", keys: true, rows: []helpRow{
+			{"Ctrl+J", "Start or end a Live mix"},
 			{"J", "Switch Jam on or off"},
 			{"D", "Thin out: drop a part"},
 			{"B", "Build up: bring a part in"},

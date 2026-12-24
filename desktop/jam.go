@@ -102,6 +102,9 @@ func (u *UI) jamPanel() fyne.CanvasObject {
 
 func (u *UI) setJam(on bool) {
 	u.jam.on, u.jam.next, u.jam.owed, u.jam.cue = on, 0, 0, ""
+	if !on {
+		u.endLiveMix()
+	}
 	if on && u.jam.rand == nil {
 		u.jam.rand = newRand()
 	}
